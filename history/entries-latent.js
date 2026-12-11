@@ -111,30 +111,38 @@ defineEntry("bits-back", {
     `Since many z fit, the choice of which one can itself carry information. The encoder does not pick z on its own; it <b>“decodes” a z from bits already in the stream, using the ${term("posterior")} q(z|x)</b>, which takes those bits out. At the end the decoder can recompute q(z|x) and “encode” z back with it, restoring those bits exactly. The net cost of z drops by −log₂ q(z|x) bits, and on average the total equals the VAE's training objective (the negative ELBO). The three sections below cover why a VAE can compress losslessly at all, the mathematical link between the ELBO and rate–distortion theory, and how Bit-Swap handles several layers of latents. ANS's last-in-first-out order makes this borrow-then-return sequence work naturally: that is BB-ANS.`,
   ],
   figure: () => {
-    const base = 210, u = 6, w = 70, xs = [30, 180, 330, 480];
-    const seg = (x, top, bits, cls, label) => fig.box(x, base - top - bits * u, w, bits * u, label, cls);
-    return figSvg(640, 262,
-      fig.text(8, 18, L("ANS 状态 = 一摞比特（每格高度 ∝ 比特数）", "ANS state = a stack of bits (height ∝ bits)"), "fig-small fig-muted-text", "start") +
-      fig.text(632, 18, L("净增 = x 10 + z 4 − 借走 3 = 11 比特（不是 14）", "net = x 10 + z 4 − 3 borrowed = 11 bits (not 14)"), "fig-small fig-accent-text", "end") +
-      seg(xs[0], 0, 8, "", L("已有比特", "earlier bits")) +
-      seg(xs[1], 0, 5, "", "") +
-      fig.box(xs[1], base - 48, w, 18, "−3", "fig-box-muted") +
-      seg(xs[2], 0, 5, "", "") + seg(xs[2], 30, 10, "fig-box-warn", "x: +10") +
-      seg(xs[3], 0, 5, "", "") + seg(xs[3], 30, 10, "fig-box-warn", "x: +10") + seg(xs[3], 90, 4, "fig-box-blue", "z: +4") +
-      [0, 1, 2].map(i => fig.arrow(xs[i] + w + 10, 180, xs[i + 1] - 10, 180)).join("") +
-      fig.line(16, base, 566, base) +
-      fig.text(xs[0] + w / 2, 230, L("开始", "start"), "fig-small") +
-      fig.text(xs[1] + w / 2, 230, L("① 按 q(z|x) 取出 z", "① pop z with q(z|x)"), "fig-small fig-strong") +
-      fig.text(xs[1] + w / 2, 246, L("借走 3 比特", "borrows 3 bits"), "fig-small fig-muted-text") +
-      fig.text(xs[2] + w / 2, 230, L("② 按 p(x|z) 放入 x", "② push x with p(x|z)"), "fig-small fig-strong") +
-      fig.text(xs[2] + w / 2, 246, L("10 比特", "10 bits"), "fig-small fig-muted-text") +
-      fig.text(xs[3] + w / 2, 230, L("③ 按 p(z) 放入 z", "③ push z with p(z)"), "fig-small fig-strong") +
-      fig.text(xs[3] + w / 2, 246, L("4 比特", "4 bits"), "fig-small fig-muted-text"),
-      L("BB-ANS 编码一张图时比特栈的变化", "How the bit stack changes when BB-ANS codes one image"));
+    const states = [2071, 1553, 2070, 4142, 2070, 1553, 2071];
+    const bits = [0, -0.42, 0, 1, 0, -0.42, 0];
+    const ops = [
+      [L("开始", "start"), L("旧数据的比特", "earlier bits")],
+      [L("① 取 z（借）", "① pop z (borrow)"), L("用 q(z|x)", "with q(z|x)")],
+      [L("② 放 x", "② push x"), L("用 p(x|z)", "with p(x|z)")],
+      [L("③ 放 z", "③ push z"), L("用 p(z)", "with p(z)")],
+      [L("④ 取 z", "④ pop z"), L("用 p(z)", "with p(z)")],
+      [L("⑤ 取 x", "⑤ pop x"), L("用 p(x|z)", "with p(x|z)")],
+      [L("⑥ 放回 z（还）", "⑥ push z (repay)"), L("用 q(z|x)", "with q(z|x)")],
+    ];
+    const cx = i => 58 + i * 88, base = 162, unit = 60;
+    let body = fig.text(8, 16, L("ANS 状态（一个整数）在每一步的值；柱 = 相对开始多出的比特", "The ANS state (one integer) after each step; bars = bits relative to the start"), "fig-small fig-muted-text", "start") +
+      fig.text(cx(1.5), 38, L("编码器", "Encoder"), "fig-strong") + fig.text(cx(5), 38, L("解码器", "Decoder"), "fig-strong") +
+      fig.line(cx(3.5), 28, cx(3.5), 236, "fig-dashed") + fig.line(16, base, 630, base);
+    states.forEach((v, i) => {
+      const b = bits[i], x = cx(i);
+      body += fig.box(x - 34, 50, 68, 26, String(v), i === 3 ? "fig-box-accent" : i === 0 || i === 6 ? "fig-box-blue" : "");
+      if (b > 0) body += fig.box(x - 16, base - b * unit, 32, b * unit, "", "fig-box-accent") + fig.text(x, base - b * unit - 6, "+1.00", "fig-small fig-accent-text");
+      if (b < 0) body += fig.box(x - 16, base, 32, -b * unit, "", "fig-box-warn") + fig.text(x + 20, base + 17, "−0.42", "fig-small", "start");
+      if (b === 0) body += fig.text(x, base - 6, "0", "fig-small fig-muted-text");
+      body += fig.text(x, 218, ops[i][0], "fig-small fig-strong") + fig.text(x, 232, ops[i][1], "fig-small fig-muted-text");
+    });
+    body += fig.text(cx(1), 105, L("借走 0.42", "0.42 borrowed"), "fig-small") +
+      fig.text(cx(6), 105, L("原样还回", "returned exactly"), "fig-small") +
+      fig.text(cx(0) - 34, 258, L("发出 4142 = 2 × 2071：多 1 比特 = −log₂ p(x)", "sends 4142 = 2 × 2071: +1 bit = −log₂ p(x)"), "fig-small fig-accent-text", "start") +
+      fig.text(cx(4) - 34, 258, L("回到 2071：借的比特还上了", "back at 2071: borrowed bits repaid"), "fig-small fig-accent-text", "start");
+    return figSvg(640, 268, body, L("BB-ANS 编码和解码一个符号时 ANS 状态的变化（真实整数）", "The ANS state while BB-ANS encodes and decodes one symbol (real integers)"));
   },
   caption: [
-    "数字是示意：选 z 时借走 3 比特（−log₂q(z|x)），编码 x 花 10 比特，编码 z 花 4 比特。直接付费要 14 比特，借来的 3 比特解码时会还回去，所以净增 11。解码按 ③②① 的逆序进行，最后一步把 z 按 q(z|x) 放回，借走的比特原样复原。",
-    "Illustrative numbers: choosing z borrows 3 bits (−log₂ q(z|x)), coding x costs 10 bits, coding z costs 4. Paying outright would cost 14; the 3 borrowed bits are returned during decoding, so the net growth is 11. Decoding runs ③②① in reverse, and its last step pushes z back with q(z|x), restoring the borrowed bits exactly.",
+    "真实的 rANS 整数（每行 8 格，规则同 ANS 一节）。栈里原有 2071（更早数据的编码），要发送 x = B；z 有两个取值，q(z|B) 给 z=1 的概率是 6/8。① 编码器用 q(z|x) 对状态做一次<b>解码</b>：2071 落在属于 z=1 的列里，于是“抽”出 z=1，状态降到 1553，借走 0.42 比特。②③ 照常编码 x 和 z，得到 4142，正好比开始多 1 比特 = −log₂ p(B)；不借的话要多 1.42 比特。解码器按相反顺序 ④⑤ 取出 z 和 x；⑥ 此时它已知道 x，就能用同一张 q(z|x) 把 z 编码回去，状态恢复成 2071，旧数据可以接着解码。下方“动手试试”可以逐步走一遍并换不同的起始比特。",
+    "Real rANS integers (rows of 8 cells, the same rule as the ANS lesson). The stack already holds 2071 (the code of earlier data), and we send x = B; z has two values, and q(z|B) gives z=1 probability 6/8. ① The encoder <b>decodes</b> the state with q(z|x): 2071 sits in a column owned by z=1, so it “draws” z=1 and the state drops to 1553, borrowing 0.42 bits. ②③ encode x and z as usual, giving 4142: exactly 1 bit more than the start, = −log₂ p(B); without borrowing it would be 1.42 bits. The decoder runs backwards: ④⑤ pop z and x; ⑥ now that it knows x, it uses the same q(z|x) to encode z back, the state is 2071 again, and the earlier data can be decoded next. The “Try it” section below steps through this and lets you change the starting bits.",
   ],
   how: [
     ["训练一个潜变量模型：编码网络给出 q(z|x)，解码网络给出 p(x|z)，再加上 z 的先验 p(z)；z 和 x 都离散化成整数格点。", "Train a latent-variable model: an encoder network gives q(z|x), a decoder network gives p(x|z), plus a prior p(z); z and x are discretized onto integer grids."],

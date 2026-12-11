@@ -340,6 +340,222 @@ function entropyLab(container) {
   render();
 }
 
+// BB-ANS borrowing, step by step, with the exact rANS integers of the ANS lesson (rows of M = 8 cells).
+const BBW_M = 8;
+const bbwTables = {
+  q: [["0", 2], ["1", 6]],                       // q(z | x = B), the encoder's posterior
+  pz: [["0", 4], ["1", 4]],                      // prior p(z)
+  px0: [["A", 5], ["B", 2], ["C", 1]],           // p(x | z = 0), same as the ANS lesson
+  px1: [["A", 1], ["B", 6], ["C", 1]],           // p(x | z = 1)
+};
+const bbwColors = { "0": "#e2c26a", "1": "#a89bd6", A: "#7fa894", B: "#8ea3cf", C: "#d6a879" };
+function bbwStart(table, sym) { let c = 0; for (const [s, f] of table) { if (s === sym) return c; c += f; } return 0; }
+function bbwFreq(table, sym) { return table.find(([s]) => s === sym)[1]; }
+function bbwEncode(x, sym, table) { const f = bbwFreq(table, sym); return Math.floor(x / f) * BBW_M + bbwStart(table, sym) + (x % f); }
+function bbwDecode(x, table) {
+  const r = x % BBW_M;
+  let c = 0;
+  for (const [s, f] of table) { if (r < c + f) return { sym: s, x: f * Math.floor(x / BBW_M) + r - c, col: r }; c += f; }
+}
+const bbwPx = z => (z === "0" ? bbwTables.px0 : bbwTables.px1);
+
+function bbwTrace(s0) {
+  const borrow = bbwDecode(s0, bbwTables.q), z = borrow.sym, s1 = borrow.x;
+  const s2 = bbwEncode(s1, "B", bbwPx(z)), s3 = bbwEncode(s2, z, bbwTables.pz);
+  const d1 = bbwDecode(s3, bbwTables.pz), d2 = bbwDecode(d1.x, bbwPx(d1.sym));
+  const back = bbwEncode(d2.x, d1.sym, bbwTables.q);
+  const naive = bbwEncode(bbwEncode(s0, "B", bbwPx(z)), z, bbwTables.pz);
+  return { s0, z, s1, s2, s3, d1, d2, back, naive };
+}
+
+// One row of the rANS grid: the 8 cells of the row holding `cell`, coloured by the symbol owning each column.
+function bbwRow(table, cell, caption) {
+  const row = Math.floor(cell / BBW_M), W = 440, left = 8, cw = (W - 2 * left) / BBW_M;
+  let svg = "", c = 0;
+  for (const [s, f] of table) {
+    const label = s === "0" || s === "1" ? "z=" + s : s;
+    svg += `<text x="${left + (c + f / 2) * cw}" y="13" text-anchor="middle" class="bbw-head">${label}</text>`;
+    c += f;
+  }
+  for (let col = 0; col < BBW_M; col++) {
+    const n = row * BBW_M + col;
+    let start = 0, owner = table[0], k = 0;
+    for (const entry of table) { if (col < start + entry[1]) { owner = entry; k = col - start; break; } start += entry[1]; }
+    const hit = n === cell, px = left + col * cw;
+    svg += `<rect x="${px + 1}" y="20" width="${cw - 2}" height="40" rx="4" fill="${bbwColors[owner[0]]}" opacity="${hit ? 1 : 0.38}"${hit ? ' stroke="#16282d" stroke-width="2.5"' : ""}/>` +
+      `<text x="${px + cw / 2}" y="38" text-anchor="middle" class="bbw-num${hit ? " bbw-hit" : ""}">${n}</text>` +
+      `<text x="${px + cw / 2}" y="53" text-anchor="middle" class="bbw-idx">#${owner[1] * row + k}</text>`;
+  }
+  return `<figure class="bbw-row"><figcaption>${caption}</figcaption><svg viewBox="0 0 ${W} 64" role="img" aria-label="${esc(localized("网格的一行", "One row of the grid"))}">${svg}</svg></figure>`;
+}
+
+function bbwChart(t, upto) {
+  const states = [t.s0, t.s1, t.s2, t.s3, t.d1.x, t.d2.x, t.back];
+  const v = states.map(s => Math.log2(s / t.s0));
+  const naive = Math.log2(t.naive / t.s0);
+  const W = 440, H = 178, l = 34, r = 10, top = 14, bot = 40;
+  const hi = Math.max(1.6, naive + 0.2), lo = Math.min(-0.7, Math.min(...v) - 0.2);
+  const X = i => l + (i + 0.5) * (W - l - r) / 7, Y = y => top + (hi - y) / (hi - lo) * (H - top - bot);
+  let svg = `<rect x="${l}" y="${Y(0)}" width="${W - l - r}" height="${Y(lo) - Y(0)}" fill="#f6ecdd"/>` +
+    `<text x="${l + 5}" y="${Y(lo) - 5}" text-anchor="start" class="ent-axis">${localized("0 以下 = 借走、还没还的比特", "below 0 = borrowed, not yet returned")}</text>`;
+  for (let g = Math.ceil(lo); g <= Math.floor(hi); g++) svg += `<line x1="${l}" x2="${W - r}" y1="${Y(g)}" y2="${Y(g)}" stroke="${g ? "#e3e9e5" : "#53636a"}"/><text x="${l - 5}" y="${Y(g) + 4}" text-anchor="end" class="ent-axis">${g > 0 ? "+" + g : g}</text>`;
+  svg += `<line x1="${(X(3) + X(4)) / 2}" x2="${(X(3) + X(4)) / 2}" y1="${top - 4}" y2="${H - bot + 4}" stroke="#9fb0a8" stroke-dasharray="3 3"/>` +
+    `<text x="${(X(0) + X(3)) / 2}" y="${H - 3}" text-anchor="middle" class="bb-op">${localized("编码器", "encoder")}</text>` +
+    `<text x="${(X(4) + X(6)) / 2}" y="${H - 3}" text-anchor="middle" class="bb-op">${localized("解码器", "decoder")}</text>`;
+  ["s₀", "①", "②", "③", "④", "⑤", "⑥"].forEach((lab, i) => { svg += `<text x="${X(i)}" y="${H - bot + 14}" text-anchor="middle" class="ent-axis">${lab}</text>`; });
+  if (upto >= 3) svg += `<circle cx="${X(3)}" cy="${Y(naive)}" r="4.5" fill="#fcfdfb" stroke="#53636a" stroke-width="1.6"/>` +
+    `<text x="${X(3) + 8}" y="${Y(naive) + 4}" class="ent-axis">${localized("不借：", "no borrowing: ")}+${naive.toFixed(2)}</text>`;
+  const shown = v.slice(0, Math.min(upto, 6) + 1);
+  svg += `<polyline fill="none" stroke="#265d49" stroke-width="2.5" points="${shown.map((y, i) => X(i).toFixed(1) + "," + Y(y).toFixed(1)).join(" ")}"/>` +
+    shown.map((y, i) => `<circle cx="${X(i)}" cy="${Y(y)}" r="${i === Math.min(upto, 6) ? 6 : 3.5}" fill="${y < -1e-9 ? "#9c642e" : "#265d49"}"/>`).join("") +
+    shown.map((y, i) => i === Math.min(upto, 6) && i > 0 ? (y < -1e-9
+      ? `<text x="${X(i)}" y="${Y(y) + 20}" text-anchor="middle" class="bb-dip">−${Math.abs(y).toFixed(2)}</text>`
+      : `<text x="${X(i) - 9}" y="${Y(y) - 7}" text-anchor="end" class="bb-dip">+${Math.abs(y).toFixed(2)}</text>`) : "").join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(localized("相对开始时多出的比特", "Bits relative to the start"))}">${svg}
+    <text x="10" y="${top + 60}" transform="rotate(-90 10 ${top + 60})" text-anchor="middle" class="ent-axis">${localized("比特（相对 s₀）", "bits vs s₀")}</text></svg>`;
+}
+
+function bitsBackWalkHtml() {
+  const tbl = (name, table, note) => `<div class="bbw-tbl"><b>${name}</b>${table.map(([s, f]) => `<span><i style="background:${bbwColors[s]}"></i>${s === "0" || s === "1" ? "z=" + s : s} ${f}/8</span>`).join("")}${note ? `<small>${note}</small>` : ""}</div>`;
+  return `
+    <h3 class="bb-h">${localized("① 逐步看“借”和“还”：真实的 ANS 整数", "① Borrowing and returning, step by step, with real ANS integers")}</h3>
+    <div class="toy" data-bbw>
+      ${guide({
+        shows: localized(
+          "和 ANS 一节完全相同的规则（每行 8 格，“编码 = 取 s 的第 x 个格子”，解码反过来），只是多了一个隐藏变量 z。栈里已经有一段更早的数据（状态 s₀），我们要再发送一个符号 x = B。看编码器怎样先用 s₀ 的比特“抽”出 z，再看解码器怎样把这些比特原样还回去。",
+          "Exactly the rules of the ANS lesson (rows of 8 cells; “encode = take the x-th cell of s”; decode runs it backwards), plus one hidden variable z. The stack already holds some earlier data (state s₀), and we want to send one more symbol, x = B. Watch the encoder use s₀'s bits to draw z, then watch the decoder hand those bits back exactly."),
+        tries: [
+          { do: localized("按一次“下一步”：编码器的第 ① 步“借”。", "Press “Next step” once: the encoder's step ①, “borrow”."), set: { target: "[data-bbw-go='1']", value: "click" },
+            see: localized("编码器没有自己挑 z，而是对状态做了一次 ANS <b>解码</b>，用的表是 q(z|B)。2071 落在第 7 列，第 7 列属于 z=1，所以抽出 z=1；2071 是 z=1 的第 #1553 个格子，状态变成 1553。状态少了 0.42 比特：这些比特变成了“选了 z=1”这件事。",
+              "The encoder does not pick z itself; it runs an ANS <b>decode</b> on the state with the table q(z|B). 2071 sits in column 7, column 7 belongs to z=1, so it draws z=1; 2071 is z=1's cell #1553, so the state becomes 1553. The state lost 0.42 bits: those bits turned into the fact “z=1 was picked”.") },
+          { do: localized("跳到第 ③ 步：编码完成。", "Jump to step ③: encoding is done."), set: { target: "[data-bbw-go='3']", value: "click" },
+            see: localized("文件是 4142 = 2 × 2071，正好比开始多 1 比特，等于理想值 −log₂ p(B) = 1。灰色空心点是“不借、直接付 x 和 z”的结果：多 1.42 比特。差的 0.42 正是第 ① 步借走的。",
+              "The file is 4142 = 2 × 2071: exactly 1 bit more than at the start, the ideal −log₂ p(B) = 1. The hollow gray dot is “don't borrow, just pay for x and z”: 1.42 bits more. The 0.42 difference is exactly what step ① borrowed.") },
+          { do: localized("跳到第 ⑥ 步：解码器还比特。", "Jump to step ⑥: the decoder gives the bits back."), set: { target: "[data-bbw-go='6']", value: "click" },
+            see: localized("解码器此时已经知道 x = B，于是能算出同一张表 q(z|B)，再把 z=1 <b>编码</b>回去：z=1 的第 #1553 个格子正是 2071。状态回到 s₀，借的比特一位不差地还上了，更早的数据可以接着解码。",
+              "By now the decoder knows x = B, so it can build the same table q(z|B) and <b>encode</b> z=1 back: z=1's cell #1553 is 2071. The state is s₀ again; the borrowed bits are back to the last bit, and the earlier data can be decoded next.") },
+          { do: localized("把“栈里原有的比特”改成 2072，再看第 ③ 步。", "Set “the bits already on the stack” to 2072, then look at step ③."), set: { target: "[data-bbw-s0]", value: "2072" },
+            see: localized("2072 落在第 0 列，属于 z=0，这次抽到了 z=0。z=0 下 B 很少见（2/8），x 贵了；但借走的也多（2 比特）。净增仍然约 1 比特。抽到哪个 z 由原有比特决定，像抽签一样：16 个可能的 s₀ 里 4 个抽到 z=0，正好是 q(z=0|B) = 2/8。",
+              "2072 sits in column 0, which belongs to z=0, so this time z=0 is drawn. B is rare under z=0 (2/8), so x costs more, but more is borrowed too (2 bits). The net is still about 1 bit. Which z comes out is decided by the earlier bits, like drawing lots: 4 of the 16 possible s₀ values draw z=0, exactly q(z=0|B) = 2/8.") },
+        ],
+        reassure: localized("每一步只用 ANS 一节的那一条规则。读每张行图时只问一个问题：加粗的格子属于哪个符号、是它的第几个格子？",
+          "Every step uses the one rule from the ANS lesson. For each row picture ask just one thing: which symbol owns the outlined cell, and which of its cells (#) is it?"),
+      })}
+      <div class="bbw-tables">
+        ${tbl(localized("先验 p(z)", "prior p(z)"), bbwTables.pz)}
+        ${tbl("p(x | z=0)", bbwTables.px0, localized("和 ANS 一节相同", "same as the ANS lesson"))}
+        ${tbl("p(x | z=1)", bbwTables.px1)}
+        ${tbl(localized("编码器 q(z | x=B)", "encoder q(z | x=B)"), bbwTables.q, localized("= 真实后验：4·2 : 4·6 = 1 : 3", "= the true posterior: 4·2 : 4·6 = 1 : 3"))}
+      </div>
+      <p class="toy-hint">${localized(
+        "理想码长：p(B) = ½ · 2/8 + ½ · 6/8 = ½，所以发送 B 最少要 −log₂ ½ = <b>1 比特</b>。问题是 z：解码器要先知道 z 才能用 p(x|z)，可直接发 z 就得多付钱。",
+        "The ideal: p(B) = ½ · 2/8 + ½ · 6/8 = ½, so sending B needs at least −log₂ ½ = <b>1 bit</b>. The trouble is z: the decoder must know z before it can use p(x|z), but sending z outright costs extra.")}</p>
+      <div class="toy-row">
+        <label><span>${localized("栈里原有的比特 s₀", "Bits already on the stack, s₀")} = <output data-bbw-s0out></output></span>
+          <input type="range" min="2064" max="2079" value="2071" data-bbw-s0></label>
+        ${[1, 3, 6].map(k => `<button type="button" hidden data-bbw-go="${k}"></button>`).join("")}
+      </div>
+      ${stepperControls("bbw")}
+      <div class="walk">
+        <div class="walk-state">
+          <div class="stat-row" data-bbw-state></div>
+          <div data-bbw-row></div>
+          <div data-bbw-chart></div>
+          <p class="explain" data-bbw-explain aria-live="polite"></p>
+        </div>
+        ${pseudo([
+          "// encoder: send x",
+          "s ← bits already on the stack",
+          "z ← DECODE(s, q(·|x)) // ① borrow",
+          "s ← ENCODE(s, x, p(·|z)) // ②",
+          "s ← ENCODE(s, z, p(·)) // ③",
+          "send s",
+          "// decoder: receive s",
+          "z ← DECODE(s, p(·)) // ④",
+          "x ← DECODE(s, p(·|z)) // ⑤",
+          "s ← ENCODE(s, z, q(·|x)) // ⑥ give back",
+          "decode the earlier data from s",
+        ], { id: "bbw" })}
+      </div>
+    </div>
+    ${note("key", "<p><b>" + localized("“解码一个从没被编码过的 z”不是作弊吗？", "Isn't “decoding a z that was never encoded” cheating?") + "</b></p><ul>" + [
+      localized("ANS 解码对<b>任何</b>整数、<b>任何</b>表都有答案：每个整数都落在某一列，那一列就属于某个符号。所以“从别人的比特里解码出 z”总能做。",
+        "An ANS decode has an answer for <b>any</b> integer and <b>any</b> table: every integer sits in some column, and that column belongs to some symbol. So “decoding z out of someone else's bits” always works."),
+      localized("用同一张表，解码和编码互为精确的逆运算（“第 k 个格子”和“是第几个格子”）。所以只要最后用同一张 q(z|x) 把 z 编码回去，状态就分毫不差地恢复。",
+        "With the same table, decoding and encoding are exact inverses (“the k-th cell” versus “which cell is this”). So as long as z is finally encoded back with the same q(z|x), the state is restored exactly."),
+      localized("解码器能做最后这一步，是因为那时它已经知道 x，而 q(z|x) 只依赖 x（编码网络是公开的）。顺序必须是后进先出，ANS 正好如此；算术编码先进先出，这一步就很别扭。",
+        "The decoder can do that last step because by then it knows x, and q(z|x) depends only on x (the encoder network is shared). The order has to be last-in-first-out, which is exactly ANS; with first-in-first-out arithmetic coding this step is awkward."),
+      localized("省下的比特去哪了？z 本身花了 1 比特（③），但其中 −log₂ q(z|x) 比特的信息其实是“搭车”的旧数据：它们藏在“抽到哪个 z”里，最后又被取出来。所以 z 的净价 = −log₂ p(z) + log₂ q(z|x)，平均就是 KL(q‖p)。",
+        "Where did the saved bits go? z itself cost 1 bit (③), but −log₂ q(z|x) bits of that information are the earlier data riding along: they were hidden in “which z got drawn”, and come back out at the end. So z's net price is −log₂ p(z) + log₂ q(z|x), which averages to KL(q‖p)."),
+    ].map(t => "<li>" + t + "</li>").join("") + "</ul>")}`;
+}
+
+function mountBitsBackWalk(root) {
+  const s0In = root.querySelector("[data-bbw-s0]");
+  let current = () => {};
+  const controller = stepper(root, { id: "bbw", steps: [0], render: (step, i) => current(i) });
+  const fmtB = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+  const build = () => {
+    const t = bbwTrace(Number(s0In.value)), z = t.z;
+    root.querySelector("[data-bbw-s0out]").textContent = t.s0 + localized("（会抽到 z=" + z + "）", " (draws z=" + z + ")");
+    const borrowed = Math.log2(t.s0 / t.s1), costX = Math.log2(t.s2 / t.s1), costZ = Math.log2(t.s3 / t.s2);
+    const net = Math.log2(t.s3 / t.s0), naive = Math.log2(t.naive / t.s0);
+    const px = "p(x | z=" + z + ")";
+    const steps = [
+      { s: t.s0, lines: [1], row: null },
+      { s: t.s1, lines: [2], row: [bbwTables.q, t.s0, localized("① 解码用的表：q(z | B)。加粗的是 s₀ = " + t.s0, "① Table used: q(z | B). Outlined: s₀ = " + t.s0)] },
+      { s: t.s2, lines: [3], row: [bbwPx(z), t.s2, localized("② 编码用的表：" + px + "。加粗的是 B 的第 #" + t.s1 + " 个格子", "② Table used: " + px + ". Outlined: B's cell #" + t.s1)] },
+      { s: t.s3, lines: [4, 5], row: [bbwTables.pz, t.s3, localized("③ 编码用的表：p(z)。加粗的是 z=" + z + " 的第 #" + t.s2 + " 个格子", "③ Table used: p(z). Outlined: z=" + z + "'s cell #" + t.s2)] },
+      { s: t.d1.x, lines: [7], row: [bbwTables.pz, t.s3, localized("④ 解码用的表：p(z)。加粗的是收到的 " + t.s3, "④ Table used: p(z). Outlined: the received " + t.s3)] },
+      { s: t.d2.x, lines: [8], row: [bbwPx(z), t.d1.x, localized("⑤ 解码用的表：" + px + "。加粗的是 " + t.d1.x, "⑤ Table used: " + px + ". Outlined: " + t.d1.x)] },
+      { s: t.back, lines: [9], row: [bbwTables.q, t.back, localized("⑥ 编码用的表：q(z | B)。加粗的是 z=" + z + " 的第 #" + t.d2.x + " 个格子", "⑥ Table used: q(z | B). Outlined: z=" + z + "'s cell #" + t.d2.x)] },
+      { s: t.back, lines: [10], row: null },
+    ];
+    const isABAAC = t.s0 === 2071;
+    const texts = [
+      localized(`<b>开始</b>：栈里已经有一段更早的数据，整个状态是 s₀ = ${t.s0}。` + (isABAAC ? "（2071 正是 ANS 一节逐步演示里编码完 ABAAC 后的状态，可以把它想成一条等着被解码的旧消息。）" : "") + `现在要再发一个符号 x = B。按“下一步”。`,
+        `<b>Start</b>: the stack already holds some earlier data; the whole state is s₀ = ${t.s0}.` + (isABAAC ? " (2071 is exactly where the ANS lesson's walkthrough ended after encoding ABAAC; think of it as an earlier message waiting to be decoded.)" : "") + ` Now we want to send one more symbol, x = B. Press “Next step”.`),
+      localized(`<b>编码器 ① 借</b>：编码器不自己挑 z，而是用表 q(z|B) 对状态做一次 ANS <b>解码</b>。${t.s0} mod 8 = ${t.s0 % 8}，第 ${t.s0 % 8} 列属于 z=${z}，所以抽出 <b>z=${z}</b>。${t.s0} 是 z=${z} 的第 #${t.s1} 个格子，状态变成 ${t.s1}。状态<b>少了 ${borrowed.toFixed(2)} 比特</b>（= −log₂ q(z=${z}|B)）。这些比特没有消失：它们变成了“抽到的是 z=${z}”这件事。`,
+        `<b>Encoder ① borrow</b>: instead of picking z itself, the encoder runs an ANS <b>decode</b> on the state with the table q(z|B). ${t.s0} mod 8 = ${t.s0 % 8}, column ${t.s0 % 8} belongs to z=${z}, so it draws <b>z=${z}</b>. ${t.s0} is z=${z}'s cell #${t.s1}, so the state becomes ${t.s1}. The state <b>lost ${borrowed.toFixed(2)} bits</b> (= −log₂ q(z=${z}|B)). They did not vanish: they turned into the fact “z=${z} was drawn”.`),
+      localized(`<b>编码器 ②</b>：有了 z，就按 ${px} 编码 x = B，规则和 ANS 一节一样：新状态 = B 的第 #${t.s1} 个格子 = ${t.s2}。花 ${costX.toFixed(2)} 比特（−log₂ p(B|z=${z})）。`,
+        `<b>Encoder ②</b>: with z in hand, encode x = B with ${px}, the same rule as the ANS lesson: the new state is B's cell #${t.s1}, which is ${t.s2}. Cost: ${costX.toFixed(2)} bits (−log₂ p(B|z=${z})).`),
+      localized(`<b>编码器 ③</b>：按先验 p(z) 编码 z=${z}：z=${z} 的第 #${t.s2} 个格子 = ${t.s3}，花 ${costZ.toFixed(2)} 比特。<b>编码完成</b>，发出 ${t.s3}。比开始多 <b>${net.toFixed(2)} 比特</b>，就是理想值 −log₂ p(B) = 1。如果不借（直接在 ${t.s0} 上编码 x 和 z），会得到 ${t.naive}，多 ${naive.toFixed(2)} 比特。省下的 ${(naive - net).toFixed(2)} 比特就是第 ① 步借走的。`,
+        `<b>Encoder ③</b>: encode z=${z} with the prior p(z): z=${z}'s cell #${t.s2} is ${t.s3}, costing ${costZ.toFixed(2)} bits. <b>Encoding done</b>; send ${t.s3}. That is <b>${net.toFixed(2)} bits</b> more than at the start: the ideal −log₂ p(B) = 1. Without borrowing (encode x and z straight on top of ${t.s0}) you would get ${t.naive}, ${naive.toFixed(2)} bits more. The ${(naive - net).toFixed(2)} bits saved are exactly what step ① borrowed.`),
+      localized(`<b>解码器 ④</b>：解码器只有 ${t.s3}。它知道先验 p(z)，于是用它解码：${t.s3} mod 8 = ${t.s3 % 8}，属于 z=${t.d1.sym}；${t.s3} 是 z=${t.d1.sym} 的第 #${t.d1.x} 个格子，状态回到 ${t.d1.x}。`,
+        `<b>Decoder ④</b>: the decoder has only ${t.s3}. It knows the prior p(z), so it decodes with it: ${t.s3} mod 8 = ${t.s3 % 8}, which belongs to z=${t.d1.sym}; ${t.s3} is z=${t.d1.sym}'s cell #${t.d1.x}, so the state goes back to ${t.d1.x}.`),
+      localized(`<b>解码器 ⑤</b>：知道了 z，就能用 ${px} 解码：${t.d1.x} mod 8 = ${t.d1.x % 8}，属于 <b>${t.d2.sym}</b>。符号收到了，状态是 ${t.d2.x}。但注意：状态是 ${t.d2.x}，不是 s₀ = ${t.s0}。第 ① 步借走的 ${borrowed.toFixed(2)} 比特还没还，更早的数据现在还解不出来。`,
+        `<b>Decoder ⑤</b>: knowing z, it decodes with ${px}: ${t.d1.x} mod 8 = ${t.d1.x % 8}, which belongs to <b>${t.d2.sym}</b>. The symbol is received and the state is ${t.d2.x}. But note: the state is ${t.d2.x}, not s₀ = ${t.s0}. The ${borrowed.toFixed(2)} bits borrowed in step ① are still missing, so the earlier data cannot be decoded yet.`),
+      localized(`<b>解码器 ⑥ 还</b>：解码器现在知道 x = B，所以能算出编码器用过的同一张表 q(z|B)，也知道抽到的是 z=${z}。它把 z=${z} 按 q <b>编码</b>回去：z=${z} 的第 #${t.d2.x} 个格子 = <b>${t.back}</b>。状态和 s₀ 一模一样：同一张表的解码和编码互为逆运算，借的比特一位不差地还上了。`,
+        `<b>Decoder ⑥ give back</b>: the decoder now knows x = B, so it can build the same table q(z|B) the encoder used, and it knows z=${z} was drawn. It <b>encodes</b> z=${z} with q: z=${z}'s cell #${t.d2.x} is <b>${t.back}</b>. The state equals s₀ exactly: with the same table, decoding and encoding are inverses, so the borrowed bits come back to the last bit.`),
+      localized(`<b>为什么一定要还</b>：s₀ = ${t.s0} 是更早数据的编码。` + (isABAAC ? "解码器现在可以接着用 ANS 一节的表（A 5、B 2、C 1）解码，依次取出 C、A、A、B、A，回到 16，旧消息 ABAAC 完整无缺。" : "解码器现在可以接着解码它，旧数据完整无缺。") + `所以发送 B 的全部代价就是文件多出的那 ${net.toFixed(2)} 比特。实际系统里，s₀ 就是前一张图压出来的比特，所以一串图像里每一张都在给下一张“垫钱”。`,
+        `<b>Why the bits must come back</b>: s₀ = ${t.s0} is the code of the earlier data.` + (isABAAC ? " The decoder can now carry on with the ANS lesson's table (A 5, B 2, C 1) and pop C, A, A, B, A, ending at 16: the old message ABAAC is intact." : " The decoder can now go on decoding it, intact.") + ` So the whole cost of sending B is the ${net.toFixed(2)} bits the file grew by. In a real system s₀ is the previous image's compressed bits, so in a sequence each image funds the draw for the next one.`),
+    ];
+    const opNames = [localized("开始", "start"), localized("① 借 z", "① borrow z"), localized("② 放 x", "② push x"), localized("③ 放 z", "③ push z"),
+      localized("④ 取 z", "④ pop z"), localized("⑤ 取 x", "⑤ pop x"), localized("⑥ 还 z", "⑥ give z back"), localized("完成", "done")];
+    current = i => {
+      const st = steps[i];
+      const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
+      root.querySelector("[data-bbw-state]").innerHTML =
+        stat(localized("这一步", "This step"), opNames[i]) + stat(localized("状态 s", "State s"), st.s) +
+        stat(localized("相对 s₀ 的比特", "Bits vs s₀"), fmtB(Math.log2(st.s / t.s0))) +
+        stat(localized("手上的 z", "z in hand"), i === 0 ? "—" : i <= 3 ? "z=" + z : i === 4 || i === 5 ? "z=" + t.d1.sym : localized("已还回", "returned"));
+      root.querySelector("[data-bbw-row]").innerHTML = st.row ? bbwRow(...st.row) : "";
+      root.querySelector("[data-bbw-chart]").innerHTML = bbwChart(t, i);
+      root.querySelector("[data-bbw-explain]").innerHTML = texts[i];
+      highlightLines(root, st.lines, "bbw");
+    };
+    controller.refresh(steps);
+  };
+  s0In.addEventListener("input", () => { build(); controller.go(3); });
+  root.addEventListener("click", event => {
+    const b = event.target.closest("[data-bbw-go]");
+    if (!b) return;
+    if (Number(s0In.value) !== 2071) { s0In.value = 2071; build(); }
+    controller.go(Number(b.dataset.bbwGo));
+  });
+  build();
+}
+
 // BB-ANS / Bit-Swap: an exact toy ledger (where the refund comes from, and why it equals −ELBO),
 // then the stack height while coding one image with L latent layers (why Bit-Swap needs fewer initial bits).
 function bitsBackLab(container) {
@@ -350,10 +566,11 @@ function bitsBackLab(container) {
     ["narrow", 3, 1, localized("8 种都说得通，编码器只在 2 种里抽", "8 fit, encoder draws among only 2")],
   ];
   container.innerHTML = `
+    ${bitsBackWalkHtml()}
     ${guide({
       shows: localized(
-        "一个极小的“VAE”：隐藏变量 z 是 8 种“风格”之一，先验 p(z) 让每种各占 1/8（3 bit）。我们的图像 x 恰好能由其中 k 种风格同样好地生成，给定任一种，编码 x 要 10 bit。上半部分是一张账单：BB-ANS 先付 z 和 x 的钱，再拿回“抽签选 z”用掉的比特。下半部分看编码时比特栈的高度变化，比较 BB-ANS 和 Bit-Swap 需要预先垫多少比特。",
-        "A tiny “VAE”: the hidden z is one of 8 “styles”, and the prior p(z) gives each 1/8 (3 bits). Our image x can be generated equally well by k of those styles; given any of them, coding x costs 10 bits. The top half is a bill: BB-ANS pays for z and for x, then gets back the bits it spent “drawing lots” to choose z. The bottom half follows the height of the bit stack while coding, comparing how many bits BB-ANS and Bit-Swap must have on the stack beforehand."),
+        "一个极小的“VAE”：隐藏变量 z 是 8 种“风格”之一，先验 p(z) 让每种各占 1/8（3 bit）。我们的图像 x 恰好能由其中 k 种风格同样好地生成，给定任一种，编码 x 要 10 bit。下面 ② 是一张账单：BB-ANS 先付 z 和 x 的钱，再拿回“抽签选 z”用掉的比特。③ 看编码时比特栈的高度变化，比较 BB-ANS 和 Bit-Swap 需要预先垫多少比特。",
+        "A tiny “VAE”: the hidden z is one of 8 “styles”, and the prior p(z) gives each 1/8 (3 bits). Our image x can be generated equally well by k of those styles; given any of them, coding x costs 10 bits. Section ② is a bill: BB-ANS pays for z and for x, then gets back the bits it spent “drawing lots” to choose z. Section ③ follows the height of the bit stack while coding, comparing how many bits BB-ANS and Bit-Swap must have on the stack beforehand."),
       tries: [
         { do: localized("只有 1 种风格说得通", "Only 1 style fits"), set: { target: "[data-bb-preset=one]", value: "click" },
           see: localized("没有选择余地，抽签用不掉任何比特，退款为 0：付 3 + 10 = 13 bit。z 由 x 唯一决定时（比如超先验里的 z）就是这样。",
@@ -364,14 +581,14 @@ function bitsBackLab(container) {
         { do: localized("8 种都说得通，编码器却只在 2 种里抽", "8 styles fit, but the encoder draws among only 2"), set: { target: "[data-bb-preset=narrow]", value: "click" },
           see: localized("只退回 1 bit，净 12 bit；理想是 10 bit。多出的 2 bit = log₂(8/2) 就是 KL(q‖真实后验)：编码器的后验太窄，ELBO 就松了。训练 VAE（最大化 ELBO）其实就是在缩小这笔浪费。",
             "Only 1 bit comes back, so the net is 12 bits against an ideal of 10. The extra 2 bits = log₂(8/2) are KL(q‖true posterior): the encoder's posterior is too narrow, so the ELBO is loose. Training a VAE (maximizing the ELBO) is exactly shrinking this waste.") },
-        { do: localized("下半部分：把潜变量层数调到 4", "Bottom half: set the number of latent layers to 4"), set: { target: "[data-bb-layers]", value: "4" },
+        { do: localized("③：把潜变量层数调到 4", "In ③, set the number of latent layers to 4"), set: { target: "[data-bb-layers]", value: "4" },
           see: localized("BB-ANS 一开始连抽 4 层，栈要先降 4 × 6 = 24 bit，这些必须事先垫好。Bit-Swap 抽一层就马上放回 x 或下一层的 z，栈只降 6 bit。两条线最后停在同一高度：总码长不变，省的只是开头要垫的比特。",
             "BB-ANS draws all 4 layers first, so the stack dips by 4 × 6 = 24 bits that must be there beforehand. Bit-Swap pushes x or the layer below right after each draw, so the stack only dips by 6 bits. Both lines end at the same height: the total length is unchanged; only the bits needed up front shrink.") },
       ],
       reassure: localized("数字是为了好算而挑的整数，真实模型里是成百上千比特，但账目的结构完全一样。看不懂公式也没关系：账单里“退回”那一格就是 bits-back 的全部秘密。",
         "The numbers are round values picked to be easy to add; real models deal in hundreds or thousands of bits, but the bookkeeping has exactly the same shape. If the formulas are unfamiliar, that is fine: the “refund” cell in the bill is the whole trick of bits-back."),
     })}
-    <h3 class="bb-h">${localized("① 一张图的账单", "① The bill for one image")}</h3>
+    <h3 class="bb-h">${localized("② 一张图的账单：平均下来为什么是 −ELBO", "② The bill for one image: why the average is the −ELBO")}</h3>
     <div class="ent-presets" role="group">${presets.map(([key, , , label]) => `<button type="button" class="ent-preset" data-bb-preset="${key}">${label}</button>`).join("")}</div>
     <div class="lab-controls">
       <label><span>${localized("能生成 x 的风格数 k", "Styles that can generate x, k")} <output data-out="k"></output></span>
@@ -381,7 +598,7 @@ function bitsBackLab(container) {
     </div>
     <div data-bb-bill></div>
     <p class="ent-sum" data-bb-sum aria-live="polite"></p>
-    <h3 class="bb-h">${localized("② 编码一张图时比特栈的高度：BB-ANS 与 Bit-Swap", "② Height of the bit stack while coding one image: BB-ANS vs Bit-Swap")}</h3>
+    <h3 class="bb-h">${localized("③ 编码一张图时比特栈的高度：BB-ANS 与 Bit-Swap", "③ Height of the bit stack while coding one image: BB-ANS vs Bit-Swap")}</h3>
     <p class="bb-note">${localized(
       "多层潜变量 x → z₁ → z₂ → … ：每层“抽”（pop）一个 z 借走 6 bit，“放”（push）x 花 40 bit，放每层 z 花 9 bit。栈高度跌到 0 以下的部分，必须事先垫上比特（initial bits）。",
       "A hierarchy x → z₁ → z₂ → …: each draw (pop) of a z borrows 6 bits, pushing x costs 40 bits, and pushing each layer's z costs 9 bits. Whatever the stack dips below 0 must be covered by bits put there beforehand (the initial bits).")}</p>
@@ -468,6 +685,7 @@ function bitsBackLab(container) {
   }));
   bill();
   stack();
+  mountBitsBackWalk(container.querySelector("[data-bbw]"));
 }
 
 const predictorGuess = {
