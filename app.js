@@ -1,7 +1,7 @@
 "use strict";
 
 const main = document.querySelector("main");
-const timelineSections = new Set(["timeline", "labs", "references", "main"]);
+const timelineSections = new Set(["learn", "timeline", "labs", "references", "main"]);
 let activePage;
 let filter = "all";
 
@@ -16,8 +16,8 @@ function brand() {
 function updateNavigation() {
   document.documentElement.lang = localized("zh-CN", "en");
   document.querySelector('meta[name="description"]').content = localized(
-    "沿时间轴学习图像的无损与近无损压缩，在交互实验中观察 DCT、小波和残差。",
-    "Explore lossless and near-lossless image compression through a timeline and interactive DCT, wavelet, and residual labs."
+    "从基础模块学习图像压缩：直觉、交互小例子和伪代码，再沿时间轴看它们出现在哪些编码器里。",
+    "Learn image compression from its building blocks: intuition, interactive toy examples, and pseudocode, then see where each idea appears in the history of codecs."
   );
   document.querySelector(".skip").textContent = localized("跳至正文", "Skip to content");
   const nav = document.querySelector(".top nav");
@@ -30,6 +30,8 @@ function updateNavigation() {
     element.textContent = brand();
   }
   const labels = {
+    learn: localized("学习路径", "Learn"),
+    glossary: localized("术语表", "Glossary"),
     timeline: localized("时间轴", "Timeline"),
     labs: localized("交互实验", "Labs"),
     references: localized("参考案例", "Examples"),
@@ -73,13 +75,13 @@ function showHome() {
   main.innerHTML = `
     <section class="shell hero">
       <div>
-        <h1>${localized("图像压缩<br>是怎么演进的？", "How image compression evolved")}</h1>
+        <h1>${localized("从积木开始<br>理解图像压缩", "Image compression, from the building blocks up")}</h1>
         <p class="lead">${localized(
-          "从 JPEG 到神经压缩，沿时间轴读原论文，动手看像素、系数和残差怎么变。",
-          "From JPEG to neural codecs, follow the original papers and see how pixels, coefficients, and residuals change."
+          "每个压缩器都由几块相同的积木搭成：预测或变换、量化、概率建模和熵编码。先建立直觉，再动手玩小例子，最后读懂伪代码。",
+          "Every image codec is built from the same few blocks: prediction or transforms, quantization, probability modeling, and entropy coding. Build the intuition, play with a toy example, then read the pseudocode."
         )}</p>
-        <div class="hero-actions"><a class="primary" href="#timeline">${localized("浏览时间轴", "Browse the timeline")}</a>
-          <a class="text-link" href="#references">${localized("参考案例", "Explore examples")}</a></div>
+        <div class="hero-actions"><a class="primary" href="#learn">${localized("开始学习", "Start learning")}</a>
+          <a class="text-link" href="#timeline">${localized("浏览历史时间轴", "Browse the history")}</a></div>
       </div>
       <figure class="hero-figure">
         <figcaption class="hero-caption">
@@ -87,6 +89,14 @@ function showHome() {
         </figcaption>
         <div data-hero-lab></div>
       </figure>
+    </section>
+    <section class="shell learn-path" id="learn" aria-labelledby="learn-title">
+      <h2 class="section-heading" id="learn-title">${localized("学习路径", "Learning path")}</h2>
+      <p class="section-lead">${localized(
+        "按顺序读最轻松：每个模块只依赖前面的模块。每页的结构相同——直觉、动手试试、它是怎么构建的、记住这些。",
+        "Reading in order is easiest: each module only relies on earlier ones. Every page has the same shape: intuition, try it, how it is built, what to remember."
+      )}</p>
+      ${learnPathMarkup()}
     </section>
     <div class="band">
       <section class="shell timeline" id="timeline" aria-labelledby="timeline-title">
@@ -160,6 +170,7 @@ function showChapter(chapter) {
         ${predictionLink}
         ${linkedExample.length ? listMarkup(linkedExample) : ""}
       </section>
+      ${buildingBlocks(item.id)}
       <section>
         <h2>${localized("原论文与标准", "Original papers and standards")}</h2>
         ${listMarkup(item.papers.map(([title, url]) => ({ title, url })))}
@@ -176,16 +187,31 @@ function route({ preservePosition = false } = {}) {
   const hash = location.hash.slice(1);
   const [section, method, anchor] = hash.split("/");
   const item = section === "method" && chapters.find(chapter => chapter.id === method);
-  const page = item ? item.id : "home";
+  const lesson = section === "learn" && moduleById(method);
+  const glossaryPage = section === "glossary";
+  const page = item ? item.id : lesson ? "learn/" + lesson.id : glossaryPage ? "glossary" : "home";
   const changed = page !== activePage;
   if (changed) {
     if (item) showChapter(item);
+    else if (lesson) showModule(lesson);
+    else if (glossaryPage) showGlossary();
     else showHome();
     activePage = page;
   }
 
   if (preservePosition) return;
-  if (item && anchor === "lab") {
+  if (glossaryPage && method) {
+    const target = document.getElementById("term-" + method);
+    if (target) {
+      main.querySelectorAll(".flash").forEach(element => element.classList.remove("flash"));
+      target.scrollIntoView({ block: "center" });
+      target.classList.add("flash");
+      return;
+    }
+  }
+  if (lesson || glossaryPage) {
+    window.scrollTo(0, 0);
+  } else if (item && anchor === "lab") {
     document.querySelector("#chapter-lab").scrollIntoView();
   } else if (item || !hash || !timelineSections.has(hash)) {
     window.scrollTo(0, 0);

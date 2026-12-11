@@ -1,0 +1,109 @@
+"use strict";
+
+/* Pages for the learning path: module pages, the path overview, and the glossary. */
+
+function learnLink(id) {
+  return "#learn/" + id;
+}
+
+// The grouped list of modules, used on the home page.
+function learnPathMarkup() {
+  const list = orderedModules();
+  return Object.entries(parts).map(([key, name]) => {
+    const inPart = list.filter(module => module.part === key);
+    if (!inPart.length) return "";
+    return '<div class="path-part"><h3>' + pick(name) + '</h3><ol class="path-cards">' +
+      inPart.map(module => '<li data-track="' + module.track + '"><a href="' + learnLink(module.id) + '">' +
+        '<span class="path-num">' + String(moduleNumber(module)).padStart(2, "0") + "</span>" +
+        "<strong>" + pick(module.title) + "</strong><span>" + pick(module.summary) + "</span></a></li>").join("") +
+      "</ol></div>";
+  }).join("");
+}
+
+// On a timeline chapter: which modules explain the ideas it uses.
+function buildingBlocks(chapterId) {
+  const related = orderedModules().filter(module => module.milestones?.includes(chapterId));
+  if (!related.length) return "";
+  return '<section class="blocks"><h2>' + L("先学这些基础模块", "Learn the building blocks first") + "</h2>" +
+    '<p class="lab-intro">' + L("这个里程碑用到的核心思想，在学习路径里有直观解释、交互示例和伪代码。",
+      "The core ideas behind this milestone are explained in the learning path with intuition, a toy example, and pseudocode.") + "</p>" +
+    '<ul class="module-links">' + related.map(module =>
+      '<li data-track="' + module.track + '"><a href="' + learnLink(module.id) + '"><span class="path-num">' +
+      String(moduleNumber(module)).padStart(2, "0") + "</span>" + pick(module.title) + "</a></li>").join("") + "</ul></section>";
+}
+
+function showModule(module) {
+  const list = orderedModules();
+  const index = list.indexOf(module);
+  const previous = list[index - 1];
+  const next = list[index + 1];
+  const content = module.render();
+  document.title = pick(module.title) + " · " + brand();
+
+  const needs = (module.needs ?? []).map(moduleById).filter(Boolean);
+  const milestones = (module.milestones ?? []).map(id => chapters.find(chapter => chapter.id === id)).filter(Boolean);
+  const section = (n, title, body) => body ? '<section class="lesson-section"><h2><span class="sec-num">' + n + "</span>" + title + "</h2>" + body + "</section>" : "";
+  let n = 0;
+  const num = () => ++n;
+
+  const remember = (content.remember?.length ? '<ul class="remember">' + content.remember.map(point => "<li>" + point + "</li>").join("") + "</ul>" : "") +
+    (content.check?.length ? "<h3>" + L("自测一下", "Check yourself") + "</h3>" + quizMarkup(content.check) : "");
+  const pager = (neighbor, label) => neighbor
+    ? "<div><span>" + label + '</span><a class="text-link" href="' + learnLink(neighbor.id) + '">' + pick(neighbor.title) + "</a></div>"
+    : "<div></div>";
+
+  main.innerHTML = `
+    <article class="lesson" data-track="${module.track}">
+      <a class="text-link" href="#learn">${L("返回学习路径", "Back to the learning path")}</a>
+      <div class="chapter-meta">
+        <span class="path-num">${L("模块", "Module")} ${String(moduleNumber(module)).padStart(2, "0")}</span>
+        <span class="chip">${pick(parts[module.part])}</span>
+      </div>
+      <h1>${pick(module.title)}</h1>
+      <p class="lead">${pick(module.summary)}</p>
+      ${needs.length ? '<p class="needs">' + L("建议先读：", "Read first: ") + needs.map(m =>
+        '<a class="text-link" href="' + learnLink(m.id) + '">' + String(moduleNumber(m)).padStart(2, "0") + " · " + pick(m.title) + "</a>").join(L("、", ", ")) + "</p>" : ""}
+      ${section(num(), L("直觉", "Intuition"), content.idea)}
+      ${section(content.play ? num() : 0, L("动手试试", "Try it"), content.play)}
+      ${section(content.build ? num() : 0, L("它是怎么构建的", "How it is built"), content.build)}
+      ${section(num(), L("记住这些", "What to remember"), remember)}
+      ${milestones.length ? section(num(), L("在历史上出现在哪里", "Where it appears in history"),
+        '<ul class="module-links">' + milestones.map(item => {
+          const chapter = chapterForLanguage(item);
+          return '<li data-track="' + chapter.track + '"><a href="#method/' + chapter.id + '"><time>' + chapter.year + "</time>" + chapter.name + "</a></li>";
+        }).join("") + "</ul>") : ""}
+      <nav class="chapter-nav" aria-label="${L("相邻模块", "Adjacent modules")}">
+        ${pager(previous, L("上一个模块", "Previous module"))}
+        ${pager(next, L("下一个模块", "Next module"))}
+      </nav>
+    </article>`;
+  const article = main.querySelector(".lesson");
+  if (content.check?.length) mountQuiz(article, content.check);
+  module.mount?.(article);
+}
+
+function showGlossary() {
+  document.title = L("术语表", "Glossary") + " · " + brand();
+  const entries = Object.keys(glossary)
+    .map(key => ({ key, name: termName(key), definition: termDefinition(key) }))
+    .sort((a, b) => a.name.localeCompare(b.name, L("zh-CN", "en")));
+  // Find which modules use each term by scanning their rendered text.
+  const termsByModule = new Map(orderedModules().map(module => {
+    const html = JSON.stringify(module.render());
+    return [module, new Set([...html.matchAll(/data-term=\\?"([\w-]+)/g)].map(match => match[1]))];
+  }));
+  const usedIn = key => orderedModules().filter(module => termsByModule.get(module).has(key));
+  main.innerHTML = `
+    <article class="lesson glossary">
+      <a class="text-link" href="#learn">${L("返回学习路径", "Back to the learning path")}</a>
+      <h1>${L("术语表", "Glossary")}</h1>
+      <p class="lead">${L("本站用到的每个术语都在这里有一句话的定义。正文中带下划虚线的词，悬停或点击即可看到同样的定义。",
+        "Every technical term on this site has a one-sentence definition here. In the lessons, dotted-underlined words show the same definition when you hover or tap them.")}</p>
+      <dl class="glossary-list">${entries.map(entry => {
+        const modulesUsing = usedIn(entry.key);
+        return '<div id="term-' + entry.key + '"><dt>' + entry.name + "</dt><dd>" + entry.definition +
+          (modulesUsing.length ? '<span class="used-in">' + L("见：", "See: ") + modulesUsing.map(m =>
+            '<a href="' + learnLink(m.id) + '">' + pick(m.title) + "</a>").join(" · ") + "</span>" : "") + "</dd></div>";
+      }).join("")}</dl>
+    </article>`;
+}

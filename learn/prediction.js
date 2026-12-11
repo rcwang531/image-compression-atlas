@@ -1,0 +1,337 @@
+"use strict";
+
+defineTerms({
+  "causal-neighborhood": {
+    zh: ["因果邻域", "当前像素周围、按扫描顺序已经解码的那些像素，通常是左 (W)、上 (N)、左上 (NW) 和右上 (NE)。只有它们能用来预测，因为解码器此时只知道它们。"],
+    en: ["Causal neighborhood", "The pixels around the current one that come earlier in scan order and are therefore already decoded, usually left (W), above (N), upper-left (NW), and upper-right (NE). Only these may be used for prediction, because they are all the decoder knows at that moment."],
+  },
+  "raster-scan": {
+    zh: ["光栅扫描", "从左到右、从上到下逐行访问像素的顺序，就像读书一样。编码器和解码器按同一顺序处理像素。"],
+    en: ["Raster scan", "Visiting pixels left to right, top to bottom, row by row, like reading a page. Encoder and decoder process pixels in this same order."],
+  },
+  "med-predictor": {
+    zh: ["MED 预测器", "median edge detector（中值边缘检测器），JPEG-LS 使用的预测器：在 W、N 和平面估计 W+N−NW 三者中取中位数，遇到边缘时自动退回到 W 或 N。"],
+    en: ["MED predictor", "The median edge detector used by JPEG-LS: it takes the median of W, N, and the plane estimate W+N−NW, so near an edge it falls back to W or N.", "MED predictor"],
+  },
+  "paeth-predictor": {
+    zh: ["Paeth 预测器", "PNG 的一种滤波器：先算平面估计 W+N−NW，再从 W、N、NW 中选出离这个估计最近的那个邻居作为预测。"],
+    en: ["Paeth predictor", "One of PNG's filters: it computes the plane estimate W+N−NW, then predicts with whichever of W, N, and NW is closest to that estimate.", "Paeth predictor"],
+  },
+  "plane-prediction": {
+    zh: ["平面预测", "用 W + N − NW 作预测，相当于假设亮度在局部是一个倾斜的平面。对线性渐变它是完全准确的。"],
+    en: ["Plane prediction", "Predicting with W + N − NW, which assumes brightness is locally a tilted plane. It is exact on linear gradients."],
+  },
+});
+
+(() => {
+  const size = 16;
+  const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
+  const noise = (x, y, amp) => {
+    const h = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 7, 19349663)) >>> 0;
+    return (h % (2 * amp + 1)) - amp;
+  };
+  const scenes = {
+    edge: [["斜边", "Diagonal edge"], (x, y) => (x + 0.8 * y < 9 ? 50 + 3 * x + 2 * y : 205 - 2 * x + y) + noise(x, y, 1)],
+    gradient: [["线性渐变", "Linear gradient"], (x, y) => 20 + 9 * x + 5 * y],
+    photo: [["平滑 + 噪声（类似照片）", "Smooth + noise (photo-like)"], (x, y) =>
+      120 + 60 * Math.sin(x / 5) * Math.cos(y / 6) + noise(x, y, 3)],
+    stripes: [["细条纹", "Fine stripes"], (x, y) => (x % 2 ? 170 : 90) + 2 * y],
+  };
+  const image = kind => Array.from({ length: size }, (_, y) =>
+    Array.from({ length: size }, (_, x) => clamp(scenes[kind][1](x, y))));
+
+  const med = (W, N, NW) => NW >= Math.max(W, N) ? Math.min(W, N) : NW <= Math.min(W, N) ? Math.max(W, N) : W + N - NW;
+  const paethPick = (W, N, NW) => {
+    const p = W + N - NW;
+    const dW = Math.abs(p - W), dN = Math.abs(p - N), dNW = Math.abs(p - NW);
+    return dW <= dN && dW <= dNW ? W : dN <= dNW ? N : NW;
+  };
+  const predictors = {
+    none: [["无（预测为 0）", "None (predict 0)"], () => 0],
+    w: [["左邻居 W", "Left neighbor W"], (W) => W],
+    n: [["上邻居 N", "Upper neighbor N"], (W, N) => N],
+    avg: [["平均 ⌊(W+N)/2⌋", "Average ⌊(W+N)/2⌋"], (W, N) => Math.floor((W + N) / 2)],
+    plane: [["平面 W+N−NW", "Plane W+N−NW"], (W, N, NW) => W + N - NW],
+    paeth: [["Paeth (PNG)", "Paeth (PNG)"], paethPick],
+    med: [["MED (JPEG-LS)", "MED (JPEG-LS)"], med],
+  };
+
+  // Border rule: first pixel → 128; first row → W; first column → N.
+  function residuals(img, key) {
+    const f = predictors[key][1];
+    return img.map((row, y) => row.map((x0, x) => {
+      let p;
+      if (key === "none") p = 0;
+      else if (x === 0 && y === 0) p = 128;
+      else if (y === 0) p = row[x - 1];
+      else if (x === 0) p = img[y - 1][x];
+      else p = f(row[x - 1], img[y - 1][x], img[y - 1][x - 1]);
+      return x0 - p;
+    }));
+  }
+
+  function paint(canvas, block, signed) {
+    canvas.width = block[0].length;
+    canvas.height = block.length;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const frame = ctx.createImageData(canvas.width, canvas.height);
+    block.flat().forEach((v, i) => {
+      let rgb;
+      if (!signed) rgb = [clamp(v), clamp(v), clamp(v)];
+      else {
+        const t = Math.min(1, Math.abs(v) / 40);
+        const end = v < 0 ? [176, 100, 50] : [38, 93, 73];
+        rgb = [244, 246, 243].map((c, k) => Math.round(c + t * (end[k] - c)));
+      }
+      frame.data.set([...rgb, 255], i * 4);
+    });
+    ctx.putImageData(frame, 0, 0);
+  }
+
+  // Causal neighborhood diagram (SVG).
+  function neighborhoodSvg() {
+    const s = 44, cols = 6, rows = 4, cx = 3, cy = 2;
+    let out = "";
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const known = y < cy || (y === cy && x < cx);
+        const current = x === cx && y === cy;
+        const named = { [(cx - 1) + "," + cy]: "W", [cx + "," + (cy - 1)]: "N", [(cx - 1) + "," + (cy - 1)]: "NW", [(cx + 1) + "," + (cy - 1)]: "NE" }[x + "," + y];
+        const fill = current ? "#d3efa8" : named ? "#7fa894" : known ? "#c9d6cf" : "#fcfdfb";
+        const stroke = current ? "#265d49" : known ? "#9fb0a8" : "#c4cec9";
+        out += `<rect x="${x * s + 2}" y="${y * s + 2}" width="${s - 4}" height="${s - 4}" rx="4" fill="${fill}" stroke="${stroke}" ${known || current ? "" : 'stroke-dasharray="4 3"'} stroke-width="${current ? 2.5 : 1}"/>`;
+        if (named) out += `<text x="${x * s + s / 2}" y="${y * s + s / 2 + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#fcfdfb">${named}</text>`;
+        if (current) out += `<text x="${x * s + s / 2}" y="${y * s + s / 2 + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="#182530">x</text>`;
+      }
+    }
+    const lx = cols * s + 18;
+    const legend = [
+      ["#c9d6cf", L("已解码（可以用）", "already decoded (usable)")],
+      ["#7fa894", L("常用的邻居", "the neighbors usually used")],
+      ["#d3efa8", L("当前像素 x", "current pixel x")],
+      ["#fcfdfb", L("尚未解码（不能用）", "not decoded yet (off limits)")],
+    ].map(([c, t], i) => `<rect x="${lx}" y="${16 + i * 30}" width="18" height="18" rx="3" fill="${c}" stroke="#9fb0a8" ${i === 3 ? 'stroke-dasharray="4 3"' : ""}/><text x="${lx + 26}" y="${30 + i * 30}" font-size="13" fill="#182530" font-family="system-ui, sans-serif">${t}</text>`).join("");
+    return `<svg viewBox="0 0 ${lx + 230} ${rows * s + 4}" role="img" aria-label="${L("因果邻域示意图", "Causal neighborhood diagram")}">${out}${legend}</svg>`;
+  }
+
+  function histogram(values) {
+    const lo = -12, hi = 12;
+    const bins = Array(hi - lo + 3).fill(0);
+    for (const v of values) bins[v < lo ? 0 : v > hi ? bins.length - 1 : v - lo + 1]++;
+    const labels = bins.map((_, i) => i === 0 ? "<" : i === bins.length - 1 ? ">" : (i - 1 + lo) % 6 === 0 ? String(i - 1 + lo) : "");
+    return { bins, labels };
+  }
+
+  registerModule({
+    id: "prediction",
+    part: "lossless",
+    order: 1,
+    track: "prediction",
+    title: ["预测与残差", "Prediction and residuals"],
+    summary: [
+      "用已知邻居猜当前像素，只传“猜错了多少”。猜得越准，残差越集中在 0 附近，熵越低。",
+      "Guess each pixel from neighbors already known and send only how wrong the guess was. Better guesses put residuals near zero, which lowers the entropy.",
+    ],
+    needs: ["entropy"],
+    milestones: ["fax", "png", "jpeg", "jpeg-ls", "webp", "jpeg-xl"],
+
+    render() {
+      return {
+        idea: `
+          <p>${L(
+            `直接对像素值做${term("entropy-coding")}效果很差：一张图里 0–255 的值几乎都会出现，${term("histogram")}很平，${term("entropy")}接近 8 比特。但相邻像素通常很像。如果先猜一个值，再只传“真实值 − 猜测值”，这些${term("residual")}大多接近 0，分布变得很尖，熵就降下来了。`,
+            `${term("entropy-coding", "Entropy coding")} raw pixel values works poorly: almost every value from 0 to 255 shows up, the ${term("histogram")} is flat, and the ${term("entropy")} is close to 8 bits. But neighboring pixels are usually alike. If you first guess a value and send only "true value − guess", these ${term("residual", "residuals")} are mostly near zero; the distribution becomes sharply peaked and the entropy drops.`)}</p>
+          <p>${L(
+            `关键限制是：只能用解码器<b>已经知道</b>的像素来猜。像素按${term("raster-scan")}顺序处理，所以当前像素 x 可用的是它的${term("causal-neighborhood")}：左 W、上 N、左上 NW、右上 NE。`,
+            `The one constraint: you may only guess from pixels the decoder <b>already knows</b>. Pixels are processed in ${term("raster-scan")} order, so the current pixel x can use its ${term("causal-neighborhood")}: left W, above N, upper-left NW, upper-right NE.`)}</p>
+          <figure class="diagram">${neighborhoodSvg()}
+            <figcaption>${L("按光栅顺序扫描时，x 上方和左侧的像素已解码，右侧和下方的还没有。", "In raster order, everything above x and to its left is decoded; everything to its right and below is not.")}</figcaption>
+          </figure>
+          ${note("key", "<p>" + L(
+            `预测器只是一条规则，不传输任何东西。编码器和解码器用同一条规则、同样的邻居，算出同样的猜测值。${term("bitstream", "码流")}里只有残差。`,
+            `A predictor is just a rule; nothing about it is transmitted. Encoder and decoder apply the same rule to the same neighbors and get the same guess. Only the residual goes into the ${term("bitstream")}.`) + "</p>")}
+          <p>${L(
+            `不同预测器擅长不同的结构。W 擅长水平方向平滑的区域，N 擅长竖直方向的。${term("plane-prediction")} W+N−NW 对渐变完全准确，但在边缘处会严重出错。${term("paeth-predictor")}（PNG）和 ${term("med-predictor")}（JPEG-LS）都先算出平面估计，用它判断附近有没有边缘：MED 在平滑处直接用平面估计、在边缘处改用 W 或 N；Paeth 则总是挑一个离平面估计最近的真实邻居。`,
+            `Different predictors suit different structure. W is good where the image is smooth horizontally, N where it is smooth vertically. ${term("plane-prediction", "Plane prediction")} W+N−NW is exact on gradients but badly wrong at edges. The ${term("paeth-predictor")} (PNG) and the ${term("med-predictor")} (JPEG-LS) both compute the plane estimate first and use it to sense an edge: MED returns the plane estimate where things look smooth and falls back to W or N at an edge; Paeth always returns whichever real neighbor lies closest to the plane estimate.`)}</p>`,
+
+        play: `
+          <div class="toy" data-pred-toy>
+            <p class="toy-hint">${L(
+              "选一张 16×16 的小图和一个预测器。右边的残差图里，浅色 = 接近 0；绿色 = 正，橙色 = 负。下面的直方图显示残差分布有多尖。",
+              "Pick a 16×16 test image and a predictor. In the residual map, pale means near 0; green is positive, orange negative. The histogram below shows how peaked the residuals are.")}</p>
+            <div class="toy-row">
+              <label>${L("测试图", "Test image")}<select data-scene>${Object.entries(scenes).map(([k, v]) => `<option value="${k}">${pick(v[0])}</option>`).join("")}</select></label>
+              <label>${L("预测器", "Predictor")}<select data-predictor>${Object.entries(predictors).map(([k, v]) => `<option value="${k}"${k === "med" ? " selected" : ""}>${pick(v[0])}</option>`).join("")}</select></label>
+            </div>
+            <div class="sample-grid" style="max-width:420px">
+              <figure><canvas role="img" aria-label="${L("原图", "Image")}"></canvas><figcaption>${L("原图", "Image")}</figcaption></figure>
+              <figure><canvas role="img" aria-label="${L("残差图", "Residual map")}"></canvas><figcaption>${L("残差", "Residuals")}</figcaption></figure>
+            </div>
+            <div data-hist></div>
+            <div class="stat-row" data-stats></div>
+            <p class="readout" data-verdict></p>
+          </div>`,
+
+        build: `
+          <p>${L(
+            "编码和解码是同一个双重循环，唯一的区别是方向：编码器减去预测，解码器加回预测。第 4 行和第 10 行的输入完全相同，这就是解码器能重复编码器猜测的原因。",
+            "Encoding and decoding are the same double loop run in opposite directions: the encoder subtracts the prediction, the decoder adds it back. Lines 4 and 10 see exactly the same inputs, which is why the decoder can repeat the encoder's guess.")}</p>
+          ${pseudo([
+            "function ENCODE(image, PREDICT):",
+            "  for y ← 0 to height−1:",
+            "    for x ← 0 to width−1:             // raster order",
+            "      p ← PREDICT(decoded neighbors of (x, y))",
+            "      emit ENTROPY_CODE(image[y][x] − p)",
+            "",
+            "function DECODE(bits, PREDICT):",
+            "  for y ← 0 to height−1:",
+            "    for x ← 0 to width−1:",
+            "      p ← PREDICT(decoded neighbors of (x, y))  // same inputs",
+            "      image[y][x] ← p + ENTROPY_DECODE(bits)",
+          ], { id: "loop" })}
+          <p>${L(
+            "在图像边界上有的邻居不存在。常见做法（这里也是）：第一个像素猜 128，第一行用 W，第一列用 N。",
+            "At the borders some neighbors do not exist. A common rule, used here: guess 128 for the first pixel, use W along the first row, and N down the first column.")}</p>
+          <h3>${L("两个“会看边缘”的预测器", "Two edge-aware predictors")}</h3>
+          <p>${L(
+            "拖动三个邻居的值，看两个预测器各走哪条分支。试试让 NW 比 W 和 N 都亮：这说明 x 附近有一条边，平面估计会掉到两个邻居之下（甚至低于 0），而 MED 改选较暗的邻居。",
+            "Drag the three neighbor values and watch which branch each predictor takes. Try making NW brighter than both W and N: that signals an edge near x, where the plane estimate drops below both neighbors (possibly below 0) and MED switches to the darker neighbor.")}</p>
+          <div class="toy" data-med-toy>
+            <div class="toy-row">
+              <label><span>NW <output data-o="nw"></output></span><input type="range" min="0" max="255" value="200" data-v="nw"></label>
+              <label><span>N <output data-o="n"></output></span><input type="range" min="0" max="255" value="190" data-v="n"></label>
+              <label><span>W <output data-o="w"></output></span><input type="range" min="0" max="255" value="60" data-v="w"></label>
+            </div>
+            <div class="walk">
+              <div class="walk-state">
+                <div data-mini></div>
+                <div class="stat-row" data-mini-stats></div>
+                <p class="explain" data-mini-explain></p>
+              </div>
+              <div>
+                ${pseudo([
+                  "function MED(W, N, NW):",
+                  "  if NW ≥ max(W, N):    // edge",
+                  "    return min(W, N)",
+                  "  else if NW ≤ min(W, N): // edge",
+                  "    return max(W, N)",
+                  "  else:                 // smooth",
+                  "    return W + N − NW",
+                ], { id: "med", title: "MED · JPEG-LS" })}
+                ${pseudo([
+                  "function PAETH(W, N, NW):",
+                  "  p ← W + N − NW        // plane",
+                  "  dW ← |p−W|; dN ← |p−N|; dNW ← |p−NW|",
+                  "  if dW ≤ dN and dW ≤ dNW: return W",
+                  "  else if dN ≤ dNW: return N",
+                  "  else: return NW",
+                ], { id: "paeth", title: "Paeth · PNG" })}
+              </div>
+            </div>
+          </div>
+          ${note("warn", "<p>" + L(
+            "真实格式还要处理残差的存法。PNG 把每个残差按模 256 存成一个字节（−3 存成 253），解码时再按模 256 加回，结果一定落回 0–255。JPEG-LS 也把残差折回固定范围，再用 Golomb 码（一种“越小的数码字越短”的简单变长码）编码。细节不同，思路相同：预测 → 残差 → 熵编码。",
+            "Real formats must also decide how to store residuals. PNG keeps each residual modulo 256 in one byte (−3 becomes 253); the decoder adds it back modulo 256, so the result always lands in 0–255. JPEG-LS likewise wraps residuals into a fixed range, then codes them with Golomb codes (a simple variable-length code that gives smaller numbers shorter codewords). The details differ; the idea is the same: predict, take the residual, entropy-code it.") + "</p>")}`,
+
+        remember: [
+          L("预测本身可逆、不省比特；它把平坦的像素直方图变成尖峰状的残差直方图，熵编码再从中省比特。",
+            "Prediction is reversible and saves no bits by itself; it turns a flat pixel histogram into a peaked residual histogram, and entropy coding saves bits from that."),
+          L("只能用因果邻域（已解码的像素），这样解码器才能算出同样的预测。",
+            "Only the causal neighborhood (already-decoded pixels) may be used, so the decoder can compute the same prediction."),
+          L("没有一种预测器处处最好：平面预测在渐变内部完全准确，但在边缘处会严重出错；Paeth/MED 用平面估计来察觉边缘，因此更稳妥。",
+            "No predictor wins everywhere: plane prediction is exact inside gradients but badly wrong at edges; Paeth and MED use the plane estimate to sense edges, so they are safer all-rounders."),
+        ],
+
+        check: [
+          {
+            q: L("在“线性渐变”上用左邻居 W 预测，几乎每个残差都是 9。残差不是 0，为什么残差的熵只有约 0.36 比特（像素本身约 7.4 比特）？",
+              "On the linear gradient, predicting from W makes almost every residual equal 9. The residuals are not zero, so why is the residual entropy only about 0.36 bits (versus about 7.4 bits for the pixels)?"),
+            options: [
+              L("因为 9 很小", "Because 9 is a small number"),
+              L("熵只看分布有多集中，不看数值大小；几乎总是同一个值就几乎不含信息", "Entropy measures how concentrated the distribution is, not how big the values are; a value that is almost always the same carries almost no information"),
+              L("因为解码器知道渐变的斜率", "Because the decoder knows the slope of the gradient"),
+            ],
+            answer: 1,
+            why: L("熵只取决于概率。一个总是出现的值概率接近 1，信息量 −log₂1 = 0。", "Entropy depends only on probabilities. A value that always appears has probability near 1 and information −log₂ 1 = 0."),
+          },
+          {
+            q: L("为什么预测器不能用当前像素正下方的像素？", "Why can't a predictor use the pixel directly below the current one?"),
+            options: [
+              L("它离得太远", "It is too far away"),
+              L("解码器解到当前像素时还不知道它", "When the decoder reaches the current pixel, it does not know that pixel yet"),
+              L("会让残差变大", "It would make residuals larger"),
+            ],
+            answer: 1,
+            why: L("光栅顺序下，下方像素在当前像素之后才解码。用它预测，解码器就无法重复编码器的猜测。", "In raster order, the pixel below is decoded after the current one. A prediction using it could not be repeated by the decoder."),
+          },
+        ],
+      };
+    },
+
+    mount(root) {
+      const toy = root.querySelector("[data-pred-toy]");
+      const [imgCanvas, resCanvas] = toy.querySelectorAll("canvas");
+      const draw = () => {
+        const img = image(toy.querySelector("[data-scene]").value);
+        const key = toy.querySelector("[data-predictor]").value;
+        const res = residuals(img, key);
+        paint(imgCanvas, img, false);
+        paint(resCanvas, res, true);
+        const flatPix = img.flat(), flatRes = res.flat();
+        const { bins, labels } = histogram(flatRes);
+        toy.querySelector("[data-hist]").innerHTML =
+          '<p class="cells-title">' + L("残差直方图（−12 到 12；两端是超出范围的计数）", "Residual histogram (−12 to 12; the end bars count everything beyond)") + "</p>" +
+          barChart(bins, { labels, height: 130, valueLabels: false, highlight: 13, title: L("残差直方图", "Residual histogram") });
+        const hPix = entropyOf(flatPix), hRes = entropyOf(flatRes);
+        const small = flatRes.filter(v => Math.abs(v) <= 2).length / flatRes.length;
+        const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
+        toy.querySelector("[data-stats]").innerHTML =
+          stat(L("像素的熵", "Entropy of pixels"), hPix.toFixed(2) + " b") +
+          stat(L("残差的熵", "Entropy of residuals"), hRes.toFixed(2) + " b") +
+          stat(L("|残差| ≤ 2 的比例", "Share with |residual| ≤ 2"), Math.round(small * 100) + "%") +
+          stat(L("理想大小", "Ideal size"), Math.round(hRes * 256) + " / " + Math.round(hPix * 256) + " bits");
+        const sceneKey = toy.querySelector("[data-scene]").value;
+        toy.querySelector("[data-verdict]").innerHTML = sceneKey === "gradient" && key === "med"
+          ? L("有意思：这个渐变向右、向下都变亮，所以 NW 总比 W 和 N 都暗，MED 把它当成“边缘”，返回 N，内部残差恒为 5。换成平面预测，内部残差恒为 0，但它的熵反而更高（0.67 比 0.36）：边界像素退回用 W 或 N，残差里混进了 9 和 5。对熵来说，“总是 5”和“总是 0”一样便宜。",
+            "Interesting: this ramp brightens both rightward and downward, so NW is always darker than both W and N. MED reads that as an edge and returns N, leaving a constant residual of 5 inside the image. Plane prediction makes the inner residuals exactly 0, yet its entropy is higher (0.67 vs 0.36): border pixels fall back to W or N, mixing 9s and 5s in with the 0s. For entropy, “always 5” is just as cheap as “always 0”.")
+          : key === "none"
+          ? L("不预测时残差就是像素本身，熵不变。选一个真正的预测器试试。", "With no prediction the residuals are the pixels themselves, so the entropy is unchanged. Pick a real predictor.")
+          : L(`残差的熵比像素低 <b>${(hPix - hRes).toFixed(2)}</b> 比特/像素。注意：这是 256 个样本上的经验熵，样本少时会偏低，只适合用来比较。`,
+            `Residual entropy is <b>${(hPix - hRes).toFixed(2)}</b> bits per pixel lower than pixel entropy. This is the empirical entropy of only 256 samples, which runs low on small samples, so use it to compare predictors rather than as an exact size.`);
+      };
+      toy.addEventListener("input", draw);
+      draw();
+
+      const mini = root.querySelector("[data-med-toy]");
+      const drawMini = () => {
+        const v = k => Number(mini.querySelector(`[data-v="${k}"]`).value);
+        const W = v("w"), N = v("n"), NW = v("nw");
+        ["w", "n", "nw"].forEach(k => { mini.querySelector(`[data-o="${k}"]`).textContent = v(k); });
+        const branch = NW >= Math.max(W, N) ? 2 : NW <= Math.min(W, N) ? 4 : 6;
+        const m = med(W, N, NW);
+        const plane = W + N - NW;
+        const p = paethPick(W, N, NW);
+        const pd = [Math.abs(plane - W), Math.abs(plane - N), Math.abs(plane - NW)];
+        const pLine = pd[0] <= pd[1] && pd[0] <= pd[2] ? 3 : pd[1] <= pd[2] ? 4 : 5;
+        highlightLines(mini, [branch - 1, branch], "med");
+        highlightLines(mini, [1, pLine], "paeth");
+        mini.querySelector("[data-mini]").innerHTML =
+          cells([NW, N], { shade: grayShade, labels: ["NW", "N"] }) +
+          cells([W, "?"], { shade: (val, i) => i === 0 ? grayShade(W) : "#d3efa8", labels: ["W", "x"], classes: ["", "hit"] });
+        const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
+        mini.querySelector("[data-mini-stats]").innerHTML =
+          stat(L("平面估计", "Plane estimate"), plane) + stat("MED", m) + stat("Paeth", p);
+        mini.querySelector("[data-mini-explain]").innerHTML = branch !== 6 && plane === m
+          ? L(`NW 恰好等于 W 或 N 中的一个（或三者相等）：边缘分支和平面估计给出同一个值 ${m}，走哪条分支结果都一样。`,
+            `NW equals W or N (or all three are equal): the edge branch and the plane estimate give the same value, ${m}, so the branch makes no difference.`)
+          : branch === 6
+          ? L("NW 落在 W 和 N 之间：看起来是平滑区域，MED 相信平面估计。", "NW lies between W and N: this looks smooth, so MED trusts the plane estimate.")
+          : L(`NW 比 W、N 都${branch === 2 ? "亮" : "暗"}：很可能有一条边经过 x 附近。平面估计 ${plane} ${plane < 0 || plane > 255 ? "甚至超出了 0–255" : "不可靠"}，MED 改为返回${branch === 2 ? "较小" : "较大"}的邻居 ${m}。`,
+            `NW is ${branch === 2 ? "brighter" : "darker"} than both W and N: an edge probably runs near x. The plane estimate ${plane} ${plane < 0 || plane > 255 ? "even falls outside 0–255" : "is unreliable"}, so MED returns the ${branch === 2 ? "smaller" : "larger"} neighbor, ${m}.`);
+      };
+      mini.addEventListener("input", drawMini);
+      drawMini();
+    },
+  });
+})();

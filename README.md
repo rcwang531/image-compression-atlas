@@ -7,7 +7,20 @@ available in English and Simplified Chinese.
 [Open the live site](https://rcwang531.github.io/image-compression-atlas/) ·
 [Open the English edition](https://rcwang531.github.io/image-compression-atlas/?lang=en)
 
-The timeline links to original papers and standards. Five browser-based labs
+The **learning path** teaches the building blocks of a codec in 13 modules,
+grouped into four parts: foundations (the pipeline, entropy, Huffman,
+arithmetic coding, ANS), the lossless toolbox (prediction, context modeling,
+LZ77), transforms and error control (DCT, quantization, wavelets,
+near-lossless), and learned compression. Every module page has the same
+shape: intuition, an interactive toy, how it is built (pseudocode, often with
+a step-by-step walkthrough), and a short "what to remember" list with
+self-check questions. Technical terms have a dotted underline; hover, focus,
+or tap them for a one-sentence definition. The glossary page (`#glossary`,
+or `#glossary/<term>` for one entry) lists every term and the modules that
+use it.
+
+The timeline links to original papers and standards, and each milestone
+links back to the modules it builds on. Five browser-based labs
 cover DCT quantization, PNG prediction filters, integer Haar wavelets, bounded
 reconstruction error, and entropy.
 
@@ -25,6 +38,29 @@ python3 -m http.server 8000
 - `content-en.js` contains the English chapter and reference copy.
 - `i18n.js` contains interface text and the language preference.
 - `labs.js` contains the lab interactions and compression calculations.
+- `learn-core.js` is the learning-path framework: the glossary, `term()`
+  pop-up definitions, pseudocode blocks with line highlighting, the stepper,
+  quizzes, and small chart/cell builders.
+- `learn/*.js` holds one module per file. Each calls `defineTerms({...})` and
+  `registerModule({ id, part, order, track, title, summary, needs, milestones,
+  render, mount })`. `render()` returns `{ idea, play, build, remember, check }`
+  as HTML strings; `mount(root)` wires up the toys. Add a new file's
+  `<script>` tag to `index.html` before `learn-pages.js`.
+- Script and style tags in `index.html` carry `?v=<date>`; change it when you
+  publish so browsers fetch the new files.
+- `learn-pages.js` renders module pages, the path overview, the glossary, and
+  the "building blocks" box on timeline chapters (from each module's
+  `milestones`).
+- `app.js` routes between the home page, `#learn/<id>`, `#glossary`, and
+  `#method/<id>` timeline chapters.
+- Add `?lang=en` or `?lang=zh` to a URL to open that language.
+
+Check every module renders in both languages, uses only defined terms, and
+links only to existing timeline chapters (needs Node.js):
+
+```sh
+node tools/smoke-test.js
+```
 
 GitHub Pages publishes from the root of `main`. Push a commit to `main`, or
 merge a pull request into it, to trigger a new deployment. The repository's

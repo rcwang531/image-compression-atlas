@@ -1,0 +1,37 @@
+// Usage: node tools/smoke-test.js [learn/foo.js ...]
+// Loads the learning-path modules without a browser, renders each in both
+// languages, and reports glossary terms that are used but never defined.
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const root = path.join(__dirname, "..");
+const files = process.argv.slice(2).length ? process.argv.slice(2)
+  : fs.readFileSync(path.join(root, "index.html"), "utf8").match(/src="(learn\/[^"]+)"/g).map(m => m.slice(5, -1).split("?")[0]);
+const context = { console, window: { addEventListener() {} }, document: { addEventListener() {} }, location: { search: "" }, localStorage: { getItem() {} }, URLSearchParams };
+vm.createContext(context);
+const run = file => vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context, { filename: file });
+vm.runInContext("var language = 'zh'; const localized = (zh, en) => language === 'en' ? en : zh;", context);
+run("content.js");
+run("learn-core.js");
+let failed = false;
+for (const file of files) {
+  if (!fs.existsSync(path.join(root, file))) { console.log("missing  " + file); continue; }
+  try { run(file); } catch (error) { failed = true; console.log("ERROR    " + file + ": " + error.message); }
+}
+vm.runInContext("this.__modules = modules; this.__glossary = glossary; this.__chapters = chapters;", context);
+for (const module of context.__modules) {
+  for (const lang of ["zh", "en"]) {
+    vm.runInContext("language = '" + lang + "'", context);
+    try {
+      const html = JSON.stringify(module.render());
+      const used = [...html.matchAll(/data-term=\\"([\w-]+)/g)].map(m => m[1]);
+      const missing = [...new Set(used.filter(key => !context.__glossary[key]))];
+      if (missing.length) { failed = true; console.log("TERMS    " + module.id + " (" + lang + ") undefined: " + missing.join(", ")); }
+      if (/undefined|NaN/.test(html)) { failed = true; console.log("TEXT     " + module.id + " (" + lang + ") contains 'undefined' or 'NaN'"); }
+    } catch (error) { failed = true; console.log("RENDER   " + module.id + " (" + lang + "): " + error.message); }
+  }
+  for (const id of module.milestones ?? []) if (!context.__chapters.find(c => c.id === id)) { failed = true; console.log("MILESTONE " + module.id + ": unknown chapter " + id); }
+  console.log("ok       " + module.id + " (" + module.part + " #" + module.order + ")");
+}
+process.exit(failed ? 1 : 0);
