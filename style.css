@@ -377,20 +377,23 @@ table.data tr.hit td { background: #edf6e5; }
 
 /* Family tree over time */
 .lineage-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
-.lineage { display: block; min-width: 980px; width: 100%; height: auto; }
+.lineage { display: block; min-width: 1100px; width: 100%; height: auto; }
 .lin-band { fill: var(--wash); opacity: .55; }
-.lin-area { font-size: 12.5px; font-weight: 750; fill: var(--label); }
-.lin-branch { font-size: 10.5px; fill: var(--muted); }
+.lin-area { font-size: 14px; font-weight: 750; fill: var(--label); }
+.lin-branch { font-size: 12px; fill: var(--muted); }
+.lin-labels text { paint-order: stroke; stroke: rgba(255,255,255,.85); stroke-width: 4px; stroke-linejoin: round; }
+.lin-labels.floating text { stroke: #fff; stroke-width: 5px; }
 .lin-tick { stroke: #e1e8e4; stroke-width: 1; }
 .lin-year { font: 11px var(--mono); fill: var(--muted); text-anchor: middle; }
 .lin-edge { fill: none; stroke: #9fb0a8; stroke-width: 1.3; opacity: .55; transition: opacity .15s; }
-.lin-node circle { fill: var(--dot); stroke: var(--white); stroke-width: 2.5; }
-.lin-node text { font-size: 11px; font-weight: 600; fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--white); stroke-width: 3px; stroke-linejoin: round; }
-.lin-node:hover circle, .lin-node:focus circle { r: 9; }
+.lin-node .lin-dot { fill: var(--dot); stroke: var(--white); stroke-width: 2.5; }
+.lin-node .lin-hit { fill: transparent; stroke: none; }
+.lin-node text { font-size: 13px; font-weight: 600; fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--white); stroke-width: 3px; stroke-linejoin: round; }
+.lin-node:hover .lin-dot, .lin-node:focus .lin-dot { r: 9; }
 .lineage.focus .lin-node { opacity: .22; }
 .lineage.focus .lin-edge { opacity: .08; }
 .lineage.focus .lin-node.self, .lineage.focus .lin-node.up, .lineage.focus .lin-node.down { opacity: 1; }
-.lineage .lin-node.self circle { stroke: var(--dark); stroke-width: 3; r: 9; }
+.lineage .lin-node.self .lin-dot { stroke: var(--dark); stroke-width: 3; r: 9; }
 .lineage.focus .lin-edge.up { opacity: 1; stroke: #4670a7; stroke-width: 2.2; }
 .lineage.focus .lin-edge.down { opacity: 1; stroke: #3f8a5a; stroke-width: 2.2; stroke-dasharray: 5 4; }
 
@@ -399,7 +402,7 @@ table.data tr.hit td { background: #edf6e5; }
 .family { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px 18px; align-items: center; margin-top: 26px; padding: 16px; background: var(--white); border: 1px solid var(--line); border-radius: 11px; }
 .family h3 { font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
 .family ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.family li { padding: 7px 10px; border-left: 3px solid var(--dot); background: var(--paper); border-radius: 6px; }
+.family li { position: relative; padding: 7px 10px; border-left: 3px solid var(--dot); background: var(--paper); border-radius: 6px; transition: box-shadow .15s; }
 .family li a { text-decoration: none; display: flex; gap: 8px; align-items: baseline; }
 .family li a:hover b { text-decoration: underline; }
 .family li time { font: .78rem var(--mono); color: var(--muted); }
@@ -448,6 +451,67 @@ table.data tr.hit td { background: #edf6e5; }
   .family-self::before { top: -22px; }
   .family-self::after { top: auto; bottom: -22px; }
 }
-.family li span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.family li:hover span, .family li:focus-within span { -webkit-line-clamp: unset; }
 .hmap-node span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Activity guidance */
+.guide { margin: 0 0 14px; padding: 10px 14px; background: #f3f8ee; border: 1px solid #cfe2c0; border-radius: 9px; font-size: .94rem; }
+.guide > summary { cursor: pointer; font-weight: 700; color: var(--green); list-style: none; }
+.guide > summary::-webkit-details-marker { display: none; }
+.guide > summary::before { content: "▸ "; }
+.guide[open] > summary::before { content: "▾ "; }
+.guide-shows { margin-top: 6px; }
+.guide-tries { margin: 8px 0 0; padding-left: 1.4em; display: grid; gap: 6px; }
+.guide-tries li span { font-weight: 560; }
+.do-it { margin-left: 6px; border: 1px solid #8fb57d; background: var(--white); color: var(--green); border-radius: 5px; padding: 1px 8px; font-size: .82rem; }
+.do-it:hover { background: #e3f3d6; }
+.guide-see { margin-top: 3px; }
+.guide-see > summary { cursor: pointer; color: var(--muted); font-size: .86rem; }
+.guide-see p { margin-top: 3px; padding: 6px 10px; background: var(--white); border-radius: 6px; border-left: 3px solid var(--mint); }
+.guide-reassure { margin-top: 8px; color: var(--muted); font-size: .88rem; }
+.guide-reassure::before { content: "💡 "; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 6px 0 10px; font-size: .85rem; color: var(--muted); }
+.legend strong { color: var(--ink); font-weight: 650; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-item i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,.12); }
+
+/* History map: picker, legend and the family box */
+.hist-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: 4px 0 10px; }
+.hist-pick-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 650; font-size: .92rem; max-width: 100%; min-width: 0; }
+.hist-pick { max-width: 100%; min-width: 0; min-height: 36px; padding: 3px 8px; border: 1px solid #afc0b7; border-radius: 6px; background: var(--white); color: var(--ink); font: inherit; font-weight: 500; }
+.hist-tools .legend { margin: 0; }
+.legend-item i.lg-self { background: var(--white); border: 0; box-shadow: 0 0 0 3px var(--dark); }
+.legend-item i.lg-up { background: var(--white); border: 0; box-shadow: 0 0 0 2px #4670a7; }
+.legend-item i.lg-down { background: var(--white); border: 0; box-shadow: 0 0 0 2px #3f8a5a; }
+.legend-item i.lg-far { background: #c9d5cf; opacity: .6; }
+.legend-item i.lg-dot { border-radius: 50%; background: conic-gradient(#4670a7 0 20%, #408363 0 40%, #7762ad 0 60%, #9c642e 0 80%, #af5579 0); }
+.legend-item i.lg-line-up, .legend-item i.lg-line-down { width: 22px; height: 0; border: 0; border-radius: 0; border-top: 2.5px solid #4670a7; }
+.legend-item i.lg-line-down { border-top: 2.5px dashed #3f8a5a; }
+.hmap.focus .hmap-node.far { opacity: .6; }
+.hmap.focus .hmap-node:not(.self):not(.up):not(.down):not(.far) { opacity: .18; }
+.hmap-node.self span { -webkit-line-clamp: unset; }
+.hmap-inspector .fam-row, .lineage-inspector .fam-row { width: 100%; line-height: 1.7; }
+.fam-row em { font-style: normal; font-weight: 700; margin-right: 4px; }
+.fam-row em.fam-up { color: #8fb4e6; }
+.fam-row em.fam-down { color: #8fd3a6; }
+.fam-jump { border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: var(--white); border-radius: 5px; padding: 0 7px; margin: 1px 2px; font: inherit; font-weight: 600; cursor: pointer; }
+.fam-jump:hover, .fam-jump:focus-visible { background: rgba(255,255,255,.2); }
+.fam-note { width: 100%; color: #becfc8; font-size: .84rem; }
+.fam-actions { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+.fam-open { color: var(--mint); font-weight: 700; }
+.fam-actions small { color: #becfc8; }
+.fam-clear { margin-left: auto; border: 1px solid rgba(255,255,255,.3); background: transparent; color: #e3eee8; border-radius: 5px; padding: 1px 9px; font: inherit; font-size: .84rem; cursor: pointer; }
+.lin-axis { font: 700 11px var(--mono); fill: var(--muted); }
+.lineage .lin-node.up .lin-dot { stroke: #4670a7; stroke-width: 3; }
+.lineage .lin-node.down .lin-dot { stroke: #3f8a5a; stroke-width: 3; }
+.family-help { grid-column: 1 / -1; margin: 0; font-size: .88rem; color: var(--muted); line-height: 1.5; }
+.family-help a { margin-left: 4px; white-space: nowrap; }
+@media (max-width: 600px) { .hmap-inspector, .lineage-inspector { font-size: .84rem; padding: 8px 12px; bottom: 6px; } }
+
+/* History: family strip cards are links as a whole; the dark box can shrink to one line */
+.family li a::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+.family li:hover { box-shadow: 0 0 0 1px var(--dot); }
+.family li .term { position: relative; z-index: 1; }
+.family li .fam-area { display: inline-block; margin-top: 2px; font-size: .74rem; font-weight: 650; color: var(--label); }
+.fam-size { margin-left: 10px; border: 1px solid rgba(255,255,255,.3); background: transparent; color: #e3eee8; border-radius: 5px; padding: 0 8px; font: inherit; font-size: .78rem; font-weight: 500; cursor: pointer; vertical-align: 1px; }
+.fam-size:hover, .fam-size:focus-visible { background: rgba(255,255,255,.14); }
+@media (max-width: 600px) { .hist-tools, .hist-pick-label { width: 100%; } .hist-pick { width: 100%; } }

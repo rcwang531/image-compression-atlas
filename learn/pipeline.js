@@ -69,6 +69,10 @@ defineTerms({
     zh: ["指数哥伦布码 (Exp-Golomb)", "一种固定规则的变长码：0 用 1 位，1–2 用 3 位，3–6 用 5 位……数越小越短。H.264 等标准中常用。"],
     en: ["Exp-Golomb code", "A fixed variable-length code: 0 takes 1 bit, 1–2 take 3 bits, 3–6 take 5 bits, and so on, so smaller numbers get shorter codes. Used in standards such as H.264.", "Exp-Golomb code"],
   },
+  codeword: {
+    zh: ["码字", "一个值被写成的那一串 0 和 1。常见的值用短码字，罕见的值用长码字。"],
+    en: ["Codeword", "The string of 0s and 1s that one value is written as. Common values get short codewords, rare values get long ones."],
+  },
   "zigzag-map": {
     zh: ["正负交错映射", "把有符号整数排成 0, −1, 1, −2, 2, … 并编号为 0, 1, 2, 3, 4, …，这样小的正负数都得到小编号。"],
     en: ["Zigzag mapping", "Ordering signed integers as 0, −1, 1, −2, 2, … and numbering them 0, 1, 2, 3, 4, …, so small positive and negative values both get small numbers."],
@@ -105,12 +109,18 @@ defineTerms({
   }
 
   const stages = [
-    ["image", ["图像", "Image"], ["原始像素", "raw pixels"]],
-    ["predict", ["预测", "Predict"], ["去相关", "decorrelate"]],
-    ["quantize", ["量化", "Quantize"], ["仅有损", "lossy only"]],
-    ["model", ["建模", "Model"], ["分配概率", "assign probabilities"]],
-    ["code", ["编码", "Code"], ["写出比特", "write bits"]],
-    ["decode", ["解码", "Decode"], ["反向重建", "reconstruct"]],
+    ["image", ["图像", "Image"], ["原始像素", "raw pixels"],
+      ["输入：16 个灰度像素，每个 8 比特。", "The input: 16 gray pixels, 8 bits each."]],
+    ["predict", ["预测", "Predict"], ["去相关", "decorrelate"],
+      ["用左边的邻居猜每个像素，只保留“猜错了多少”（残差）。", "Guess each pixel from its left neighbor and keep only how far off the guess was (the residual)."]],
+    ["quantize", ["量化", "Quantize"], ["仅有损", "lossy only"],
+      ["把残差除以步长再取整。唯一会丢信息的一步；步长为 1 时跳过。", "Divide each residual by the step and round. The only step that loses information; skipped when the step is 1."]],
+    ["model", ["建模", "Model"], ["分配概率", "assign probabilities"],
+      ["决定每个值有多常见，也就是它该用多长的码。", "Decide how likely each value is, which decides how long its code should be."]],
+    ["code", ["编码", "Code"], ["写出比特", "write bits"],
+      ["把每个值写成码字，首尾相连得到码流。", "Write each value as a codeword and join them into the bitstream."]],
+    ["decode", ["解码", "Decode"], ["反向重建", "reconstruct"],
+      ["解码器只拿到码流，倒着做一遍，重建出像素。", "The decoder gets only the bitstream and runs everything backwards to rebuild the pixels."]],
   ];
 
   registerModule({
@@ -146,17 +156,73 @@ defineTerms({
 
         play: `
           <div class="toy" data-pipeline-toy>
-            <p class="toy-hint">${L(
-              "下面是一行 16 个像素。点击流水线中的每一步，看数据在这一步变成什么样。把步长调到大于 1 就变成有损压缩。",
-              "Below is a row of 16 pixels. Click each stage of the pipeline to see what the data looks like there. Set the step above 1 to make the codec lossy.")}</p>
+            ${guide({
+              shows: L(
+                "一行 16 个像素走完整条压缩流水线。六个按钮是六个阶段，点一个就看数据在那一步长什么样；底部四个数字是最终结果：压缩后多少比特、误差多大。",
+                "A row of 16 pixels travels through the whole pipeline. The six buttons are the six stages: click one to see the data at that point. The four numbers at the bottom are the end result: how many bits, and how much error."),
+              tries: [
+                {
+                  do: L("点“2. 预测”。", "Click “2. Predict”."),
+                  set: { target: '[data-stage="predict"]', value: "click" },
+                  see: L(
+                    "16 个像素变成 16 个残差（像素减去左边邻居）。除了开头的 −76 和边缘处的 47（橙色格子），其余都在 −9 到 9 之间（绿色格子）。数的个数没变，但大多数都变小了。",
+                    "The 16 pixels become 16 residuals (pixel minus its left neighbor). Apart from −76 at the start and 47 at the edge (orange boxes), all lie between −9 and 9 (green boxes). Still 16 numbers, but mostly small ones."),
+                },
+                {
+                  do: L("点“5. 编码”。", "Click “5. Code”."),
+                  set: { target: '[data-stage="code"]', value: "click" },
+                  see: L(
+                    "每个数变成一个码字，格子下面写着它的长度：−9 到 9 之间的数只要 3–9 比特，47 要 13 比特，−76 要 15 比特。合计 110 比特，比原始的 128 比特少，而且最大误差仍是 0：无损。",
+                    "Each number becomes a codeword; the small label under each box is its length. Values between −9 and 9 take 3–9 bits, 47 takes 13, and −76 takes 15. The total is 110 bits instead of 128, and the max error is still 0: lossless."),
+                },
+                {
+                  do: L("把量化步长拖到 8。", "Drag the quantization step to 8."),
+                  set: { target: "[data-step-size]", value: "8" },
+                  see: L(
+                    "底部“压缩后”从 110 降到 40 比特，但“最大像素误差”从 0 变成 4。这就是有损压缩的交易：用误差换比特。",
+                    "At the bottom, Compressed drops from 110 to 40 bits, but Max pixel error rises from 0 to 4. That is the lossy trade: error in exchange for bits."),
+                },
+                {
+                  do: L("步长保持 8，点“6. 解码”。", "Keep step 8 and click “6. Decode”."),
+                  set: { target: "[data-demo-decode8]", value: "click" },
+                  see: L(
+                    "“原始”和“解码结果”两行上下对齐，灰度几乎一样。最下面的误差行里，橙色框的像素有偏差，但没有一个超过 4（步长的一半）。",
+                    "The Original and Decoded rows sit one above the other and their grays look almost the same. In the error row at the bottom, orange-outlined pixels are off, but none by more than 4 (half the step)."),
+                },
+              ],
+              reassure: L(
+                "不必看懂每个数字。只要盯住底部的“压缩后”和“最大像素误差”：整条流水线讲的就是这两者的取舍。",
+                "You don't need to follow every number. Watch the Compressed and Max pixel error boxes at the bottom: the whole pipeline is about that trade."),
+            })}
+            <style>
+              [data-pipeline-toy] .cell.pp-small { background: #cfe8bb; border-color: #7fb35f; }
+              [data-pipeline-toy] .cell.pp-big { background: #f7d3a6; border-color: #b0742f; }
+              [data-pipeline-toy] .chart .bar-mark, [data-pipeline-toy] .chart .bar-mark.neg { fill: #7fb35f; }
+              [data-pipeline-toy] .chart .bar-mark.hit, [data-pipeline-toy] .chart .bar-mark.neg.hit { fill: #d08a3c; }
+              [data-pipeline-toy] .cells.pp-faint { opacity: .55; }
+              [data-pipeline-toy] .pp-code { display: inline-block; white-space: nowrap; }
+              [data-pipeline-toy] .pp-flash { animation: pp-flash 1.4s ease-out; }
+              @keyframes pp-flash { 0%, 40% { box-shadow: 0 0 0 4px #f2c879; } 100% { box-shadow: 0 0 0 0 transparent; } }
+              [data-pipeline-toy] [data-quick-result] { display: block; margin-top: 2px; font-weight: 600; }
+            </style>
             <div class="toy-row">
-              <label><span>${L("量化步长", "Quantization step")} <output></output></span><input type="range" min="1" max="12" value="1" data-step-size></label>
+              <label><span>${L("量化步长", "Quantization step")} <output></output></span><input type="range" min="1" max="12" value="1" data-step-size>
+                <span class="toy-hint" data-quick-result aria-live="polite"></span></label>
             </div>
+            <p class="toy-hint">${L(
+              "步长越大，比特通常越少、误差越大。只有 16 个像素时取整有点“颠簸”：偶尔会出现小反弹（例如步长 9 → 10 时比特从 40 变成 42）。这不是你理解错了，看大趋势就好。",
+              "A bigger step usually means fewer bits and more error. With only 16 pixels the rounding is lumpy, so small bumps happen (step 9 → 10 goes from 40 to 42 bits). You haven't misunderstood anything: watch the overall trend.")}</p>
+            <button type="button" hidden data-demo-decode8></button>
             <div class="pipe" style="--n:${stages.length}" role="group" aria-label="${L("流水线阶段", "Pipeline stages")}">
               ${stages.map(([key, name, sub], i) => `<button type="button" data-stage="${key}" aria-pressed="${i === 0}">${i + 1}. ${pick(name)}<small>${pick(sub)}</small></button>`).join("")}
             </div>
+            <p class="toy-hint" data-stage-about></p>
             <div data-stage-view></div>
+            <p><button type="button" data-next-stage></button></p>
             <div class="stat-row" data-stats></div>
+            <p class="toy-hint">${L(
+              "原始大小 = 16 个像素 × 8 比特；压缩后 = 所有码字的总长度；最大像素误差 = 解码结果与原像素相差最多的那一个（0 表示无损）。",
+              "Raw size = 16 pixels × 8 bits. Compressed = total length of all codewords. Max pixel error = the largest gap between a decoded pixel and the original (0 means lossless).")}</p>
           </div>`,
 
         build: `
@@ -217,50 +283,87 @@ defineTerms({
       const toy = root.querySelector("[data-pipeline-toy]");
       const slider = toy.querySelector("[data-step-size]");
       const view = toy.querySelector("[data-stage-view]");
+      const about = toy.querySelector("[data-stage-about]");
+      const nextButton = toy.querySelector("[data-next-stage]");
       let stage = "image";
 
       const draw = () => {
         const step = Number(slider.value);
         const r = encode(step);
-        toy.querySelector("output").textContent = step + (step === 1 ? L("（无损）", " (lossless)") : L("（有损）", " (lossy)"));
+        const bound = Math.floor(step / 2);
+        toy.querySelector("output").textContent = step + (step === 1 ? L("（无损）", " (lossless)") : L("（有损：误差 ≤ " + bound + "）", " (lossy: error ≤ " + bound + ")"));
+        toy.querySelector("[data-quick-result]").textContent = L("→ " + r.bits + " 比特 · 最大误差 " + r.maxError, "→ " + r.bits + " bits · max error " + r.maxError);
+        const isBig = v => Math.abs(v) > 15;
+        const sizeClasses = values => values.map(v => isBig(v) ? "pp-big" : "pp-small");
+        const sizeLegend = legend([
+          ['<i style="background:#cfe8bb;border-color:#7fb35f"></i>', L("绿色 = 小残差（−15 到 15）：编码便宜", "green = small residual (−15 to 15): cheap to code")],
+          ['<i style="background:#f7d3a6;border-color:#b0742f"></i>', L("橙色 = 大跳变：编码贵", "orange = big jump: expensive to code")],
+        ]);
+        const others = r.indices.filter(v => Math.abs(v) >= 4).length;
         toy.querySelectorAll("[data-stage]").forEach(button => {
           button.setAttribute("aria-pressed", String(button.dataset.stage === stage));
           button.classList.toggle("skipped", button.dataset.stage === "quantize" && step === 1);
         });
         const lengths = r.codes.map(code => code.length);
+        const counts = new Map();
+        r.indices.forEach(v => counts.set(v, (counts.get(v) ?? 0) + 1));
+        const longest = r.indices.reduce((a, b) => expGolomb(b).length > expGolomb(a).length ? b : a);
         const views = {
           image: cells(row, { shade: grayShade, title: L("16 个 8 位像素（0–255）", "16 eight-bit pixels (0–255)") }) +
             "<p>" + L("未压缩时每个像素 8 比特，一共 16 × 8 = 128 比特。像素值分布很散，直接给它们编短码并不划算。",
               "Uncompressed, each pixel costs 8 bits: 16 × 8 = 128 bits in total. The values are spread out, so giving them short codes directly would not help.") + "</p>",
-          predict: cells(r.predictions, { title: L("预测值 = 左边那个（已解码）像素", "Prediction = the (decoded) pixel to the left") }) +
-            cells(r.residuals, { title: L("残差 = 像素 − 预测", "Residual = pixel − prediction"), classes: r.residuals.map(v => Math.abs(v) <= 6 ? "zero" : "") }) +
-            barChart(r.residuals, { height: 120, title: L("残差", "Residuals") }) +
+          predict: (step > 1 ? cells(row, { title: L("原始像素（仅供对照）", "Original pixels (for comparison only)") }).replace('class="cells"', 'class="cells pp-faint"') : "") +
+            cells(r.predictions, { title: step === 1
+              ? L("预测值 = 左边那个像素（第 1 个没有左邻居，用中灰 128）", "Prediction = the pixel to the left (the first has none, so it uses mid-gray 128)")
+              : L("预测值 = 左边那个像素的<b>解码值</b>", "Prediction = the <b>decoded</b> value of the pixel to the left") }) +
+            cells(r.residuals, { title: L("残差 = 像素 − 预测", "Residual = pixel − prediction"), classes: sizeClasses(r.residuals) }) +
+            sizeLegend +
+            barChart(r.residuals, { height: 120, title: L("残差", "Residuals"), highlight: new Set(r.residuals.map((v, i) => isBig(v) ? i : -1).filter(i => i >= 0)) }) +
+            '<p class="toy-hint">' + L("柱状图：每根柱子是一个残差，横线是 0；柱子在横线下方表示负数。颜色和上面的格子一样：绿 = 小，橙 = 大。", "Bar chart: one bar per residual; the baseline is 0 and bars below it are negative. Colors match the boxes above: green = small, orange = big.") + "</p>" +
             "<p>" + L("大多数残差落在 0 附近。只有两处跳得很大：第 1 个像素没有左邻居，只能用中灰 128 去猜；第 9 个像素处是一条边。数据还是 16 个数，但“形状”变好了。",
-              "Most residuals sit near 0. Two jump: the first pixel, which has no left neighbor and is predicted as mid-gray 128, and the edge at pixel 9. It is still 16 numbers, but their shape is now friendly.") + "</p>",
+              "Most residuals sit near 0. Two jump: the first pixel, which has no left neighbor and is predicted as mid-gray 128, and the edge at pixel 9. It is still 16 numbers, but their shape is now friendly.") + "</p>" +
+            (step > 1 ? note("key", "<p>" + L(
+              "为什么预测值和步长 1 时不一样？步长大于 1 时，解码器手里只有<b>解码后</b>的像素（有少许误差），没有原始像素。所以编码器也改用解码值来猜，两边才能猜得一模一样。因此这些预测值和残差会和步长 1 时略有不同，这是正常的。",
+              "Why are the predictions different from step 1? With a step above 1 the decoder only has the <b>decoded</b> pixels (slightly off), not the originals. So the encoder guesses from the decoded values too, which keeps both sides making exactly the same guess. That is why these predictions and residuals differ a little from step 1. This is expected.") + "</p>") : ""),
           quantize: step === 1
             ? "<p>" + L("步长为 1：量化什么也不做，残差原样保留。这就是无损路径。把上面的步长调大试试。", "Step 1: quantization does nothing and residuals pass through unchanged. That is the lossless path. Try a bigger step above.") + "</p>" +
               cells(r.indices, { title: L("量化索引", "Quantization indices") })
             : cells(r.residuals, { title: L("残差（用已解码邻居计算）", "Residual (computed from the decoded neighbor)") }) +
-              cells(r.indices, { title: L("量化索引 q = round(残差 / " + step + ")", "Quantization index q = round(residual / " + step + ")"), classes: r.indices.map(v => v === 0 ? "zero" : "") }) +
-              "<p>" + L("相近的残差被并到同一个整数，零变得更多。被并掉的差别就是丢掉的信息。",
-                "Nearby residuals collapse onto the same integer and zeros become more common. The differences that collapse are the information we throw away.") + "</p>",
-          model: table(
-            [L("值 q", "Value q"), L("码字", "Codeword"), L("长度 ℓ", "Length ℓ"), L("隐含概率 2^−ℓ", "Implied probability 2^−ℓ")],
-            [0, -1, 1, -2, 2, -3, 3].map(v => [v, "<code>" + expGolomb(v) + "</code>", expGolomb(v).length, (2 ** -expGolomb(v).length).toFixed(3)]),
+              cells(r.indices, { title: L("量化索引 q = round(残差 / " + step + ")", "Quantization index q = round(residual / " + step + ")"), classes: r.indices.map(v => v === 0 ? "pp-small" : "") }) +
+              legend([['<i style="background:#cfe8bb;border-color:#7fb35f"></i>', L("q = 0：只要 1 比特", "q = 0: costs just 1 bit")]]) +
+              "<p>" + L("现在有 " + r.indices.filter(v => v === 0).length + " 个 0（共 16 个）。相近的残差被并到同一个整数，零变得更多。被并掉的差别就是丢掉的信息。",
+                "Now " + r.indices.filter(v => v === 0).length + " of the 16 are 0. Nearby residuals collapse onto the same integer and zeros become more common. The differences that collapse are the information we throw away.") + "</p>",
+          model: "<p>" + L(
+              "这一步不改变数据，只决定“每个值配多长的" + term("codeword") + "”。这里用一套现成的规则：" + term("exp-golomb") + "。下表列出它给接近 0 的值的码字。",
+              "This step does not change the data; it only decides how long each value's " + term("codeword") + " is. Here a ready-made rule does it: the " + term("exp-golomb") + ". The table lists its codewords for values near 0.") + "</p>" +
+            table(
+            [L("值 q", "Value q"), term("codeword", L("码字", "Codeword")), L("长度（比特）", "Length (bits)"), L("这套码假设它多常见（2^−长度）", "How often the code assumes it (2^−length)"), L("本行出现次数", "Times in this row")],
+            [0, -1, 1, -2, 2, -3, 3].map(v => [v, "<code>" + expGolomb(v) + "</code>", expGolomb(v).length, "1/" + 2 ** expGolomb(v).length, counts.get(v) ?? 0])
+              .concat([[L("其他（|q| ≥ 4）", "others (|q| ≥ 4)"), "…", L("7 位或更长", "7 or more"), L("更少见", "rarer"), others]]),
             { compact: true }) +
-            "<p>" + L("Exp-Golomb 码隐含了一个模型：越接近 0 越可能。预测让这个假设变成真的。",
-              "The Exp-Golomb code carries an implicit model: the closer to 0, the more likely. Prediction is what makes that assumption true.") + "</p>",
-          code: cells(r.indices, { title: L("每个值及其码长", "Each value and its code length"), labels: lengths.map(n => n + "b") }) +
-            '<p class="readout" style="word-break:break-all"><b>' + r.codes.join("·") + "</b></p>" +
-            "<p>" + L("把码字首尾相连就是码流（这里用 · 分隔便于阅读）。", "Concatenating the codewords gives the bitstream (dots added for readability).") + "</p>",
-          decode: cells(r.decoded, { shade: grayShade, title: L("解码结果", "Decoded row") }) +
-            cells(row.map((x, i) => r.decoded[i] - x), { title: L("误差 = 解码 − 原值", "Error = decoded − original"), classes: row.map((x, i) => r.decoded[i] === x ? "zero" : "bad") }) +
+            "<p>" + L("最后一列加起来是 16。读法：1 比特的码等于假设这个值“一半时间都会出现”，3 比特 ≈ 8 次里出现 1 次。码越短，表示这套码认为这个值越常见。它的假设是“越接近 0 越可能”，而预测正是让这个假设成真的一步。",
+              "The last column adds up to 16. How to read it: a 1-bit code is like assuming the value shows up half the time; 3 bits is about 1 time in 8. A shorter code means the code expects that value more often. Its built-in assumption is \"the closer to 0, the more likely\", and prediction is what makes it true.") + " " +
+            L("本行最长码的值是 " + longest + "，要 " + expGolomb(longest).length + " 比特。" + (step === 1 ? "步长为 1 时 0 一次都没出现；把步长调大，看最后一列如何向 0 集中。" : "步长越大，最后一列越向 0 集中。"),
+              "The value with the longest code in this row is " + longest + ", at " + expGolomb(longest).length + " bits. " + (step === 1 ? "At step 1 the value 0 never appears; raise the step and watch the last column pile up at 0." : "The bigger the step, the more the last column piles up at 0.")) + "</p>",
+          code: cells(r.indices, { title: step === 1 ? L("每个残差及其码长", "Each residual and its code length") : L("每个量化索引 q 及其码长", "Each quantization index q and its code length"), labels: lengths.map(n => n + "b") }) +
+            legend([["<small>7b</small>", L("格子下方 = 这个值的码长（比特）", "under each box = that value's code length in bits")]]) +
+            '<p class="readout" style="word-break:break-all"><b>' + r.codes.map(c => '<span class="pp-code">' + c + "</span>").join("·<wbr>") + "</b></p>" +
+            "<p>" + L("把码字首尾相连就是码流（这里用 · 分隔便于阅读）。码长加起来是 " + r.bits + " 比特，就是底部的“压缩后”。",
+              "Concatenating the codewords gives the bitstream (dots added for readability). The lengths add up to " + r.bits + " bits: the Compressed number at the bottom.") + "</p>",
+          decode: cells(row, { shade: grayShade, title: L("原始像素（对照）", "Original row (for comparison)") }) +
+            cells(r.decoded, { shade: grayShade, title: L("解码结果", "Decoded row") }) +
+            cells(row.map((x, i) => r.decoded[i] - x), { title: L("误差 = 解码 − 原值", "Error = decoded − original"), classes: row.map((x, i) => r.decoded[i] === x ? "pp-small" : "bad") }) +
+            legend([['<i style="background:#cfe8bb;border-color:#7fb35f"></i>', L("与原值完全相同", "exactly the original")], ['<i style="background:#fff;border:2px solid #b0742f"></i>', L("有偏差", "off by a little")]]) +
             "<p>" + (r.maxError === 0
               ? L("每个像素都和原值一样：无损。", "Every pixel matches the original: lossless.")
-              : L("最大误差 " + r.maxError + "，不超过 ⌊步长/2⌋ = " + Math.floor(step / 2) + "（取整保证每个像素离原值最多半个步长）。这就是近无损的思路：步长决定误差上限。",
-                "Max error is " + r.maxError + ", never more than ⌊step/2⌋ = " + Math.floor(step / 2) + " (rounding keeps every pixel within half a step of the original). That is the near-lossless idea: the step size sets the error bound.")) + "</p>",
+              : L("最大误差 " + r.maxError + "，永远不会超过步长的一半（向下取整）= " + bound + "，因为取整让每个像素离原值最多半个步长。所以这种有损设置带着保证：步长决定误差上限。这种“有上限的有损”就叫" + term("near-lossless") + "。",
+                "Max error is " + r.maxError + ", and it can never be more than half the step, rounded down (= " + bound + "), because rounding keeps every pixel within half a step of the original. So this lossy setting comes with a guarantee: the step sets the error bound. Lossy-with-a-bound is what " + term("near-lossless") + " means.")) + "</p>",
         };
+        const at = stages.findIndex(([key]) => key === stage);
+        about.innerHTML = "<b>" + L("第 " + (at + 1) + "/6 步 · " + pick(stages[at][1]) + "：", "Stage " + (at + 1) + " of 6 · " + pick(stages[at][1]) + ": ") + "</b>" + pick(stages[at][3]);
         view.innerHTML = views[stage];
+        const next = stages[(at + 1) % stages.length];
+        nextButton.textContent = at === stages.length - 1 ? L("⟲ 回到第 1 步", "⟲ Back to stage 1") : L("下一步：", "Next stage: ") + pick(next[1]) + " →";
         const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
         toy.querySelector("[data-stats]").innerHTML =
           stat(L("原始大小", "Raw size"), L("128 比特", "128 bits")) +
@@ -275,7 +378,28 @@ defineTerms({
         stage = button.dataset.stage;
         draw();
       });
+      nextButton.addEventListener("click", () => {
+        stage = stages[(stages.findIndex(([key]) => key === stage) + 1) % stages.length][0];
+        draw();
+      });
       slider.addEventListener("input", draw);
+      // Try 4's "Do it for me": set step 8 and open the Decode stage in one go.
+      toy.querySelector("[data-demo-decode8]").addEventListener("click", () => {
+        slider.value = "8";
+        stage = "decode";
+        draw();
+      });
+      // After "Do it for me", keep the answer hidden so the learner looks first, and flash what changed.
+      toy.addEventListener("click", event => {
+        const button = event.target.closest(".do-it");
+        if (!button) return;
+        setTimeout(() => {
+          button.closest("li")?.querySelector(".guide-see")?.removeAttribute("open");
+          const changed = button.dataset.setTarget === "[data-step-size]" ? [toy.querySelector("[data-quick-result]"), toy.querySelector("[data-stats]")] : [view];
+          changed.forEach(el => { el.classList.remove("pp-flash"); void el.offsetWidth; el.classList.add("pp-flash"); setTimeout(() => el.classList.remove("pp-flash"), 1500); });
+          changed[0].scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }, 0);
+      });
       draw();
     },
   });

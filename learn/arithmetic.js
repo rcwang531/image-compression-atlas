@@ -66,13 +66,21 @@ defineTerms({
 
   const digitsFor = width => Math.min(12, Math.max(3, Math.ceil(-Math.log10(width)) + 2));
 
-  function funnel(levels, message, P, C, shown, finalFraction) {
-    const W = 360, barH = 24, gap = 26, left = 10, right = W - 10;
+  // Zoom factor 1/width as a readable number.
+  const zoomText = width => {
+    const z = 1 / width;
+    return "×" + (z < 10 ? z.toFixed(1) : Math.round(z).toLocaleString("en-US"));
+  };
+
+  // decodeValue: when given, a small dot on every row shows where that number sits in the row (decoding).
+  function funnel(levels, message, P, C, shown, finalFraction, decodeValue) {
+    const W = 460, barH = 24, gap = 26, left = 10, right = 340, top = 22;
     const span = right - left;
-    const H = shown * (barH + gap) + barH + 26;
-    let svg = "";
+    const rx0 = 356, rx1 = W - 8, rspan = rx1 - rx0;
+    const H = top + shown * (barH + gap) + barH + 26;
+    let svg = '<text class="muted" x="' + rx0 + '" y="12" font-size="10">' + L("在 [0, 1) 中的位置", "where in [0, 1)") + "</text>";
     for (let i = 0; i <= shown; i++) {
-      const y = 8 + i * (barH + gap);
+      const y = top + i * (barH + gap);
       const { low, high } = levels[i];
       const width = high - low;
       const d = digitsFor(width);
@@ -84,7 +92,7 @@ defineTerms({
         if (finalFraction) {
           const x = left + (finalFraction.value - low) / width * span;
           svg += '<line x1="' + x + '" x2="' + x + '" y1="' + (y - 4) + '" y2="' + (y + barH + 4) + '" stroke="#16282d" stroke-width="2"/>';
-          svg += '<circle class="dot-mark" cx="' + x + '" cy="' + (y + barH / 2) + '" r="5"/>';
+          svg += '<circle cx="' + x + '" cy="' + (y + barH / 2) + '" r="5" style="fill:#16282d;stroke:#fff;stroke-width:2"/>';
         }
       } else {
         symbols.forEach(s => {
@@ -101,7 +109,16 @@ defineTerms({
           const yb = y + barH, yn = y + barH + gap;
           svg += '<polygon points="' + x1 + "," + yb + " " + x2 + "," + yb + " " + right + "," + yn + " " + left + "," + yn + '" fill="' + colors[s] + '" opacity="0.18"/>';
         }
+        if (decodeValue !== undefined && i < message.length) {
+          const x = left + (decodeValue - low) / width * span;
+          svg += '<circle cx="' + x + '" cy="' + (y + barH - 5) + '" r="3.5" style="fill:#16282d;stroke:#fff;stroke-width:1.5"/>';
+        }
       }
+      // Mini ruler: the whole [0, 1) line with this row's interval marked at its true position and size.
+      const sx = rx0 + low * rspan, sw = Math.max(2, width * rspan);
+      svg += '<rect x="' + rx0 + '" y="' + (y + 4) + '" width="' + rspan + '" height="6" rx="2" fill="#e3e8e6"/>';
+      svg += '<rect x="' + Math.min(sx, rx1 - 2) + '" y="' + (y + 2) + '" width="' + sw + '" height="10" rx="2" fill="#294d77"/>';
+      svg += '<text x="' + rx0 + '" y="' + (y + 24) + '" font-size="10.5">' + (i === 0 ? L("整条线", "whole line") : L("放大 ", "zoom ") + zoomText(width)) + "</text>";
       svg += '<text class="muted" x="' + left + '" y="' + (y + barH + 12) + '">' + low.toFixed(d) + "</text>";
       svg += '<text class="muted" x="' + right + '" y="' + (y + barH + 12) + '" text-anchor="end">' + high.toFixed(d) + "</text>";
     }
@@ -146,14 +163,30 @@ defineTerms({
 
         play: `
           <div class="toy" data-ac-play>
-            <p class="toy-hint">${L(
-              "只有两个符号：常见的 a 和罕见的 b。拖动 a 的概率，比较编码 100 个符号时 Huffman 和算术编码各需要多少比特。",
-              "Only two symbols: a common one, a, and a rare one, b. Drag the probability of a and compare how many bits Huffman and arithmetic coding need for 100 symbols.")}</p>
+            ${guide({
+              shows: L(
+                "一条消息只有两种符号：常见的 a 和罕见的 b。Huffman 每个符号至少花 1 比特；算术编码可以花“零点几比特”。滑块控制 a 有多常见，柱子是编码 100 个符号的总比特数。",
+                "A message with only two symbols: a common one, a, and a rare one, b. Huffman must spend at least 1 bit per symbol; arithmetic coding can spend a fraction of a bit. The slider sets how common a is; the bars are the total bits for 100 symbols."),
+              tries: [
+                { do: L("把 a 的概率拖到 0.99。", "Drag the probability of a to 0.99."), set: { target: "[data-p]", value: "99" },
+                  see: L("Huffman 仍是 100 比特（每个符号 1 比特），算术编码只要约 8 比特：几乎全是 a 时，每个 a 几乎不带信息。",
+                    "Huffman stays at 100 bits (1 bit per symbol), while arithmetic coding needs only about 8 bits: when almost everything is a, each a carries almost no information.") },
+                { do: L("把它拖到 0.50。", "Drag it to 0.50."), set: { target: "[data-p]", value: "50" },
+                  see: L("两根柱子一样高，都是 100 比特。a 和 b 一样常见时，每个符号本来就值 1 比特，算术编码没有可省的。",
+                    "Both bars are equal at 100 bits. When a and b are equally likely, each symbol really is worth 1 bit, so there is nothing to save.") },
+                { do: L("在两者之间慢慢拖，看下方的一句话。", "Drag slowly in between and read the sentence below the bars."),
+                  see: L("a 越常见，差距越大。比如 0.75 时算术编码约 81 比特，0.90 时约 47 比特，而 Huffman 一直是 100。",
+                    "The more common a is, the bigger the gap. At 0.75 arithmetic coding needs about 81 bits, at 0.90 about 47, while Huffman stays at 100.") },
+              ],
+              reassure: L("不用记公式，只看两根柱子的差距怎样随滑块变化。", "No need to remember the formula; just watch how the gap between the two bars changes with the slider."),
+            })}
             <div class="toy-row">
               <label><span>${L("a 的概率", "Probability of a")} <output></output></span><input type="range" min="50" max="99" value="90" data-p></label>
             </div>
             <div data-ac-bars></div>
+            <p class="explain" data-ac-say aria-live="polite"></p>
             <div class="stat-row" data-ac-stats></div>
+            <p class="toy-hint" data-ac-avg></p>
           </div>`,
 
         build: `
@@ -161,16 +194,49 @@ defineTerms({
             `编码器只维护两个数 low 和 high。每个符号把区间缩到它那一段：起点加上 ${term("cumulative-probability")} C[s] 乘宽度，长度变为原宽度乘 P[s]。输入一条只含 A、B、C 的消息，逐步观察区间怎样一层层放大。`,
             `The encoder keeps just two numbers, low and high. Each symbol shrinks the interval to its own piece: the start moves by the ${term("cumulative-probability")} C[s] times the width, and the width is multiplied by P[s]. Type a message of A, B, and C and step through how each row zooms into the one above.`)}</p>
           <div class="toy" data-ac-walk>
+            ${guide({
+              shows: L(
+                "编码器怎样把消息 AAABAAAA 变成一个越来越窄的区间，最后只写出区间里的一个短二进制数。默认 P(A)=0.6、P(B)=0.3、P(C)=0.1。",
+                "How the encoder turns the message AAABAAAA into a narrower and narrower interval, then writes just one short binary number inside it. By default P(A)=0.6, P(B)=0.3, P(C)=0.1."),
+              tries: [
+                { do: L("按一次“下一步”。", "Press “Next step” once."), set: { target: '[data-step="next"]', value: "next:1" },
+                  see: L("出现第二行：第一行里 A 那一段 [0, 0.6) 被拉伸成整行宽，再按同样比例切成 A、B、C。区间宽度从 1 变成 0.6，目前约花 0.74 比特。",
+                    "A second row appears: A's piece [0, 0.6) of the first row is stretched to full width and cut again in the same proportions. The width goes from 1 to 0.6, about 0.74 bits so far.") },
+                { do: L("再按 3 次，直到计数显示“第 5 / 10”（第 4 个符号 B）。", "Press it 3 more times, until the counter says “Step 5 / 10” (the 4th symbol, B)."), set: { target: '[data-step="next"]', value: "next:3" },
+                  see: L("区间从 [0, 0.216) 缩到 [0.1296, 0.1944)，宽度乘以 0.3。比特数从 2.21 跳到 3.95：一个较少见的 B 多花约 1.74 比特，而每个 A 只花约 0.74 比特。",
+                    "The interval shrinks from [0, 0.216) to [0.1296, 0.1944): the width is multiplied by 0.3. Bits jump from 2.21 to 3.95: the less common B adds about 1.74 bits, while each A adds only about 0.74.") },
+                { do: L("一直按到最后一步。", "Keep pressing to the last step."), set: { target: '[data-step="next"]', value: "next:20" },
+                  see: L("最后一行的黑点是区间里最短的二进制小数 0.0010001₂，共 7 位。理想值是 6.90 比特，Huffman 要 9 比特。",
+                    "The black dot in the last row is the shortest binary fraction inside the interval, 0.0010001₂: 7 digits. The ideal is 6.90 bits; Huffman needs 9.") },
+                { do: L("把 A 的权重拖到 9（A 更常见）。", "Drag the weight of A to 9 (A becomes more common)."), set: { target: '[data-w="A"]', value: "9" },
+                  see: L("演示回到第 1 步。看最下方：算术编码降到 6 比特（理想 5.83），Huffman 仍是 9 比特：它的码长只能是整数 1/2/2，跟不上概率的变化。",
+                    "The walk-through restarts at step 1. Look at the bottom: arithmetic coding drops to 6 bits (ideal 5.83), while Huffman stays at 9: its lengths can only be whole numbers 1/2/2, so it cannot follow the change.") },
+              ],
+              reassure: L("不用细看每个小数。只需看两件事：每一行比上一行更“放大”，以及比特数随着区间变窄而增加。",
+                "You don't need to read every decimal. Watch just two things: each row zooms into the row above, and the bit count grows as the interval gets narrower."),
+            })}
             <div class="toy-row">
-              <label>${L("消息（A/B/C，最多 10 个）", "Message (A/B/C, up to 10)")}<input type="text" value="AAABAAAA" maxlength="10" data-msg spellcheck="false"></label>
+              <label>${L("消息（A/B/C，最多 10 个；其他字母会被忽略）", "Message (A/B/C, up to 10; other letters are ignored)")}<input type="text" value="AAABAAAA" maxlength="10" data-msg spellcheck="false"></label>
               ${symbols.map((s, i) => `<label><span>${L("权重 ", "Weight ")}${s} <output data-wout="${s}"></output></span><input type="range" min="1" max="9" value="${[6, 3, 1][i]}" data-w="${s}"></label>`).join("")}
             </div>
+            <p class="toy-hint" data-msg-note></p>
+            <p class="toy-hint">${L("权重是相对的出现次数，换算成概率 P 显示在旁边。改动消息或权重后，演示会回到第 1 步。",
+              "Weights are relative counts; the probability P they give is shown next to each. Changing the message or a weight restarts the walk-through at step 1.")}</p>
             ${stepperControls()}
+            <p class="explain" aria-live="polite"></p>
+            <div data-ac-table></div>
+            ${legend([
+              [colors.A, L("A 的一段", "A's piece")], [colors.B, L("B 的一段", "B's piece")], [colors.C, L("C 的一段", "C's piece")],
+              ['<i style="background:#fff;border:2px solid #16282d"></i>', L("黑框 = 这一步编码的符号", "dark outline = the symbol encoded at this step")],
+              ['<i style="background:' + colors.A + ';opacity:.3"></i>', L("浅色阴影 = 被放大成下一行的部分", "pale wedge = the part stretched into the next row")],
+              ['<i style="background:#294d77"></i>', L("右侧蓝条 = 当前区间在 [0, 1) 中的真实位置和大小", "blue bar on the right = where the interval really is in [0, 1), and how big")],
+              ['<i style="background:#16282d;border-radius:50%"></i>', L("黑点 = 最后写出的数", "black dot = the number finally written")],
+            ])}
+            <p class="toy-hint">${L("从上到下每一行是一步，每一行都是把上一行的黑框部分放大到整行宽。每行下方左右两个数是该行的 low 和 high；右边的“放大 ×”表示已经放大了多少倍。图太长时会自动滚到最新一行。",
+              "Each row, top to bottom, is one step: the outlined piece of the row above, stretched to full width. The two numbers under a row are its low and high ends; “zoom ×” on the right says how much we have magnified so far. The picture scrolls itself to the newest row.")}</p>
             <div class="walk">
               <div class="walk-state">
-                <div data-ac-funnel></div>
-                <div data-ac-table></div>
-                <p class="explain" aria-live="polite"></p>
+                <div data-ac-funnel style="max-height:320px;overflow-y:auto;border:1px solid #e3e8e6;border-radius:7px;padding:4px"></div>
               </div>
               ${pseudo([
                 "function ENCODE(message, P, C):",
@@ -182,8 +248,13 @@ defineTerms({
                 "  return shortest binary fraction in [low, high)",
               ], { title: L("编码器", "Encoder") })}
             </div>
-            <div class="stat-row" data-ac-stats2></div>
+            <div data-ac-summary>
+              <p class="toy-hint" style="margin:12px 0 0"><b>${L("整条消息的结果（演示走到最后一步时的数）：", "For the whole message (the numbers you reach at the last step):")}</b></p>
+              <div class="stat-row" data-ac-stats2></div>
+            </div>
           </div>
+          <p>${L("解码就是把同样的切分再走一遍。走到演示的最后一步，每一行上都会出现一个小黑点：它标出最终那个数在该行的位置。它总是落在黑框那一段里，所以解码器从上往下读出的正是 A、A、A、B……",
+            "Decoding walks the same cuts again. At the last step of the walk-through, a small black dot appears on every row, marking where the final number sits in that row. It always lands in the outlined piece, so reading the rows top to bottom gives back the message: A, A, A, B …")}</p>
           ${pseudo([
             "function DECODE(v, n, P, C):",
             "  low ← 0;  high ← 1",
@@ -196,8 +267,8 @@ defineTerms({
             "    low  ← low + width · C[s]",
           ], { title: L("解码器：重复同样的切分", "Decoder: repeat the same cuts"), id: "decode" })}
           ${note("warn", "<p>" + L(
-            `上面用的是实数，消息一长，区间宽度很快小于计算机浮点数的精度。实际的算术编码器用固定位数的整数，并做${term("renormalization")}：一旦 low 和 high 的最高位相同，这一位就已确定，立即输出并把区间放大 2 倍（区间卡在 1/2 两侧迟迟不分时还需额外处理，即“进位/下溢”问题）。另外，解码器需要知道何时停止（消息长度或专门的结束符号）。`,
-            `The version above uses real numbers; for a long message the width quickly drops below floating-point precision. Real arithmetic coders use fixed-size integers and ${term("renormalization")}: as soon as low and high share their leading bit, that bit is settled, so it is written out and the interval is doubled (an interval stuck straddling 1/2 needs extra care, the “carry/underflow” problem). The decoder also needs to know when to stop (a message length or an end-of-message symbol).`) + "</p>")}`,
+            `<i>选读细节，可以跳过：</i>上面用的是实数，消息一长，区间宽度很快小于计算机浮点数的精度。实际的算术编码器用固定位数的整数，并做${term("renormalization")}：一旦 low 和 high 的最高位相同，这一位就已确定，立即输出并把区间放大 2 倍（区间卡在 1/2 两侧迟迟不分时还需额外处理，即“进位/下溢”问题）。另外，解码器需要知道何时停止（消息长度或专门的结束符号）。`,
+            `<i>Optional detail, fine to skip:</i> the version above uses real numbers; for a long message the width quickly drops below floating-point precision. Real arithmetic coders use fixed-size integers and ${term("renormalization")}: as soon as low and high share their leading bit, that bit is settled, so it is written out and the interval is doubled (an interval stuck straddling 1/2 needs extra care, the “carry/underflow” problem). The decoder also needs to know when to stop (a message length or an end-of-message symbol).`) + "</p>")}`,
 
         remember: [
           L("算术编码给整条消息一个区间，宽度 = 消息的概率；所需比特 ≈ −log₂(宽度)。", "Arithmetic coding gives the whole message one interval whose width equals its probability; it costs about −log₂(width) bits."),
@@ -233,17 +304,28 @@ defineTerms({
       const drawPlay = () => {
         const p = Number(slider.value) / 100;
         const h = -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
-        play.querySelector("output").textContent = p.toFixed(2);
+        play.querySelector("output").textContent = p.toFixed(2) + L("（b 的概率 ", " (b: ") + (1 - p).toFixed(2) + L("）", ")");
         const huff = 100, arith = 100 * h;
         play.querySelector("[data-ac-bars]").innerHTML = barChart([huff, arith], {
           labels: ["Huffman", L("算术编码", "Arithmetic")], height: 140, width: 360, max: 100,
-          format: v => v.toFixed(0) + " b", highlight: 1, title: L("100 个符号的比特数", "Bits for 100 symbols"),
+          format: v => v.toFixed(0) + L(" 比特", " bits"), highlight: 1, title: L("编码 100 个符号的总比特数", "Total bits for 100 symbols"),
         });
+        const saved = Math.round(huff - arith);
+        play.querySelector("[data-ac-say]").innerHTML = saved < 1
+          ? L("a 和 b 一样常见：每个符号本来就值 1 比特，Huffman 已经是最优，两者都是 100 比特。",
+            "a and b are equally likely: each symbol really is worth 1 bit, so Huffman is already optimal and both need 100 bits.")
+          : L("Huffman 给 a 和 b 各 1 比特，总是 100 比特。算术编码按真实信息量付费，约 " + arith.toFixed(0) + " 比特，省下约 " + saved + "%。",
+            "Huffman gives a and b 1 bit each, so it always needs 100 bits. Arithmetic coding pays for the real information, about " + arith.toFixed(0) + " bits, saving about " + saved + "%.");
         const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
+        const ia = -Math.log2(p), ib = -Math.log2(1 - p);
         play.querySelector("[data-ac-stats]").innerHTML =
-          stat(L("a 的信息量 −log₂ p", "Information in a, −log₂ p"), (-Math.log2(p)).toFixed(3) + " b") +
-          stat(L("Huffman 每符号", "Huffman per symbol"), "1 b") +
-          stat(L("算术编码每符号 ≈ 熵", "Arithmetic per symbol ≈ entropy"), h.toFixed(3) + " b");
+          stat(L("一个 a 真正携带的信息 −log₂ p", "Information one a really carries, −log₂ p"), ia.toFixed(3) + L(" 比特", " bits")) +
+          stat(L("一个 b 真正携带的信息 −log₂(1−p)", "Information one b carries, −log₂(1−p)"), ib.toFixed(2) + L(" 比特", " bits")) +
+          stat(L("Huffman 每符号", "Huffman per symbol"), L("1 比特", "1 bit")) +
+          stat(L("算术编码平均每符号（= 熵）", "Arithmetic, average per symbol (= entropy)"), h.toFixed(3) + L(" 比特", " bits"));
+        play.querySelector("[data-ac-avg]").innerHTML = L(
+          "平均值 = " + p.toFixed(2) + " × " + ia.toFixed(3) + " + " + (1 - p).toFixed(2) + " × " + ib.toFixed(2) + " ≈ " + h.toFixed(3) + " 比特：很多便宜的 a 加上少数昂贵的 b。这个平均值就叫" + term("entropy") + "，是任何编码平均能达到的下限。",
+          "Average = " + p.toFixed(2) + " × " + ia.toFixed(3) + " + " + (1 - p).toFixed(2) + " × " + ib.toFixed(2) + " ≈ " + h.toFixed(3) + " bits: many cheap a's plus a few expensive b's. This average is called the " + term("entropy") + ", the lowest average any code can reach.");
       };
       slider.addEventListener("input", drawPlay);
       drawPlay();
@@ -254,61 +336,96 @@ defineTerms({
       const weightInputs = [...walk.querySelectorAll("[data-w]")];
 
       const build = () => {
-        const message = (msgInput.value.toUpperCase().replace(/[^ABC]/g, "").slice(0, 10)) || "A";
+        const raw = msgInput.value;
+        const cleaned = raw.toUpperCase().replace(/[^ABC]/g, "").slice(0, 10);
+        const message = cleaned || "A";
+        const msgNote = walk.querySelector("[data-msg-note]");
+        if (!cleaned) msgNote.innerHTML = "<b>" + L("没有找到 A/B/C 字母，所以这里用一个 A 来演示。", "No A/B/C letters found, so a single A is used.") + "</b>";
+        else if (cleaned !== raw) msgNote.innerHTML = L("实际编码的消息：", "Message actually encoded: ") + "<b>" + cleaned + "</b>" + L("（其他字符已忽略，小写字母按大写处理）", " (other characters are ignored; lowercase counts as uppercase)");
+        else msgNote.innerHTML = "";
+        msgNote.hidden = !msgNote.innerHTML;
         const weights = weightInputs.map(input => Number(input.value));
-        weightInputs.forEach(input => { walk.querySelector('[data-wout="' + input.dataset.w + '"]').textContent = input.value; });
         const { P, C } = model(weights);
+        weightInputs.forEach(input => { walk.querySelector('[data-wout="' + input.dataset.w + '"]').textContent = input.value + " (P " + P[input.dataset.w].toFixed(2) + ")"; });
         const levels = encodeSteps(message, P, C);
         const final = levels[message.length];
+        const finalWidth = final.high - final.low;
+        const ideal = -Math.log2(finalWidth);
         const fraction = shortestFraction(final.low, final.high);
         const lengths = huffmanLengths(P);
         const huffBits = [...message].reduce((sum, s) => sum + lengths[s], 0);
+        const bitsWord = n => L(" 比特", n === 1 ? " bit" : " bits");
         const steps = [{ kind: "init", i: 0 }];
         for (let i = 1; i <= message.length; i++) steps.push({ kind: "symbol", i });
         steps.push({ kind: "emit", i: message.length });
 
+        // The symbol whose share in the message most exceeds its probability (for the "model mismatch" explanation).
+        const counts = Object.fromEntries(symbols.map(s => [s, [...message].filter(x => x === s).length]));
+        const overused = symbols.filter(s => counts[s] > 0).sort((a, b) => counts[b] / P[b] - counts[a] / P[a])[0];
+
         const render = step => {
           const shown = step.i;
-          walk.querySelector("[data-ac-funnel]").innerHTML = funnel(levels, message, P, C, shown, step.kind === "emit" ? fraction : null);
+          const isEmit = step.kind === "emit";
+          const funnelBox = walk.querySelector("[data-ac-funnel]");
+          funnelBox.innerHTML = funnel(levels, message, P, C, shown, isEmit ? fraction : null, isEmit && fraction ? fraction.value : undefined);
+          funnelBox.scrollTop = funnelBox.scrollHeight;
           const { low, high } = levels[shown];
           const width = high - low;
           const d = digitsFor(width);
           walk.querySelector("[data-ac-table]").innerHTML = cells([...message], {
             classes: [...message].map((_, j) => j < shown ? "hit" : "dim"),
-            title: L("消息", "Message"),
-          }) + table(["low", "high", L("宽度", "width"), "−log₂ " + L("宽度", "width")],
+            title: L("消息（亮色 = 已编码）", "Message (bright = already encoded)"),
+          }) + table(["low", "high", L("宽度", "width"), L("累计比特 −log₂ 宽度", "bits so far, −log₂ width")],
             [[low.toFixed(d), high.toFixed(d), width.toPrecision(3), (-Math.log2(width)).toFixed(2)]], { compact: true });
           let text, lines;
+          const bitsNow = (-Math.log2(width)).toFixed(2);
           if (step.kind === "init") {
             lines = [1];
-            text = L("开始时区间是整个 [0, 1)。它按概率切成 A、B、C 三段：", "We start with all of [0, 1). It is cut into pieces for A, B, and C by probability: ") +
-              symbols.map(s => s + " = " + P[s].toFixed(2)).join(", ") + L("。", ".");
+            text = L("开始时区间是整个 [0, 1)，还没花任何比特。它按概率切成三段：", "We start with all of [0, 1) and have spent no bits yet. It is cut into three pieces by probability: ") +
+              symbols.map(s => s + " = " + P[s].toFixed(2)).join(", ") + L("。按“下一步”编码第一个符号 ", ". Press “Next step” to encode the first symbol, ") + message[0] + L("。", ".");
           } else if (step.kind === "symbol") {
             const s = message[step.i - 1];
+            const prev = levels[step.i - 1];
+            const pd = digitsFor(width);
+            const added = (-Math.log2(P[s])).toFixed(2);
             lines = [2, 3, 4, 5];
-            text = L("符号 " + s + "：保留它那一段（宽度 × " + P[s].toFixed(2) + "），并把这一段放大成下一行。",
-              "Symbol " + s + ": keep its piece (width × " + P[s].toFixed(2) + ") and stretch it into the next row.") +
-              (P[s] < 0.2 ? L(" 罕见符号让区间缩得很厉害，会多花比特。", " A rare symbol shrinks the interval a lot, which costs bits.") : "");
+            text = L("第 " + step.i + " 个符号 " + s + "：在上一行里只保留 " + s + " 那一段（黑框），把它拉伸成新的一行。区间从 [" + prev.low.toFixed(pd) + ", " + prev.high.toFixed(pd) + ") 变成 [" + low.toFixed(pd) + ", " + high.toFixed(pd) + ")，宽度乘以 P(" + s + ") = " + P[s].toFixed(2) + "（右边的蓝条也随之变短）。这一步多花 −log₂ " + P[s].toFixed(2) + " ≈ " + added + " 比特，累计 " + bitsNow + " 比特。",
+              "Symbol " + step.i + ", " + s + ": in the row above, keep only " + s + "'s piece (dark outline) and stretch it into a new row. The interval goes from [" + prev.low.toFixed(pd) + ", " + prev.high.toFixed(pd) + ") to [" + low.toFixed(pd) + ", " + high.toFixed(pd) + "); the width is multiplied by P(" + s + ") = " + P[s].toFixed(2) + " (the blue bar on the right shrinks too). This step adds −log₂ " + P[s].toFixed(2) + " ≈ " + added + " bits, " + bitsNow + " bits so far.") +
+              (P[s] < 0.2 ? L(" 罕见符号让区间缩得很厉害，所以多花比特。", " A rare symbol shrinks the interval a lot, so it costs more bits.") : "");
           } else {
             lines = [6];
-            text = fraction
-              ? L("区间里最短的二进制小数是 0." + fraction.digits + "₂（黑点）。写出这 " + fraction.k + " 位（再加上消息长度），解码器就能还原整条消息。",
-                "The shortest binary fraction inside the interval is 0." + fraction.digits + "₂ (black dot). Writing these " + fraction.k + " digits (plus the message length) is enough for the decoder to recover the whole message.")
-              : "";
-            if (fraction && fraction.k > huffBits) text += L(
-              " 这里 Huffman 反而更短：单条短消息有运气成分，它可能恰好适合 Huffman 的码长，而算术编码结尾凑整数位还要多花最多 1 比特。消息变长、权重更悬殊时，平均而言算术编码领先。",
-              " Here Huffman is shorter: one short message involves luck. It may happen to suit Huffman's code lengths, and arithmetic coding pays up to 1 extra bit to end on whole digits. With longer messages and more lopsided weights, arithmetic coding wins on average.");
-            else if (fraction && fraction.k < -Math.log2(width)) text += L(
-              " 这次碰巧有一个很短的小数落在区间里，所以比理想值还少；平均而言做不到这一点。",
-              " This time a short fraction happens to land inside, so it beats the ideal count; on average that cannot happen.");
+            text = "";
+            if (fraction) {
+              const ones = [...fraction.digits].map((b, j) => b === "1" ? "1/" + 2 ** (j + 1) : null).filter(Boolean);
+              const sum = ones.length === 0 ? "0" : ones.length <= 4 ? ones.join(" + ") + " = " + fraction.value.toFixed(d) : fraction.value.toFixed(d);
+              const decimal = L("换成普通小数：0." + fraction.digits + "₂ = " + sum + "，正好在 low " + final.low.toFixed(d) + " 和 high " + final.high.toFixed(d) + " 之间（不熟悉" + term("binary-fraction") + "？点它看怎么读）。",
+                "In ordinary decimals, 0." + fraction.digits + "₂ = " + sum + ", which lies between low " + final.low.toFixed(d) + " and high " + final.high.toFixed(d) + " (see " + term("binary-fraction") + " for how to read it).");
+              text = L("区间里任何一个数都能代表整条消息，编码器挑二进制位数最少的那个：0." + fraction.digits + "₂（黑点）。" + decimal + "写出这 " + fraction.k + " 位（再加上消息长度）就够了。",
+                "Any number inside the final interval identifies the whole message, so the encoder picks the one with the fewest binary digits: 0." + fraction.digits + "₂ (black dot). " + decimal + " Writing " + (fraction.k === 1 ? "this 1 digit" : "these " + fraction.k + " digits") + " (plus the message length) is enough.") +
+                L(" <b>解码</b>：每一行上的小黑点是这个数在该行的位置，它总是落在黑框那一段里，所以解码器能逐行读回 " + message + "。",
+                  " <b>Decoding</b>: the small dot on each row shows where this number sits in that row. It always lands in the outlined piece, so the decoder reads back " + message + " row by row.");
+              if (fraction.k > huffBits && ideal > huffBits + 1) {
+                const s = overused;
+                text += L(
+                  " <b>为什么这里 Huffman 更短？</b>你的消息里 " + s + " 出现了 " + counts[s] + " / " + message.length + " 次，比概率说的 P(" + s + ") = " + P[s].toFixed(2) + " 多得多。算术编码完全按概率收费：每个 " + s + " 要 −log₂ " + P[s].toFixed(2) + " ≈ " + (-Math.log2(P[s])).toFixed(2) + " 比特；而 Huffman 给 " + s + " 的码字只有 " + lengths[s] + " 比特。算术编码只有在概率符合数据时才占优：试着把 " + s + " 的权重调高。",
+                  " <b>Why is Huffman shorter here?</b> Your message uses " + s + " " + counts[s] + " times out of " + message.length + ", much more often than the probabilities say (P(" + s + ") = " + P[s].toFixed(2) + "). Arithmetic coding charges exactly what the probabilities say, so each " + s + " costs −log₂ " + P[s].toFixed(2) + " ≈ " + (-Math.log2(P[s])).toFixed(2) + " bits, while Huffman's code for " + s + " is only " + lengths[s] + (lengths[s] === 1 ? " bit" : " bits") + ". Arithmetic coding wins when the probabilities match the data: try raising the weight of " + s + ".");
+              } else if (fraction.k > huffBits) text += L(
+                " 这里 Huffman 稍短一点：算术编码结尾要凑成整数位，最多多花 1 比特左右；单条短消息也可能恰好适合 Huffman 的码长。消息更长、权重更悬殊时，算术编码平均会领先。",
+                " Here Huffman is slightly shorter: arithmetic coding may pay up to about 1 extra bit to end on whole digits, and one short message can happen to suit Huffman's code lengths. With longer messages and more lopsided weights, arithmetic coding wins on average.");
+              else if (fraction.k < ideal) text += L(
+                " 这次碰巧有一个位数很少的二进制小数落在区间里，所以比理想比特数还少；这是运气，平均而言做不到。",
+                " This time a binary fraction with very few digits happens to fall inside, so it even beats the ideal bit count; that is luck, and on average it cannot happen.");
+            }
           }
           highlightLines(walk, lines);
           walk.querySelector(".explain").innerHTML = text;
           const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
+          const summary = walk.querySelector("[data-ac-summary]");
+          summary.style.opacity = isEmit ? "1" : "0.55";
           walk.querySelector("[data-ac-stats2]").innerHTML =
-            stat(L("理想比特 −log₂(最终宽度)", "Ideal bits −log₂(final width)"), (-Math.log2(final.high - final.low)).toFixed(2)) +
-            stat(L("算术编码实际写出", "Arithmetic coding writes"), (fraction ? fraction.k : "–") + " bits") +
-            stat(L("Huffman（码长 A/B/C = ", "Huffman (lengths A/B/C = ") + symbols.map(s => lengths[s]).join("/") + ")", huffBits + " bits");
+            stat(L("理想比特 −log₂(最终宽度)", "Ideal bits −log₂(final width)"), ideal.toFixed(2)) +
+            stat(L("算术编码实际写出", "Arithmetic coding writes"), fraction ? fraction.k + bitsWord(fraction.k) : "–") +
+            stat(L("Huffman（码长 A/B/C = ", "Huffman (lengths A/B/C = ") + symbols.map(s => lengths[s]).join("/") + L("）", ")"), huffBits + bitsWord(huffBits));
         };
         currentRender = render;
         controller.refresh(steps);

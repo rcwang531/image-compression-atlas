@@ -394,3 +394,56 @@ function entropyOf(symbols) {
   for (const c of counts(symbols).values()) h -= c / n * Math.log2(c / n);
   return h;
 }
+
+/* ---------- Guidance for activities ---------- */
+
+/*
+ * guide({ shows, tries, reassure, open }) -> HTML for a "How to use this" box.
+ *   shows:    one sentence saying what the activity demonstrates.
+ *   tries:    [{ do, see, set }] concrete things to try, in order.
+ *             do:  the action, in plain words ("Drag the step to 8").
+ *             see: what the learner should notice; hidden until they ask, so they look first.
+ *             set: optional { target, value } where target is a CSS selector inside the same
+ *                  activity (the nearest .toy, [data-lab] or .lesson). value sets an input or
+ *                  select; value "click" clicks a button; value "next:N" presses Next N times.
+ *                  The box shows a "Do it for me" button for it.
+ *   reassure: optional sentence that lowers the stakes ("You don't need to follow every number").
+ *   open:     start expanded (default true).
+ */
+function guide({ shows, tries = [], reassure, open = true }) {
+  return '<details class="guide"' + (open ? " open" : "") + "><summary>" + L("怎么玩", "How to use this") + "</summary>" +
+    (shows ? '<p class="guide-shows">' + shows + "</p>" : "") +
+    (tries.length ? '<ol class="guide-tries">' + tries.map(t => "<li><span>" + t.do + "</span>" +
+      (t.set ? ' <button type="button" class="do-it" data-set-target="' + esc(t.set.target) + '" data-set-value="' + esc(t.set.value) + '">' +
+        L("帮我操作", "Do it for me") + "</button>" : "") +
+      (t.see ? '<details class="guide-see"><summary>' + L("你应该看到什么？", "What should I notice?") + "</summary><p>" + t.see + "</p></details>" : "") +
+      "</li>").join("") + "</ol>" : "") +
+    (reassure ? '<p class="guide-reassure">' + reassure + "</p>" : "") + "</details>";
+}
+
+// legend([[swatch, meaning], ...]) -> "How to read the picture" line. swatch is a CSS color or HTML.
+function legend(items, title) {
+  return '<div class="legend"><strong>' + (title ?? L("图例：", "How to read it: ")) + "</strong>" + items.map(([swatch, meaning]) =>
+    '<span class="legend-item">' + (swatch.startsWith("<") ? swatch : '<i style="background:' + swatch + '"></i>') +
+    meaning + "</span>").join("") + "</div>";
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest?.(".do-it");
+  if (!button) return;
+  const scope = button.closest(".toy, [data-lab], .lab, .lesson, .chapter, main") ?? document;
+  const target = scope.querySelector(button.dataset.setTarget) ?? document.querySelector(button.dataset.setTarget);
+  if (!target) return;
+  const value = button.dataset.setValue;
+  if (value === "click") target.click();
+  else if (value.startsWith("next:")) {
+    for (let i = 0; i < Number(value.slice(5)); i++) target.click();
+  } else {
+    target.value = value;
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+    target.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  const item = button.closest("li");
+  item?.querySelector(".guide-see")?.setAttribute("open", "");
+  target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});

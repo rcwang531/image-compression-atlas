@@ -25,7 +25,23 @@ defineTerms({
 
 (() => {
   const presets = ["ABRACADABRA", "AAAAAAAAAB", "ABCDEFGH", "0 0 1 0 -1 0 0 2 0 -1 1 0 0 0 -2 0"];
-  const tokenize = text => text.trim().includes(" ") ? text.trim().split(/\s+/) : [...text.trim()];
+  const residuals = presets[3];
+  // "letters": every character is a symbol (a space shows as ␣); "words": split at spaces.
+  const tokenize = (text, mode) => {
+    const t = text.trim();
+    if (!t) return [];
+    return mode === "words" ? t.split(/\s+/) : [...t].map(c => /\s/.test(c) ? "␣" : c);
+  };
+  const code = [
+    "function HUFFMAN(counts):",
+    "  Q ← priority queue of leaves, one per symbol, keyed by count",
+    "  while Q has more than one tree:",
+    "    // the two rarest trees become siblings",
+    "    a ← Q.pop_min()",
+    "    b ← Q.pop_min()",
+    "    Q.push(node(weight = a.weight + b.weight, left = a, right = b))",
+    "  return Q.pop_min()                // the root; read codes from paths",
+  ];
 
   // Build the tree, recording a snapshot of the forest after every merge.
   function huffmanSteps(data) {
@@ -115,8 +131,24 @@ defineTerms({
         : '<text x="' + node._x + '" y="' + (node._y + 4) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + ink + '">' + node.weight + "</text>";
       return shape + label;
     }).join("");
-    return '<svg class="chart tree" viewBox="0 0 ' + width + " " + height + '" style="max-width:' + Math.max(260, width * 1.15) + 'px" role="img" aria-label="Huffman forest">' + svgEdges + svgNodes + "</svg>";
+    // Wide trees keep a readable size and scroll sideways instead of shrinking into a blur.
+    const wide = width > 460;
+    const svg = '<svg class="chart tree" viewBox="0 0 ' + width + " " + height + '" style="max-width:' + Math.max(260, width * 1.15) + "px" +
+      (wide ? ";min-width:" + Math.round(width * 0.7) + "px" : "") + '" role="img" aria-label="Huffman forest">' + svgEdges + svgNodes + "</svg>";
+    return (wide ? '<p class="toy-hint" style="margin:0">' + L("树比较宽：可以左右滑动查看。", "Wide tree: scroll sideways to see all of it.") + "</p>" : "") +
+      '<div style="overflow-x:auto">' + svg + "</div>";
   }
+
+  // Legend for the tree pictures. withColors adds the step-through highlight colors.
+  const treeLegend = withColors => legend([
+    ['<i style="background:#fcfdfb;border-color:#9fb0a8"></i>', L("方框 = 符号（下面的小数字是出现次数）", "box = a symbol (small number = how often it appears)")],
+    ['<i style="background:#e8eee9;border-color:#9fb0a8;border-radius:50%"></i>', L("圆圈 = 合并出的节点（数字 = 下面所有符号的次数之和）", "circle = a merged node (number = total count of the symbols below it)")],
+    ['<b style="color:#265d49">0 / 1</b>', L("向左写 0，向右写 1", "going left writes 0, going right writes 1")],
+    ...(withColors ? [
+      ["#d3efa8", L("浅绿 = 这一轮取出的两个最轻节点", "light green = the two lightest nodes taken out this round")],
+      ["#265d49", L("深绿 = 由它们合并出的新节点", "dark green = the new node made from them")],
+    ] : []),
+  ]);
 
   registerModule({
     id: "huffman",
@@ -152,36 +184,92 @@ defineTerms({
 
         play: `
           <div class="toy" data-huffman-play>
-            <p class="toy-hint">${L("输入一段消息（含空格时按空格切分，每个词或数字算一个符号）。看最终的树、码表和编出的比特串。对比每行的“码长”和 −log₂ p：码长只能是整数，只能近似理想值，所以平均码长不低于熵；只有每个 p 都是 1/2 的整数次幂时才正好相等。最后一个预设是一串小的预测误差（残差）。",
-              "Type a message (if it contains spaces, each space-separated word or number is one symbol). See the final tree, the code table, and the bitstream the message becomes. Compare each row's Length with −log₂ p: lengths must be whole numbers, so they only approximate the ideal cost and the average never falls below the entropy; it equals it only when every p is a power of 1/2. The last preset is a list of small prediction errors (residuals).")}</p>
+            ${guide({
+              shows: L("Huffman 给常见符号短码、罕见符号长码。这里你输入一段消息，立刻看到它的树、码表、编出的比特串，以及比“每个符号等长”的码省了多少比特。",
+                "Huffman gives common symbols short codes and rare symbols long codes. Type a message and you immediately see its tree, its code table, the bits it becomes, and how many bits it saves over giving every symbol the same length."),
+              tries: [
+                { do: L("先看已载入的 ABRACADABRA 的码表：A 和 C 各得到几比特？", "Start with ABRACADABRA (already loaded). In the table, how many bits do A and C get?"),
+                  see: L("A 出现 5 次，码字是 <code>0</code>，只有 1 比特；C 和 D 只出现 1 次，各要 3 比特。总共 23 比特，而等长码要 33 比特，省了 30%。B 和 R（各 2 次）也是 3 比特，为什么不更短？因为码长只能是整数：在这棵树上，A 之后已没有 2 比特的空位。另一种合法的树给 B 2 比特，却把 C、D 推到 4 比特，总数还是 23。Huffman 保证的是<b>总数</b>最小。",
+                    "A appears 5 times and gets the 1-bit codeword <code>0</code>; C and D appear once and need 3 bits each. In total 23 bits, versus 33 for the fixed-length code: 30% fewer. B and R (2 times each) also get 3 bits. Why not shorter? Lengths must be whole numbers, and on this tree no 2-bit slot is left after A. Another valid tree gives B 2 bits but pushes C and D down to 4 bits, and the total is still 23. What Huffman guarantees is the smallest <b>total</b>.") },
+                { do: L("点预设 AAAAAAAAAB（一个符号几乎占满）。", "Click the preset AAAAAAAAAB (one symbol almost everywhere)."),
+                  set: { target: '[data-preset="AAAAAAAAAB"]', value: "click" },
+                  see: L("Huffman 总共 10 比特，和等长码一样，一点没省。熵说平均只需 0.469 比特，但每个符号至少要 1 比特。这正是 Huffman 的弱点，下一模块的算术编码来解决。",
+                    "Huffman needs 10 bits, the same as the fixed-length code: no savings at all. The entropy says 0.469 bits per symbol would be enough, but every symbol costs at least 1 bit. That is Huffman's weak spot, fixed by arithmetic coding in the next module.") },
+                { do: L("点 ABCDEFGH（每个字母都只出现一次）。", "Click ABCDEFGH (every letter appears once)."),
+                  set: { target: '[data-preset="ABCDEFGH"]', value: "click" },
+                  see: L("所有码字都是 3 比特，24 = 24，没有节省。没有哪个符号更常见，就没有谁值得更短的码。",
+                    "Every codeword is 3 bits, 24 = 24, no savings. When no symbol is more common than another, none deserves a shorter code.") },
+                { do: L("点“残差”：一串用空格隔开的小预测误差，大部分是 0。“计数方式”会自动变成“按词”，每个数字算一个符号。", "Click Residuals: small prediction errors separated by spaces, mostly 0. “Count by” switches to words, so each number is one symbol."),
+                  set: { target: '[data-preset^="0 0 1"]', value: "click" },
+                  see: L("0 出现 16 次中的 10 次，只要 1 比特。总共 28 比特，而等长码要 48 比特。这就是图像编码器先“预测”的原因：预测好时残差大多是 0，Huffman 就能大量省比特。",
+                    "0 appears 10 times out of 16 and costs just 1 bit. The total is 28 bits versus 48 for the fixed-length code. This is why image coders predict first: good predictions leave mostly zeros, which Huffman codes very cheaply.") },
+                { do: L("现在输入你自己的消息，比如 <code>banana bandana</code>。按字母计数时，空格也是一个符号，显示为 ␣。", "Now type your own message, for example <code>banana bandana</code>. When counting by letters, the space is a symbol too, shown as ␣."),
+                  set: { target: "[data-text]", value: "banana bandana" },
+                  see: L("输入框下面那行会告诉你：14 个符号，5 种。a 出现 6 次，只要 1 比特；只出现 1 次的空格 ␣ 和 d 要 4 比特。Huffman 共 28 比特，等长码要 42 比特，少了 33%。",
+                    "The line under the box tells you: 14 symbols of 5 kinds. a appears 6 times and needs just 1 bit; the space ␣ and d appear once and need 4 bits. Huffman uses 28 bits versus 42 for the fixed-length code: 33% fewer.") },
+              ],
+              reassure: L("不必弄懂每个数字。主要看两件事：常见符号的码字是不是更短，以及最下面那句“省了多少”。", "You don't need to follow every number. Watch two things: do common symbols get shorter codewords, and what does the one-line summary at the bottom say."),
+            })}
             <div class="toy-row">
               <label>${L("消息", "Message")}<input type="text" data-text value="${presets[0]}" spellcheck="false"></label>
               <div class="seg" role="group" aria-label="${L("预设", "Presets")}">${presets.map(text =>
-                `<button type="button" data-preset="${text}">${text.length > 12 ? L("残差", "Residuals") : text}</button>`).join("")}</div>
+                `<button type="button" data-preset="${text}">${text === residuals ? L("残差", "Residuals") : text}</button>`).join("")}</div>
             </div>
-            <div class="two-col"><div data-final-tree></div><div data-code-table></div></div>
-            <p class="readout" data-bits style="word-break:break-all"></p>
-            <div class="stat-row" data-huffman-stats></div>
+            <div class="toy-row">
+              <span>${L("计数方式：", "Count by:")}</span>
+              <div class="seg" role="group" aria-label="${L("计数方式", "Count by")}">
+                <button type="button" data-mode="letters">${L("字母（每个字符一个符号）", "letters (each character is a symbol)")}</button>
+                <button type="button" data-mode="words">${L("词（按空格切开）", "words (split at spaces)")}</button>
+              </div>
+            </div>
+            <p class="toy-hint" data-message-info></p>
+            <div class="two-col">
+              <div><p class="toy-hint"><b>${L("Huffman 树", "Huffman tree")}</b>${L("：从顶上的根走到某个符号，沿途的 0/1 就是它的码字。", ": walk from the root at the top down to a symbol; the 0s and 1s along the way are its codeword.")}</p>
+                <div data-final-tree></div></div>
+              <div><p class="toy-hint"><b>${L("码表", "Code table")}</b>${L("：“码长”是 Huffman 实际给的比特数；−log₂ p 是熵模块里的理想代价（可以是小数）。码长只能是整数，所以只能接近它。",
+                ": Length is the number of bits Huffman actually gives; Ideal bits (−log₂ p) is the ideal cost from the entropy module (it can be fractional). Lengths must be whole numbers, so they can only come close.")}</p>
+                <div data-code-table></div></div>
+            </div>
+            ${treeLegend()}
+            <p class="toy-hint"><b>${L("编出的比特串", "The encoded bits")}</b>${L("：每个色块是一个符号，按消息顺序排列。上面的灰色小字是符号，下面的粗体是它的码字（真正写出的比特）。",
+              ": each colored chip is one symbol, in message order. The small grey label on top is the symbol; the bold digits below are its codeword (the bits actually written).")}</p>
+            <div data-bits style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0"></div>
+            <p class="toy-hint" style="margin-bottom:2px"><b>${L("解码器实际收到的：", "What the decoder actually receives:")}</b>${L("只有这串 0 和 1，没有分隔符也没有标签。", " only this run of 0s and 1s, with no separators or labels.")}</p>
+            <p class="readout" data-raw-bits style="word-break:break-all;font-family:var(--mono)"></p>
+            <div data-huffman-stats></div>
+            <p class="readout" data-huffman-verdict></p>
           </div>`,
 
         build: `
           <p>${L(
-            `算法用一个${term("priority-queue")}保存所有“还没有父节点”的树。逐步运行它（消息与上面的玩具相同）：浅绿色是本轮取出的两个最轻节点，深绿色是合并出的新节点。`,
-            `The algorithm keeps every tree that has no parent yet in a ${term("priority-queue")}. Step through it below, on the same message as the toy above. Light green marks the two lightest nodes taken out this round; dark green is the new node made from them.`)}</p>
+            `算法用一个${term("priority-queue")}保存所有“还没有父节点”的树，每轮取出最轻的两棵合并。下面一步一步地运行它，消息与上面的玩具相同。`,
+            `The algorithm keeps every tree that has no parent yet in a ${term("priority-queue")} and, each round, merges the two lightest. Step through it below, on the same message as the toy above.`)}</p>
           <div class="toy" data-huffman-build>
+            ${guide({
+              shows: L("Huffman 树是怎样从下往上“长”出来的：每轮把两个最罕见的合在一起，罕见的符号因此被压到最深处，码字最长。",
+                "How the Huffman tree grows from the bottom up: each round joins the two rarest items, so rare symbols get pushed deepest and end up with the longest codewords."),
+              tries: [
+                { do: L("按一次“下一步”。", "Press Next step once."),
+                  set: { target: '[data-step="next"]', value: "next:1" },
+                  see: L("（以 ABRACADABRA 为例）C 和 D 变成浅绿：它们各只出现 1 次，是最轻的两个。说明文字最后会写出正在执行的代码行；图旁边（窄屏上是下方）的代码框里，同一行也会高亮。",
+                    "(For ABRACADABRA) C and D turn light green: each appears only once, so they are the two lightest. The end of the explanation names the line of code running now; the same line is highlighted in the code box next to the picture (below it on a narrow screen).") },
+                { do: L("再按一次“下一步”。", "Press Next step again."),
+                  set: { target: '[data-step="next"]', value: "next:1" },
+                  see: L("C 和 D 被挂到一个深绿圆圈下面，圆圈上写 2（= 1 + 1）。现在它们被当成一个整体，参加以后的比较。",
+                    "C and D now hang under a dark-green circle labeled 2 (= 1 + 1). From now on they count as one item in later comparisons.") },
+                { do: L("一直按到最后一步。", "Keep pressing until the last step."),
+                  set: { target: '[data-step="next"]', value: "next:20" },
+                  see: L("只剩一棵树，与上面玩具里的树相同。A（出现 5 次）就挂在根下面，码字 1 比特；C、D 在最深处，码字 3 比特。",
+                    "One tree is left, the same as the tree in the toy above. A (5 times) hangs right under the root with a 1-bit codeword; C and D are at the bottom with 3 bits.") },
+              ],
+              reassure: L("不必记住每个数字。只要看：每轮亮起的，总是当前最小的两个数（有并列时任选其一都行，说明里会讲）。在上面的玩具里换一条消息，这里会从头开始。",
+                "You don't need to track every number. Just check that each round lights up the two smallest numbers on screen (when there is a tie, either choice is fine; the explanation says so). Change the message in the toy above and this walk-through restarts on it."),
+            })}
+            <p class="toy-hint" data-build-message></p>
             ${stepperControls()}
             <div class="walk">
-              <div class="walk-state"><div data-forest></div><p class="explain" data-explain></p></div>
-              ${pseudo([
-                "function HUFFMAN(counts):",
-                "  Q ← priority queue of leaves, one per symbol, keyed by count",
-                "  while Q has more than one tree:",
-                "    // the two rarest trees become siblings",
-                "    a ← Q.pop_min()",
-                "    b ← Q.pop_min()",
-                "    Q.push(node(weight = a.weight + b.weight, left = a, right = b))",
-                "  return Q.pop_min()                // the root; read codes from paths",
-              ])}
+              <div class="walk-state"><div data-forest></div>${treeLegend(true)}<p class="explain" data-explain></p></div>
+              ${pseudo(code)}
             </div>
           </div>
           <p>${L(
@@ -221,63 +309,179 @@ defineTerms({
       const build = root.querySelector("[data-huffman-build]");
       let walker;
       let currentSteps = [];
+      let mode = "letters";
+
+      const leaves = n => !n ? [] : n.symbol !== undefined ? [esc(n.symbol)] : [...leaves(n.left), ...leaves(n.right)];
+      const name = n => n.symbol !== undefined ? "“" + esc(n.symbol) + "”" : L("子树 {", "subtree {") + leaves(n).join(", ") + "}";
+      const codeNote = lines => {
+        if (!lines.length) return "";
+        const nums = lines.map(l => l + 1);
+        const label = nums.length > 1 ? L(`代码第 ${nums[0]}–${nums[nums.length - 1]} 行`, `Code lines ${nums[0]}–${nums[nums.length - 1]}`) : L(`代码第 ${nums[0]} 行`, `Code line ${nums[0]}`);
+        return '<br><small style="color:#53636a">▸ ' + label + L("：", ": ") + lines.map(l => "<code>" + esc(code[l].trim()) + "</code>").join(" ") + "</small>";
+      };
 
       const explainStep = (step, i, steps) => {
-        if (i === 0) return L("每个符号是一片叶子，权重是它出现的次数，按权重从小到大排好。", "Each symbol is a leaf weighted by its count, sorted lightest first.");
+        if (step.empty) return L("还没有消息，所以没有树可建。在上面的玩具里输入几个字符，或点一个预设。", "There is no message yet, so there is nothing to build. Type a few characters in the toy above or click a preset.");
+        if (i === 0) return L("开始：每个符号自己是一棵小树（方框），下面的数字是它出现的次数。按次数从小到大排好，最罕见的在左边。按“下一步”。",
+          "Start: every symbol is its own tiny tree (a box); the number under it is how often it appears. They are sorted lightest first, so the rarest are on the left. Press Next step.");
         if (step.single) return L("只有一种符号时树只有一片叶子。真正的 Huffman 会给它 0 比特（解码器根本不用读），这里为了让比特串可见，给它一个 1 比特的码字 0。", "With only one kind of symbol the tree has a single leaf. Strict Huffman would give it 0 bits (the decoder need not read anything); here it gets the 1-bit codeword 0 so the bitstream stays visible.");
-        if (i === steps.length - 1) return L("只剩一棵树：完成。从根到每片叶子的路径就是它的码字。出现次数多的符号离根近，码字短。", "Only one tree is left, so we are done. The path from the root to each leaf is its codeword. Frequent symbols sit near the root and get short codes.");
+        if (i === steps.length - 1) {
+          const codes = codesOf(step.forest[0]);
+          const list = [...codes.entries()].sort((x, y) => x[1].length - y[1].length).map(([sym, c]) => "<b>" + esc(sym) + "</b>=<code>" + c + "</code>").join(L("，", ", "));
+          return L("只剩一棵树：完成。从根走到每片叶子，沿途的 0/1 就是码字：" + list + "。出现次数多的符号离根近，码字短。",
+            "Only one tree is left, so we are done. Walking from the root to each leaf and writing down the 0s and 1s gives the codewords: " + list + ". Frequent symbols sit near the root and get short codes.");
+        }
         const [a, b] = step.pair;
-        const leaves = n => !n ? [] : n.symbol !== undefined ? [esc(n.symbol)] : [...leaves(n.left), ...leaves(n.right)];
-        const name = n => n.symbol !== undefined ? "“" + esc(n.symbol) + "”" : L("子树 {", "subtree {") + leaves(n).join(", ") + "}";
-        return step.merged
-          ? L(`合并为权重 ${step.merged.weight} 的新节点并放回队列。${name(a)} 走 0 分支，${name(b)} 走 1 分支。`, `Merge them into a new node of weight ${step.merged.weight} and put it back. ${name(a)} takes the 0 branch, ${name(b)} the 1 branch.`)
-          : L(`取出最轻的两个：${name(a)}（${a.weight}）和${name(b)}（${b.weight}）。`, `Take out the two lightest: ${name(a)} (${a.weight}) and ${name(b)} (${b.weight}).`);
+        const left = step.forest.length;
+        if (step.merged) {
+          return L(`把它们挂到一个新的圆圈（深绿）下，圆圈的权重是 ${a.weight} + ${b.weight} = ${step.merged.weight}。${name(a)} 走 0 分支，${name(b)} 走 1 分支，所以它们里面每个符号的码字都多了 1 比特。${left > 1 ? `新的树按权重放回队列里排好，所以它可能挪到别的位置。队列里还剩 ${left} 棵树。` : "这就是根，只剩一棵树了。"}`,
+            `Join them under a new (dark-green) circle of weight ${a.weight} + ${b.weight} = ${step.merged.weight}. ${name(a)} takes the 0 branch and ${name(b)} the 1 branch, so every symbol inside them gets one more bit in its codeword. ${left > 1 ? `The new tree goes back into the line, sorted by its weight, so it may move to a different spot. ${left} trees are left in the queue.` : "This is the root: only one tree is left."}`);
+        }
+        if (left === 2) {
+          const maxLeaf = Math.max(...steps[0].forest.map(t => t.weight));
+          const top = [a, b].filter(t => t.symbol !== undefined);
+          const most = top.filter(t => t.weight === maxLeaf);
+          return L(`只剩两棵树：${name(a)}（${a.weight}）和${name(b)}（${b.weight}）。它们会被合并成根。` +
+              (top.length ? `${top.map(name).join("、")}${most.length ? "出现得最多，" : ""}会直接挂在根下面，码字只有 1 比特。` : ""),
+            `Only two trees are left: ${name(a)} (${a.weight}) and ${name(b)} (${b.weight}). They are joined to make the root. ` +
+              (top.length ? `${top.map(name).join(" and ")}${most.length ? ", which appears most often," : ""} ends up right under the root with a 1-bit codeword.` : ""));
+        }
+        const ties = step.forest.slice(2).filter(t => t.weight === b.weight).length;
+        const tieCount = ties + 1 + (a.weight === b.weight ? 1 : 0);
+        const tie = ties ? L(`这里有 ${tieCount} 个权重都是 ${b.weight}：任选哪个都行，总比特数一样；这个版本取最左边的（最早进队的）。`,
+          ` Note: ${tieCount} items weigh ${b.weight}. Picking any of them works and gives the same total bits; this version takes the leftmost ones (those that joined the line first).`) : "";
+        return L(`取出当前最轻的两个：${name(a)}（${a.weight}）和${name(b)}（${b.weight}）。它们是眼下最罕见的，所以应该放到树的更深处，拿更长的码字。`,
+          `Take out the two lightest right now: ${name(a)} (${a.weight}) and ${name(b)} (${b.weight}). They are the rarest right now, so they belong deeper in the tree, where codewords are longer.`) + tie;
+      };
+
+      const renderStep = (step, i) => {
+        build.querySelector("[data-forest]").innerHTML = step.empty
+          ? '<p class="toy-hint" style="padding:24px 0;text-align:center">' + L("（没有消息）", "(no message)") + "</p>"
+          : forestSvg(step.forest, step);
+        build.querySelector("[data-explain]").innerHTML = explainStep(step, i, currentSteps) + (step.empty ? "" : codeNote(step.line));
+        highlightLines(build, step.empty ? [] : step.line);
+      };
+      const setSteps = steps => {
+        currentSteps = steps;
+        if (walker) walker.refresh(steps);
+        else walker = stepper(build, { steps, render: renderStep });
       };
 
       const draw = () => {
-        const data = tokenize(input.value);
+        const data = tokenize(input.value, mode);
         play.querySelectorAll("[data-preset]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.preset === input.value)));
-        if (!data.length) return;
-        const steps = huffmanSteps(data);
-        currentSteps = steps;
-        const rootNode = steps[steps.length - 1].forest[0];
-        const codes = codesOf(rootNode);
+        play.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+        const info = play.querySelector("[data-message-info]");
+        const how = mode === "words"
+          ? L("（按空格切开：每个词或数字是一个符号）", " (split at spaces: each word or number is one symbol)")
+          : L("（逐个字符计数；空格显示为 ␣）", " (counted character by character; a space shows as ␣)");
+        if (!data.length) {
+          const placeholder = text => '<p class="toy-hint" style="padding:12px;border:1px dashed #b7c5be;border-radius:6px;text-align:center">' + text + "</p>";
+          info.innerHTML = L("你的消息：空的。", "Your message: empty.");
+          play.querySelector("[data-final-tree]").innerHTML = placeholder(L("输入一条消息，这里就会出现它的树。", "Type a message to see its tree."));
+          play.querySelector("[data-code-table]").innerHTML = placeholder(L("输入一条消息，这里就会出现码表。", "Type a message to see its code table."));
+          play.querySelector("[data-bits]").innerHTML = "";
+          play.querySelector("[data-raw-bits]").textContent = "—";
+          play.querySelector("[data-huffman-stats]").innerHTML = "";
+          play.querySelector("[data-huffman-verdict]").textContent = L("消息是空的：输入几个字符，或点一个预设。", "The message is empty: type a few characters or click a preset.");
+          build.querySelector("[data-build-message]").innerHTML = L("还没有消息可以演示：在上面的玩具里输入一条消息。", "Nothing to build yet: type a message in the toy above.") +
+            ' <button type="button" data-use-default>' + L("用 ABRACADABRA", "Use ABRACADABRA") + "</button>";
+          setSteps([{ empty: true }]);
+          return;
+        }
         const map = counts(data);
         const n = data.length;
+        info.innerHTML = L(`你的消息：${n} 个符号，${map.size} 种${how}。`,
+          `Your message: ${n} symbol${n > 1 ? "s" : ""} of ${map.size} kind${map.size > 1 ? "s" : ""}${how}.`) +
+          (mode === "words" && map.size === 1 && n === 1 ? L(" 整条消息只算一个符号，试试切换到“字母”。", " The whole message is one symbol; try switching to letters.") : "");
+        const steps = huffmanSteps(data);
+        const rootNode = steps[steps.length - 1].forest[0];
+        const codes = codesOf(rootNode);
         const rows = [...map.entries()].sort((a, b) => b[1] - a[1]);
         play.querySelector("[data-final-tree]").innerHTML = forestSvg([rootNode]);
         play.querySelector("[data-code-table]").innerHTML = table(
-          [L("符号", "Symbol"), L("次数", "Count"), L("码字", "Codeword"), L("码长", "Length"), "−log₂ p"],
+          [L("符号", "Symbol"), L("次数", "Count"), L("码字", "Codeword"), L("码长", "Length"),
+            '<span title="−log₂ p">' + L("理想比特", "Ideal bits") + "</span>"],
           rows.map(([s, c]) => [esc(s), c, "<code>" + codes.get(s) + "</code>", codes.get(s).length, (-Math.log2(c / n)).toFixed(2)]),
           { compact: true });
         const palette = ["#e9eff7", "#e8f3e9", "#f0ebf7", "#f6ecdd", "#f7eaf0", "#eceff0"];
         const order = rows.map(r => r[0]);
         play.querySelector("[data-bits]").innerHTML = data.map(s =>
-          '<span title="' + esc(s) + '" style="background:' + palette[order.indexOf(s) % palette.length] + ';padding:1px 2px;border-radius:3px;margin-right:1px">' + codes.get(s) + "</span>").join("");
+          '<span title="' + esc(s) + " → " + codes.get(s) + '" style="display:inline-flex;flex-direction:column;align-items:center;background:' + palette[order.indexOf(s) % palette.length] + ';padding:1px 5px;border-radius:4px;line-height:1.25">' +
+          '<small style="color:#53636a;font-size:.72rem">' + esc(s) + '</small><b style="font-family:var(--mono)">' + codes.get(s) + "</b></span>").join("");
+        play.querySelector("[data-raw-bits]").textContent = data.map(s => codes.get(s)).join("");
         const total = data.reduce((sum, s) => sum + codes.get(s).length, 0);
         const h = entropyOf(data);
         const fixed = Math.max(1, Math.ceil(Math.log2(map.size)));
+        const fixedTotal = n * fixed;
         const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
         play.querySelector("[data-huffman-stats]").innerHTML =
-          stat(L("定长码总比特", "Fixed-length total"), n * fixed) +
-          stat(L("Huffman 总比特", "Huffman total"), total) +
-          stat(L("Huffman 平均码长", "Huffman bits/symbol"), (total / n).toFixed(3)) +
-          stat(L("熵 H（下界）", "Entropy H (bound)"), h.toFixed(3));
-
-        const render = (step, i) => {
-          build.querySelector("[data-forest]").innerHTML = forestSvg(step.forest, step);
-          build.querySelector("[data-explain]").innerHTML = explainStep(step, i, currentSteps);
-          highlightLines(build, step.line);
-        };
-        if (walker) walker.refresh(steps);
-        else walker = stepper(build, { steps, render });
+          '<p class="toy-hint" style="margin:10px 0 0"><b>' + L("整条消息的总比特数", "Total bits for the whole message") + "</b>" + L("：越少越好。", " (fewer is better)") + "</p>" +
+          '<div class="stat-row" style="margin-top:4px">' +
+          stat(L("等长码", "Fixed-length code"), fixedTotal) +
+          stat("Huffman", total) + "</div>" +
+          '<p class="toy-hint" style="margin:6px 0 0"><b>' + L("平均每个符号的比特数", "Average bits per symbol") + "</b>" + L("：熵是任何码都无法低于的下限。", " (the entropy is a floor no code can go below)") + "</p>" +
+          '<div class="stat-row" style="margin-top:4px">' +
+          stat(L("等长码", "Fixed-length code"), fixed) +
+          stat("Huffman", (total / n).toFixed(3)) +
+          stat(L("熵 H（下限）", "Entropy H (the limit)"), h.toFixed(3)) + "</div>";
+        const fixedWhy = map.size === 1
+          ? L(`等长码：只有 1 种符号，每个用 1 比特，共 ${n} 个符号 = ${fixedTotal} 比特。`,
+            `Fixed-length code: the 1 kind of symbol gets 1 bit, times ${n} symbol${n > 1 ? "s" : ""} = ${fixedTotal} bits.`)
+          : L(`等长码：${map.size} 种符号每个都用 ${fixed} 比特，共 ${n} 个符号 = ${fixedTotal} 比特。`,
+            `Fixed-length code: each of the ${map.size} kinds of symbol gets ${fixed} bit${fixed > 1 ? "s" : ""}, times ${n} symbols = ${fixedTotal} bits.`);
+        const equal = new Set(map.values()).size === 1;
+        let verdict;
+        if (total < fixedTotal) {
+          const pct = Math.round(100 * (1 - total / fixedTotal));
+          verdict = L(`Huffman 只用 ${total} 比特，少了 ${pct}%。平均每符号 ${(total / n).toFixed(2)} 比特，只比熵这个下限多 ${(total / n - h).toFixed(2)}。`,
+            `Huffman uses only ${total} bits, ${pct}% fewer. That is ${(total / n).toFixed(2)} bits per symbol, just ${(total / n - h).toFixed(2)} above the entropy limit.`);
+        } else if (map.size === 1) {
+          verdict = L("只有一种符号：解码器其实什么都不用读，真正的 Huffman 会给它 0 比特。码表里显示 1 比特的码字 0，只是为了让你看到一些比特。",
+            "Only one kind of symbol: the decoder need not read anything, so strict Huffman would spend 0 bits. The table shows a 1-bit codeword only so you can see some bits.");
+        } else if (equal) {
+          verdict = L("Huffman 没有省比特：每种符号出现得一样多，没有谁值得更短的码。", "Huffman saves nothing here: every symbol is equally common, so none deserves a shorter code.");
+        } else if (map.size > 2) {
+          verdict = L("Huffman 没有省比特：各符号的次数差别太小，给谁短码都不划算。", "Huffman saves nothing here: the counts are too even for shorter codes to pay off.");
+        } else {
+          verdict = L(`Huffman 没有省比特：每个符号至少要 1 比特，可熵说平均 ${h.toFixed(2)} 比特就够了。这个差距要靠算术编码来拿回。`,
+            `Huffman saves nothing here: every symbol costs at least 1 bit, while the entropy says ${h.toFixed(2)} bits on average would be enough. Arithmetic coding wins that gap back.`);
+        }
+        play.querySelector("[data-huffman-verdict]").innerHTML = fixedWhy + L("", " ") + verdict;
+        build.querySelector("[data-build-message]").innerHTML = L("正在演示的消息：", "Message being built: ") + "<code>" + esc(input.value.trim()) + "</code>" +
+          L("（在上面的玩具里修改）", " (change it in the toy above)") +
+          (input.value.trim() === presets[0] && mode === "letters" ? "" : ' <button type="button" data-use-default>' + L("换回 ABRACADABRA（提示里的例子）", "Back to ABRACADABRA (the example the hints describe)") + "</button>");
+        setSteps(steps);
       };
 
-      input.addEventListener("input", draw);
-      play.querySelector(".seg").addEventListener("click", event => {
-        const button = event.target.closest("[data-preset]");
-        if (!button) return;
-        input.value = button.dataset.preset;
+      // Until the learner picks a mode, a list of numbers counts by words and anything else by letters.
+      let modePicked = false;
+      const autoMode = text => /^-?\d+(\s+-?\d+)+$/.test(text.trim()) ? "words" : "letters";
+      input.addEventListener("input", () => {
+        if (!modePicked) mode = autoMode(input.value);
+        // Word mode makes no sense without spaces: the whole message would be one symbol.
+        if (mode === "words" && !/\s/.test(input.value.trim())) mode = "letters";
+        draw();
+      });
+      play.addEventListener("click", event => {
+        const preset = event.target.closest("[data-preset]");
+        const modeButton = event.target.closest("[data-mode]");
+        if (preset) {
+          input.value = preset.dataset.preset;
+          modePicked = false;
+          mode = autoMode(input.value);
+          draw();
+        } else if (modeButton) {
+          mode = modeButton.dataset.mode;
+          modePicked = true;
+          draw();
+        }
+      });
+      build.addEventListener("click", event => {
+        if (!event.target.closest("[data-use-default]")) return;
+        input.value = presets[0];
+        mode = "letters";
+        modePicked = false;
         draw();
       });
       draw();

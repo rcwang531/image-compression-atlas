@@ -123,6 +123,35 @@ defineTerms({
     return { bins, labels };
   }
 
+  // Guided tries for the predictor toy. Each sets BOTH the test image and the predictor,
+  // so its "see" text is true no matter what the learner did before.
+  const predTries = () => [
+    { scene: "photo", pred: "none",
+      do: L("把预测器改成“无（预测为 0）”（测试图：平滑 + 噪声）。", "Set the predictor to “None (predict 0)” (test image: Smooth + noise)."),
+      see: L("残差就是像素本身：每个猜测都差了 70–180，残差图变成一片深绿，直方图全挤在最右端那根柱子上，两个熵都是 6.30 比特/像素，什么也没省。",
+        "The residuals are just the pixels: every guess misses by 70–180, so the residual map turns solid dark green, the whole histogram piles into the far-right bar, and both entropies read 6.30 bits/pixel. Nothing saved.") },
+    { scene: "photo", pred: "w",
+      do: L("再改成“左邻居 W”（同一张图）。", "Now switch to “Left neighbor W” (same image)."),
+      see: L("残差图变浅了，残差的熵降到 4.54 比特/像素：只是“猜和左边一样”，就省了大约 1.8 比特/像素。默认的 MED 更好，是 3.96。",
+        "The residual map gets paler and the residual entropy drops to 4.54 bits/pixel: just \"guess the same as the left pixel\" saves about 1.8 bits per pixel. The default, MED, does better at 3.96.") },
+    { scene: "stripes", pred: "w",
+      do: L("换成“细条纹”测试图，仍用 W。", "Switch the test image to “Fine stripes”, still with W."),
+      see: L("条纹是竖的，每往右一格亮度就跳 80，所以残差图是一列列深绿/深橙：每个猜测都差了 80，只有 6% 的猜测与真实值相差不超过 2。出乎意料的是，比特数仍然降了很多（1.29 比 5.00）：因为每次都正好差 +80 或 −80，而熵只看数值重复得多不多。下一步看一个“既猜得准、又便宜”的预测器。",
+        "The stripes are vertical, so brightness jumps by 80 at every step to the right. The map is solid dark green/orange columns: nearly every guess misses by 80, and only 6% of guesses are within 2 of the truth. Surprisingly, the bits still drop a lot (1.29 vs 5.00), because the miss is always +80 or −80, and entropy only cares how repetitive the values are. The next try shows a predictor that is right AND cheap.") },
+    { scene: "stripes", pred: "n",
+      do: L("条纹图不变，把预测器换成“上邻居 N”。", "Keep the stripes and switch the predictor to “Upper neighbor N”."),
+      see: L("沿着条纹方向往上看，像素几乎不变：残差图变浅，94% 的猜测与真实值相差不超过 2，熵从 1.29 降到 0.42。预测要顺着图像“不变”的方向。",
+        "Looking up along a stripe, pixels barely change: the map goes pale, 94% of guesses are within 2 of the truth, and the entropy falls from 1.29 to 0.42. Predict along the direction in which the image does not change.") },
+    { scene: "gradient", pred: "plane",
+      do: L("换成“线性渐变”和“平面 W+N−NW”（上文说它对渐变完全准确），再切回 W 比较。", "Switch to “Linear gradient” with “Plane W+N−NW” (the text above says it is exact on gradients), then switch back to W to compare."),
+      see: L("平面预测在图内部确实完全准确：残差图几乎全浅，88% 的猜测相差不超过 2。但熵是 0.67，反而比 W 的 0.36 高！原因在边界：第一行和第一列只能退回用 W 或 N，留下一些 9 和 5，和内部的 0 混在一起；三种值混合比 W 的“几乎总是 9”更贵。",
+        "Inside the image Plane really is exact: the map is almost all pale and 88% of guesses are within 2. Yet its entropy is 0.67, higher than W's 0.36! The cause is the border: the first row and column fall back to W or N and leave some 9s and 5s among the 0s. A mix of three values costs more than W's \"almost always 9\".") },
+  ];
+
+  const flash = el => el?.animate?.([{ boxShadow: "0 0 0 3px #a9d38a" }, { boxShadow: "0 0 0 0 rgba(169,211,138,0)" }], { duration: 1400 });
+  const resetStyle = "border:1px solid #afc0b7;background:#fff;color:inherit;border-radius:6px;padding:5px 11px;font-size:.9rem";
+  const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
   registerModule({
     id: "prediction",
     part: "lossless",
@@ -157,20 +186,34 @@ defineTerms({
 
         play: `
           <div class="toy" data-pred-toy>
-            <p class="toy-hint">${L(
-              "选一张 16×16 的小图和一个预测器。右边的残差图里，浅色 = 接近 0；绿色 = 正，橙色 = 负。下面的直方图显示残差分布有多尖。",
-              "Pick a 16×16 test image and a predictor. In the residual map, pale means near 0; green is positive, orange negative. The histogram below shows how peaked the residuals are.")}</p>
+            ${guide({
+              shows: L(
+                "左边是一张 16×16 的小图，右边是“真实值 − 猜测值”（残差）。猜得准，残差图就几乎全是浅色，下方直方图挤成一根高柱，需要的比特数就少。",
+                "Left: a tiny 16×16 image. Right: \"true value − guess\" (the residual) for every pixel. Good guesses make the residual map almost all pale, squeeze the histogram into one tall bar, and cut the bits needed."),
+              tries: predTries().map((t, i) => ({ do: t.do, see: t.see, set: { target: `[data-preset="${i}"]`, value: "click" } })),
+              reassure: L("不用记住每个数字。只看两件事：残差图是不是变浅了，“残差的熵”是不是变小了。随时可以点“回到开始”。",
+                "You don't need to track every number. Watch two things: does the residual map get paler, and does “Entropy of residuals” get smaller? You can press “Reset to start” at any time."),
+            })}
+            <span hidden>${predTries().map((_, i) => `<button type="button" tabindex="-1" data-preset="${i}"></button>`).join("")}</span>
             <div class="toy-row">
-              <label>${L("测试图", "Test image")}<select data-scene>${Object.entries(scenes).map(([k, v]) => `<option value="${k}">${pick(v[0])}</option>`).join("")}</select></label>
+              <label>${L("测试图", "Test image")}<select data-scene>${Object.entries(scenes).map(([k, v]) => `<option value="${k}"${k === "photo" ? " selected" : ""}>${pick(v[0])}</option>`).join("")}</select></label>
               <label>${L("预测器", "Predictor")}<select data-predictor>${Object.entries(predictors).map(([k, v]) => `<option value="${k}"${k === "med" ? " selected" : ""}>${pick(v[0])}</option>`).join("")}</select></label>
+              <button type="button" style="${resetStyle}" data-pred-reset>${L("回到开始（平滑 + 噪声，MED）", "Reset to start (Smooth + noise, MED)")}</button>
             </div>
             <div class="sample-grid" style="max-width:420px">
-              <figure><canvas role="img" aria-label="${L("原图", "Image")}"></canvas><figcaption>${L("原图", "Image")}</figcaption></figure>
-              <figure><canvas role="img" aria-label="${L("残差图", "Residual map")}"></canvas><figcaption>${L("残差", "Residuals")}</figcaption></figure>
+              <figure><canvas role="img" aria-label="${L("原图", "Image")}"></canvas><figcaption>${L("原图（真实像素）", "Image (true pixels)")}</figcaption></figure>
+              <figure><canvas role="img" aria-label="${L("残差图", "Residual map")}"></canvas><figcaption>${L("残差 = 真实值 − 猜测", "Residual = true − guess")}</figcaption></figure>
             </div>
-            <div data-hist></div>
+            ${legend([
+              ["rgb(244,246,243)", L("≈ 0（猜对了）", "≈ 0 (good guess)")],
+              ["rgb(38,93,73)", L("正：比猜的亮", "positive: brighter than guessed")],
+              ["rgb(176,100,50)", L("负：比猜的暗", "negative: darker than guessed")],
+            ])}
+            <p class="toy-hint">${L("颜色越深，猜错得越多（±40 以上都画成最深色）。", "The darker the color, the bigger the miss (anything beyond ±40 gets the darkest shade).")}</p>
             <div class="stat-row" data-stats></div>
+            <p class="explain" data-try-echo hidden></p>
             <p class="readout" data-verdict></p>
+            <div data-hist></div>
           </div>`,
 
         build: `
@@ -195,13 +238,40 @@ defineTerms({
             "At the borders some neighbors do not exist. A common rule, used here: guess 128 for the first pixel, use W along the first row, and N down the first column.")}</p>
           <h3>${L("两个“会看边缘”的预测器", "Two edge-aware predictors")}</h3>
           <p>${L(
-            "拖动三个邻居的值，看两个预测器各走哪条分支。试试让 NW 比 W 和 N 都亮：这说明 x 附近有一条边，平面估计会掉到两个邻居之下（甚至低于 0），而 MED 改选较暗的邻居。",
-            "Drag the three neighbor values and watch which branch each predictor takes. Try making NW brighter than both W and N: that signals an edge near x, where the plane estimate drops below both neighbors (possibly below 0) and MED switches to the darker neighbor.")}</p>
+            "MED 和 Paeth 都先算平面估计 W+N−NW，再判断附近是不是有一条边。下面只有三个已知邻居和一个要猜的像素 x，你来拖动邻居的亮度。",
+            "MED and Paeth both compute the plane estimate W+N−NW first, then decide whether an edge is nearby. Below are just three known neighbors and the pixel x to guess; you drag the neighbors' brightness.")}</p>
           <div class="toy" data-med-toy>
+            ${guide({
+              shows: L(
+                "同样三个邻居，平面估计、MED 和 Paeth 各猜多少？x 格子用灰度画出猜测（左半是 MED，右半是 Paeth），代码里高亮的行就是这次走的分支。",
+                "For the same three neighbors, what do the plane estimate, MED and Paeth each guess? The x square shows the guesses as gray shades (left half MED, right half Paeth), and the highlighted code lines are the branch taken this time."),
+              tries: [
+                { do: L("先看默认值：NW 200、N 190 很亮，W 60 很暗。", "Start with the defaults: NW 200 and N 190 are bright, W 60 is dark."),
+                  see: L("上面一行亮、左边暗，说明 x 附近有一条边。平面估计是 60+190−200 = 50，比两个邻居都暗；MED 走“边缘”分支，返回较暗的 W = 60。Paeth 也选 W（60 离 50 最近）。x 格子是暗的：猜测照搬了左边那一侧。",
+                    "Bright row above, dark pixel to the left: an edge runs near x. The plane estimate is 60+190−200 = 50, darker than both neighbors; MED takes an edge branch and returns the darker one, W = 60. Paeth also picks W (60 is closest to 50). The x square is dark: the guess copies the left side of the edge."),
+                  set: { target: "[data-mini-reset]", value: "click" } },
+                { do: L("把 NW 拖到 120（在 W 和 N 之间；N 190、W 60 不变）。", "Drag NW to 120 (between W and N; N stays 190, W stays 60)."),
+                  see: L("现在像一块平滑的斜坡，MED 走最后一个分支，直接相信平面估计：60+190−120 = 130。Paeth 不同：它只能返回真实的邻居，选了离 130 最近的 NW = 120。x 格子分成两半：左半 130（MED，延续斜坡），右半 120（Paeth）。",
+                    "Now it looks like a smooth slope, so MED takes the last branch and trusts the plane estimate: 60+190−120 = 130. Paeth differs: it can only return a real neighbor, and picks the one closest to 130, NW = 120. The x square splits in two: left half 130 (MED, continuing the slope), right half 120 (Paeth)."),
+                  set: { target: '[data-mini-preset="120,190,60"]', value: "click" } },
+                { do: L("把 NW 拖到 30（比 W 和 N 都暗；N 190、W 60 不变）。", "Drag NW to 30 (darker than both W and N; N stays 190, W stays 60)."),
+                  see: L("又是一条边，方向反过来。平面估计 60+190−30 = 220 太亮了；MED 改走第二个分支，返回较亮的 N = 190。Paeth 也选 N（190 离 220 最近）。",
+                    "An edge again, the other way round. The plane estimate 60+190−30 = 220 overshoots; MED takes the second branch and returns the brighter neighbor, N = 190. Paeth also picks N (190 is closest to 220)."),
+                  set: { target: '[data-mini-preset="30,190,60"]', value: "click" } },
+                { do: L("把三个都设成 100（一块平坦区域）。", "Set all three to 100 (a flat patch)."),
+                  see: L("三种猜测都是 100，x 格子和邻居一样灰。没有边、没有坡，怎么猜都对。Paeth 遇到“一样近”时先查 W，所以说它选了 W。",
+                    "All three guesses are 100, and the x square is the same gray as its neighbors. No edge, no slope: every rule gets it right. When neighbors are equally close, Paeth checks W first, so it reports W."),
+                  set: { target: '[data-mini-preset="100,100,100"]', value: "click" } },
+              ],
+              reassure: L("不用读懂每一行代码。只看三件事：哪一行亮了、“MED”和“Paeth”两个数是多少、下面那句解释。",
+                "You don't need to read every code line. Watch three things: which line lights up, the MED and Paeth numbers, and the sentence under them."),
+            })}
+            <span hidden>${["120,190,60", "30,190,60", "100,100,100"].map(v => `<button type="button" tabindex="-1" data-mini-preset="${v}"></button>`).join("")}</span>
             <div class="toy-row">
               <label><span>NW <output data-o="nw"></output></span><input type="range" min="0" max="255" value="200" data-v="nw"></label>
               <label><span>N <output data-o="n"></output></span><input type="range" min="0" max="255" value="190" data-v="n"></label>
               <label><span>W <output data-o="w"></output></span><input type="range" min="0" max="255" value="60" data-v="w"></label>
+              <button type="button" style="${resetStyle}" data-mini-reset>${L("回到默认（200 / 190 / 60）", "Reset (200 / 190 / 60)")}</button>
             </div>
             <div class="walk">
               <div class="walk-state">
@@ -212,18 +282,20 @@ defineTerms({
               <div>
                 ${pseudo([
                   "function MED(W, N, NW):",
-                  "  if NW ≥ max(W, N):    // edge",
+                  "  if NW ≥ max(W, N):",
                   "    return min(W, N)",
-                  "  else if NW ≤ min(W, N): // edge",
+                  "  else if NW ≤ min(W, N):",
                   "    return max(W, N)",
-                  "  else:                 // smooth",
+                  "  else:",
                   "    return W + N − NW",
                 ], { id: "med", title: "MED · JPEG-LS" })}
                 ${pseudo([
                   "function PAETH(W, N, NW):",
-                  "  p ← W + N − NW        // plane",
-                  "  dW ← |p−W|; dN ← |p−N|; dNW ← |p−NW|",
-                  "  if dW ≤ dN and dW ≤ dNW: return W",
+                  "  p ← W + N − NW",
+                  "  dW ← |p − W|",
+                  "  dN ← |p − N|",
+                  "  dNW ← |p − NW|",
+                  "  if dW ≤ min(dN, dNW): return W",
                   "  else if dN ≤ dNW: return N",
                   "  else: return NW",
                 ], { id: "paeth", title: "Paeth · PNG" })}
@@ -281,26 +353,63 @@ defineTerms({
         const flatPix = img.flat(), flatRes = res.flat();
         const { bins, labels } = histogram(flatRes);
         toy.querySelector("[data-hist]").innerHTML =
-          '<p class="cells-title">' + L("残差直方图（−12 到 12；两端是超出范围的计数）", "Residual histogram (−12 to 12; the end bars count everything beyond)") + "</p>" +
+          '<p class="cells-title">' + L("残差直方图：每根柱子 = 有多少个像素的残差等于这个值（高亮的是 0；最左/最右两根统计所有超出 ±12 的）。一根又高又窄的尖峰 = 省比特。",
+            "Residual histogram: each bar counts the pixels whose residual has that value (the highlighted bar is 0; the far-left and far-right bars count everything beyond ±12). One tall, narrow spike = few bits.") + "</p>" +
           barChart(bins, { labels, height: 130, valueLabels: false, highlight: 13, title: L("残差直方图", "Residual histogram") });
         const hPix = entropyOf(flatPix), hRes = entropyOf(flatRes);
         const small = flatRes.filter(v => Math.abs(v) <= 2).length / flatRes.length;
         const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
         toy.querySelector("[data-stats]").innerHTML =
-          stat(L("像素的熵", "Entropy of pixels"), hPix.toFixed(2) + " b") +
-          stat(L("残差的熵", "Entropy of residuals"), hRes.toFixed(2) + " b") +
-          stat(L("|残差| ≤ 2 的比例", "Share with |residual| ≤ 2"), Math.round(small * 100) + "%") +
-          stat(L("理想大小", "Ideal size"), Math.round(hRes * 256) + " / " + Math.round(hPix * 256) + " bits");
+          stat(L("像素的熵（不预测）", "Entropy of pixels (no prediction)"), hPix.toFixed(2) + L(" 比特/像素", " bits/px")) +
+          stat(L("残差的熵（越小越好）", "Entropy of residuals (lower is better)"), hRes.toFixed(2) + L(" 比特/像素", " bits/px")) +
+          stat(L("猜测与真实值相差不超过 2 的比例", "Guesses within 2 of the truth"), Math.round(small * 100) + "%") +
+          stat(L("整张图（256 像素）理论上最少要几比特：传残差 vs 传原像素", "Total bits for all 256 pixels (theoretical minimum): send residuals vs. raw pixels"),
+            Math.round(hRes * 256) + L(" vs ", " vs ") + Math.round(hPix * 256));
         const sceneKey = toy.querySelector("[data-scene]").value;
+        const saved = L(`残差只需 <b>${hRes.toFixed(2)}</b> 比特/像素，原来要 ${hPix.toFixed(2)}，省了约 <b>${Math.round((1 - hRes / hPix) * 100)}%</b>。`,
+          `Residuals need <b>${hRes.toFixed(2)}</b> bits/pixel instead of ${hPix.toFixed(2)}: about <b>${Math.round((1 - hRes / hPix) * 100)}%</b> fewer bits.`);
         toy.querySelector("[data-verdict]").innerHTML = sceneKey === "gradient" && key === "med"
           ? L("有意思：这个渐变向右、向下都变亮，所以 NW 总比 W 和 N 都暗，MED 把它当成“边缘”，返回 N，内部残差恒为 5。换成平面预测，内部残差恒为 0，但它的熵反而更高（0.67 比 0.36）：边界像素退回用 W 或 N，残差里混进了 9 和 5。对熵来说，“总是 5”和“总是 0”一样便宜。",
             "Interesting: this ramp brightens both rightward and downward, so NW is always darker than both W and N. MED reads that as an edge and returns N, leaving a constant residual of 5 inside the image. Plane prediction makes the inner residuals exactly 0, yet its entropy is higher (0.67 vs 0.36): border pixels fall back to W or N, mixing 9s and 5s in with the 0s. For entropy, “always 5” is just as cheap as “always 0”.")
+          : sceneKey === "gradient" && (key === "plane" || key === "avg")
+          ? saved + (key === "plane"
+            ? L(" 为什么比 W（0.36）还高？图内部平面预测完全准确（残差 0），但第一行和第一列只能退回用 W 或 N，留下一些 9 和 5。0、9、5 三种值混在一起，比 W 的“几乎总是 9”更费比特。",
+              " Why is that higher than W (0.36)? Inside the image Plane is exact (residual 0), but the first row and column fall back to W or N and leave some 9s and 5s. Mixing three values (0, 9, 5) costs more bits than W's \"almost always 9\".")
+            : L(" 为什么比 W（0.36）还高？图内部平均值总是差 7（W 差 9、N 差 5，取中间），但第一行和第一列退回用 W 或 N，留下 9 和 5。7、9、5 三种值混在一起，比 W 的“几乎总是 9”更费比特。",
+              " Why is that higher than W (0.36)? Inside the image Average always misses by 7 (halfway between W's 9 and N's 5), but the first row and column fall back to W or N and leave 9s and 5s. Mixing three values (7, 9, 5) costs more bits than W's \"almost always 9\"."))
+          : sceneKey === "stripes" && key === "med"
+          ? saved + L(" 为什么 MED 在这里不如 Paeth（0.42）？MED 在一半像素上相信平面估计，正好猜对（残差 0）；在另一半像素上把条纹交界当成“边缘”，返回 N，差 2。0 和 2 各占一半，每个像素要多花约 1 比特。Paeth 在这张图上总是选 N，总是差 2，只有一种值，几乎不花比特。没有哪个预测器处处最好。",
+            " Why is MED worse than Paeth (0.42) here? On half of the pixels MED trusts the plane estimate and is exactly right (residual 0); on the other half it treats the stripe boundary as an edge, returns N, and misses by 2. A half-and-half mix of 0 and 2 costs about 1 extra bit per pixel. On this image Paeth always picks N and always misses by exactly 2: one repeated value, almost free. No predictor wins everywhere.")
           : key === "none"
           ? L("不预测时残差就是像素本身，熵不变。选一个真正的预测器试试。", "With no prediction the residuals are the pixels themselves, so the entropy is unchanged. Pick a real predictor.")
-          : L(`残差的熵比像素低 <b>${(hPix - hRes).toFixed(2)}</b> 比特/像素。注意：这是 256 个样本上的经验熵，样本少时会偏低，只适合用来比较。`,
-            `Residual entropy is <b>${(hPix - hRes).toFixed(2)}</b> bits per pixel lower than pixel entropy. This is the empirical entropy of only 256 samples, which runs low on small samples, so use it to compare predictors rather than as an exact size.`);
+          : hRes < 1.5 && small < 0.5
+          ? saved + L(" 奇怪：大多数残差并不接近 0（残差图有颜色），熵却很低。原因：残差几乎只取<b>一两个固定值</b>。熵只看“重复得多不多”，不看数值大小。",
+            " Odd: most residuals are not near 0 (the map is colored), yet the entropy is low. The reason: the residuals take only <b>one or two fixed values</b>. Entropy cares about how repetitive the values are, not how big they are.")
+          : saved + L(" （这是只用 256 个像素算的熵，只适合拿来比较不同预测器。）",
+            " (This entropy comes from only 256 pixels, so use it to compare predictors, not as an exact file size.)");
       };
-      toy.addEventListener("input", draw);
+      const echo = toy.querySelector("[data-try-echo]");
+      const output = toy.querySelector(".sample-grid");
+      const setState = (scene, pred, echoHtml) => {
+        toy.querySelector("[data-scene]").value = scene;
+        toy.querySelector("[data-predictor]").value = pred;
+        draw();
+        echo.hidden = !echoHtml;
+        echo.innerHTML = echoHtml || "";
+        // Bring the pictures and numbers into view (on a phone they are far below the guide).
+        // Deferred so the shared "Do it for me" handler's own scroll does not cancel it.
+        setTimeout(() => output.scrollIntoView({ block: "start", behavior: reduceMotion() ? "auto" : "smooth" }), 30);
+        [echo, toy.querySelector("[data-stats]"), toy.querySelector("[data-verdict]")].forEach(el => { if (!el.hidden) flash(el); });
+      };
+      const tries = predTries();
+      toy.querySelectorAll("[data-preset]").forEach(button => button.addEventListener("click", () => {
+        const i = Number(button.dataset.preset), t = tries[i];
+        setState(t.scene, t.pred, "<b>" + L(`第 ${i + 1} 步：`, `Try ${i + 1}: `) + "</b>" + t.do + "<br><b>" +
+          L("看这里：", "What to notice: ") + "</b>" + t.see);
+      }));
+      toy.querySelector("[data-pred-reset]").addEventListener("click", () => setState("photo", "med", ""));
+      // A manual change makes the echoed hint stale, so hide it.
+      toy.addEventListener("input", () => { echo.hidden = true; draw(); });
       draw();
 
       const mini = root.querySelector("[data-med-toy]");
@@ -313,23 +422,53 @@ defineTerms({
         const plane = W + N - NW;
         const p = paethPick(W, N, NW);
         const pd = [Math.abs(plane - W), Math.abs(plane - N), Math.abs(plane - NW)];
-        const pLine = pd[0] <= pd[1] && pd[0] <= pd[2] ? 3 : pd[1] <= pd[2] ? 4 : 5;
+        const pLine = pd[0] <= pd[1] && pd[0] <= pd[2] ? 5 : pd[1] <= pd[2] ? 6 : 7;
         highlightLines(mini, [branch - 1, branch], "med");
         highlightLines(mini, [1, pLine], "paeth");
+        const split = `linear-gradient(90deg, ${grayShade(m)} 50%, ${grayShade(p)} 50%)`;
         mini.querySelector("[data-mini]").innerHTML =
           cells([NW, N], { shade: grayShade, labels: ["NW", "N"] }) +
-          cells([W, "?"], { shade: (val, i) => i === 0 ? grayShade(W) : "#d3efa8", labels: ["W", "x"], classes: ["", "hit"] });
+          cells([W, m === p ? m : m + "|" + p], { shade: (val, i) => i === 0 ? grayShade(W) : split,
+            labels: ["W", "x"], classes: ["", "hit"] }) +
+          '<p class="toy-hint">' + (m === p
+            ? L(`x 格子显示猜测：MED 和 Paeth 都猜 ${m}。`, `The x square shows the guess: MED and Paeth both say ${m}.`)
+            : L(`x 格子显示猜测：左半是 MED 的 ${m}，右半是 Paeth 的 ${p}。`, `The x square shows the guesses: left half MED's ${m}, right half Paeth's ${p}.`)) + "</p>";
         const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
         mini.querySelector("[data-mini-stats]").innerHTML =
-          stat(L("平面估计", "Plane estimate"), plane) + stat("MED", m) + stat("Paeth", p);
-        mini.querySelector("[data-mini-explain]").innerHTML = branch !== 6 && plane === m
-          ? L(`NW 恰好等于 W 或 N 中的一个（或三者相等）：边缘分支和平面估计给出同一个值 ${m}，走哪条分支结果都一样。`,
-            `NW equals W or N (or all three are equal): the edge branch and the plane estimate give the same value, ${m}, so the branch makes no difference.`)
+          stat(L("平面估计 W+N−NW", "Plane estimate W+N−NW"), plane) + stat(L("MED 的猜测", "MED's guess"), m) + stat(L("Paeth 的猜测", "Paeth's guess"), p);
+        const pName = { 5: "W", 6: "N", 7: "NW" }[pLine];
+        const best = Math.min(...pd);
+        const tied = ["W", "N", "NW"].filter((_, i) => pd[i] === best);
+        const tieText = tied.length > 1
+          ? L(` ${tied.join("、")} 离 ${plane} 一样近；Paeth 按 W、N、NW 的顺序检查，平局时先到先得，所以选 ${pName}。`,
+            ` ${tied.length === 3 ? "W, N and NW" : tied.join(" and ")} are equally close to ${plane}; Paeth checks W first, then N, then NW, so ties go to ${pName}.`)
+          : "";
+        const paethText = tied.length > 1
+          ? L(` Paeth 只能返回真实邻居。`, ` Paeth can only return a real neighbor.`) + tieText + L(` 结果 ${pName} = ${p}。`, ` Result: ${pName} = ${p}.`)
+          : L(` Paeth 只能返回真实邻居，选了离 ${plane} 最近的 ${pName} = ${p}。`,
+            ` Paeth can only return a real neighbor; it picks the one closest to ${plane}: ${pName} = ${p}.`);
+        const eqText = NW === W && NW === N
+          ? L(`三个邻居都等于 ${NW}：一块平坦区域。MED 的所有分支都给出 ${m}。`, `All three neighbors equal ${NW}: a flat patch. Every MED branch gives ${m}.`)
+          : L(`NW 等于 ${NW === W ? "W" : "N"}（${NW}），所以平面估计 W+N−NW 正好就是 ${NW === W ? "N" : "W"} = ${plane}；MED 的边缘分支也返回 ${m}，走哪条分支结果都一样。`,
+            `NW equals ${NW === W ? "W" : "N"} (${NW}), so the plane estimate W+N−NW is exactly ${NW === W ? "N" : "W"} = ${plane}; MED's edge branch also returns ${m}, so the branch makes no difference.`);
+        const medLines = L(`<b>MED 走了：${branch === 6 ? "平滑分支" : "边缘分支"}（第 ${branch}–${branch + 1} 行）。</b> `,
+          `<b>MED took: the ${branch === 6 ? "smooth" : "edge"} branch (lines ${branch}–${branch + 1}).</b> `);
+        mini.querySelector("[data-mini-explain]").innerHTML = medLines + (branch !== 6 && plane === m
+          ? eqText
           : branch === 6
-          ? L("NW 落在 W 和 N 之间：看起来是平滑区域，MED 相信平面估计。", "NW lies between W and N: this looks smooth, so MED trusts the plane estimate.")
-          : L(`NW 比 W、N 都${branch === 2 ? "亮" : "暗"}：很可能有一条边经过 x 附近。平面估计 ${plane} ${plane < 0 || plane > 255 ? "甚至超出了 0–255" : "不可靠"}，MED 改为返回${branch === 2 ? "较小" : "较大"}的邻居 ${m}。`,
-            `NW is ${branch === 2 ? "brighter" : "darker"} than both W and N: an edge probably runs near x. The plane estimate ${plane} ${plane < 0 || plane > 255 ? "even falls outside 0–255" : "is unreliable"}, so MED returns the ${branch === 2 ? "smaller" : "larger"} neighbor, ${m}.`);
+          ? L(`NW 落在 W 和 N 之间：看起来是一块平滑的斜坡，MED 相信平面估计 ${plane}，让斜坡继续延伸。`, `NW lies between W and N: this looks like a smooth slope, so MED trusts the plane estimate ${plane} and continues the slope.`)
+          : L(`NW 比 W、N 都${branch === 2 ? "亮" : "暗"}：很可能有一条边经过 x 附近。平面估计 ${plane} ${plane < 0 || plane > 255 ? "甚至超出了 0–255" : "不可靠"}，MED 改为返回${branch === 2 ? "较小" : "较大"}的邻居 ${m}，照搬边的一侧。`,
+            `NW is ${branch === 2 ? "brighter" : "darker"} than both W and N: an edge probably runs near x. The plane estimate ${plane} ${plane < 0 || plane > 255 ? "even falls outside 0–255" : "is unreliable"}, so MED returns the ${branch === 2 ? "smaller" : "larger"} neighbor, ${m}, copying one side of the edge.`)) +
+          "<br><b>" + L(`Paeth 走了：第 ${pLine + 1} 行。</b>`, `Paeth took: line ${pLine + 1}.</b>`) + paethText;
       };
+      const setMini = (nw, n, w) => {
+        [["nw", nw], ["n", n], ["w", w]].forEach(([k, val]) => { mini.querySelector(`[data-v="${k}"]`).value = val; });
+        drawMini();
+        setTimeout(() => mini.querySelector(".walk-state").scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" }), 30);
+        flash(mini.querySelector("[data-mini-explain]"));
+      };
+      mini.querySelectorAll("[data-mini-preset]").forEach(b => b.addEventListener("click", () => setMini(...b.dataset.miniPreset.split(",").map(Number))));
+      mini.querySelector("[data-mini-reset]").addEventListener("click", () => setMini(200, 190, 60));
       mini.addEventListener("input", drawMini);
       drawMini();
     },
