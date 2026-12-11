@@ -550,3 +550,11 @@ table.data tr.hit td { background: #edf6e5; }
 .entry-deep th, .entry-deep td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
 .entry-deep th { background: #eef3ef; }
 .entry-deep .table-wrap { overflow-x: auto; }
+.toy-title { margin: 28px 0 10px; font-size: 1.05rem; }
+.elbo-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.elbo-strip { margin: 14px 0 0; }
+.elbo-strip svg { width: 100%; height: auto; display: block; }
+.elbo-strip figcaption { font-weight: 650; font-size: .93rem; margin-bottom: 6px; }
+.lesson .math { margin: 12px 0; }
+.ent-preset[aria-pressed="true"] { background: var(--green); color: var(--white); border-color: var(--green); }
+@media (max-width: 760px) { .elbo-grid { grid-template-columns: 1fr; } }

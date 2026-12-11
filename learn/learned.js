@@ -1,6 +1,18 @@
 "use strict";
 
 defineTerms({
+  vae: {
+    zh: ["变分自编码器（VAE）", "一对网络：编码网络把图像 x 变成隐藏代码 z 的概率分布 q(z|x)，解码网络根据 z 给出 x 的概率分布 p(x|z)；再配一个 z 的先验 p(z)。训练目标是 ELBO。"],
+    en: ["Variational autoencoder (VAE)", "A pair of networks: an encoder turns an image x into a probability distribution q(z|x) over a hidden code z, and a decoder turns z into a probability distribution p(x|z) over images; a prior p(z) completes it. It is trained with the ELBO.", "VAE"],
+  },
+  elbo: {
+    zh: ["ELBO（证据下界）", "VAE 的训练目标：𝔼q[log p(x|z)] − KL(q(z|x)‖p(z))。它总是 ≤ log p(x)。换成比特、取负号后，就是“码率 + 失真”，也正是 bits-back 编码的平均文件大小。"],
+    en: ["ELBO (evidence lower bound)", "The VAE's training objective: 𝔼q[log p(x|z)] − KL(q(z|x)‖p(z)). It is always ≤ log p(x). Negated and measured in bits, it is “rate + distortion”, which is also the average file size of bits-back coding.", "ELBO"],
+  },
+  "mutual-information": {
+    zh: ["互信息", "知道一个变量后，对另一个变量的不确定性平均减少多少比特，记作 I(X;Z)。z 完全不含 x 的信息时为 0。"],
+    en: ["Mutual information", "How many bits, on average, knowing one variable removes from the uncertainty about another, written I(X;Z). It is 0 when z says nothing about x.", "mutual information"],
+  },
   "neural-network": {
     zh: ["神经网络", "由大量可调参数组成的函数，通过在数据上训练（不断调整参数，让衡量“错得多厉害”的损失变小）来学会从输入算出想要的输出。"],
     en: ["Neural network", "A function with many adjustable parameters that learns, by training on data (adjusting the parameters to shrink a “loss” that measures how wrong it is), to compute a desired output from its input."],
@@ -156,6 +168,113 @@ defineTerms({
     [L("有损底图 + 残差", "Lossy base + residual"), L("先发一张" + term("lossy", "有损") + "底图（用 BPG 这种现成有损格式），再用以它为条件的模型无损编码" + term("residual", "残差") + "。", "Send a " + term("lossy", "lossy") + " base image (made by BPG, an existing lossy format), then code the " + term("residual") + " losslessly with a model conditioned on it."), "mentzer"],
   ];
 
+  // Toy 2: a hand-made VAE on one 8-bit pixel (uniform source, H = 8 bits).
+  // Encoder keeps the top r bits (deterministic, so R = r exactly); decoder is uniform-in-bin or a discretized Gaussian.
+  const H8 = 8;
+  const binOf = (x, r) => x >> (8 - r);
+  const centre = (z, r) => { const w = 2 ** (8 - r); return z * w + (w - 1) / 2; };
+  function distortionBits(r, sigma) {
+    if (sigma === null) return 8 - r;                       // uniform over the bin: −log2(1/width)
+    const cache = new Map();
+    let total = 0;
+    for (let x = 0; x < 256; x++) {
+      const z = binOf(x, r);
+      if (!cache.has(z)) {
+        const c = centre(z, r);
+        const w = Array.from({ length: 256 }, (_, k) => Math.exp(-((k - c) ** 2) / (2 * sigma * sigma)));
+        const s = w.reduce((a, b) => a + b, 0);
+        cache.set(z, w.map(v => Math.max(v / s, 1e-300)));
+      }
+      total += -Math.log2(cache.get(z)[x]);
+    }
+    return total / 256;
+  }
+  const mseOf = r => { const w = 2 ** (8 - r); return (w * w - 1) / 12; };
+
+  function mountElbo(root) {
+    const toy = root.querySelector("[data-elbo-toy]");
+    if (!toy) return;
+    const rIn = toy.querySelector("[data-elbo-r]"), sIn = toy.querySelector("[data-elbo-sigma]");
+    let gaussian = false;
+    const row = Array.from({ length: 32 }, (_, i) => Math.max(0, Math.min(255, Math.round(40 + i * 5.6 + 18 * Math.sin(i * 0.9) + (i % 3 === 0 ? 9 : 0)))));
+
+    const draw = () => {
+      const r = Number(rIn.value), sigma = Number(sIn.value) / 10;
+      const sg = gaussian ? sigma : null;
+      toy.querySelector("[data-out=r]").textContent = r + L(" 位", r === 1 ? " bit" : " bits");
+      toy.querySelector("[data-out=sigma]").textContent = gaussian ? sigma.toFixed(1) : L("（均匀解码器不用 σ）", "(not used by the uniform decoder)");
+      toy.querySelectorAll("[data-elbo-preset]").forEach(b => b.setAttribute("aria-pressed", String(
+        b.dataset.elboPreset === "uniform" ? !gaussian : gaussian && Math.abs(sigma - (b.dataset.elboPreset === "gauss1" ? 1 : 4.6)) < 0.05)));
+      const D = distortionBits(r, sg), R = r, total = R + D;
+      const all = Array.from({ length: 9 }, (_, k) => ({ r: k, D: distortionBits(k, sg) }));
+      const best = all.reduce((a, b) => (b.r + b.D < a.r + a.D - 1e-9 ? b : a));
+
+      // ① stacked bar
+      const W = 300, Hh = 236, base = 200, top = 16, maxT = 22, clip = v => Math.min(v, maxT);
+      const Y = v => base - v / maxT * (base - top);
+      const ticks = Array.from({ length: maxT / 2 + 1 }, (_, i) => i * 2).map(v => `<line x1="54" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e9e5"/><text x="48" y="${Y(v) + 4}" text-anchor="end" class="ent-axis">${v}</text>`).join("");
+      const bx = 90, bw = 90;
+      toy.querySelector("[data-elbo-bar]").innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(L("−ELBO 的两段", "The two parts of the −ELBO"))}">${ticks}
+        <rect x="${bx}" y="${Y(R)}" width="${bw}" height="${Y(0) - Y(R)}" fill="#4670a7"/>
+        <rect x="${bx}" y="${Y(clip(total))}" width="${bw}" height="${Y(R) - Y(clip(total))}" fill="#9c642e"/>
+        ${total > maxT ? `<path d="M${bx} ${Y(maxT) + 8} l15 -6 l15 6 l15 -6 l15 6 l15 -6 l15 6" fill="none" stroke="#fcfdfb" stroke-width="3"/>` : ""}
+        ${R >= 0.8 ? `<text x="${bx + bw / 2}" y="${(Y(0) + Y(R)) / 2 + 4}" text-anchor="middle" class="bb-seg bb-light">R = ${R}</text>` : ""}
+        ${D >= 0.8 ? `<text x="${bx + bw / 2}" y="${(Y(R) + Y(clip(total))) / 2 + 4}" text-anchor="middle" class="bb-seg bb-light">D = ${D.toFixed(2)}</text>` : ""}
+        <line x1="70" x2="${W - 10}" y1="${Y(H8)}" y2="${Y(H8)}" stroke="#265d49" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="${bx - 6}" y="${Y(H8) - 5}" text-anchor="end" class="ent-best" style="fill:#265d49">H = 8</text>
+        <text x="${bx + bw + 8}" y="${Y(clip(total)) + 16}" class="ent-total">${total.toFixed(2)}${total > maxT ? " ↑" : ""}</text>
+        <text x="${bx + bw + 8}" y="${Y(clip(total)) + 30}" class="ent-axis">${L("无损文件", "lossless file")}</text>
+        <text x="${bx + bw + 8}" y="${Y(R / 2) + 4}" class="ent-axis" style="fill:#4670a7">${R && R <= 6 ? L("← 有损只发 R", "← lossy: only R") : ""}</text>
+        <text x="16" y="${(top + base) / 2}" transform="rotate(-90 16 ${(top + base) / 2})" text-anchor="middle" class="ent-axis">${L("bit / 像素", "bits per pixel")}</text></svg>`;
+
+      // ② R–D plane
+      const P = 300, l = 44, pb = 200, pt = 14, maxD = 18;
+      const X = v => l + v / 9 * (P - l - 12), YY = v => pb - Math.min(v, maxD) / maxD * (pb - pt);
+      const gridX = Array.from({ length: 10 }, (_, i) => `<text x="${X(i)}" y="${pb + 14}" text-anchor="middle" class="ent-axis">${i}</text>`).join("");
+      const gridY = Array.from({ length: Math.floor(maxD / 2) + 1 }, (_, i) => i * 2).map(v => `<line x1="${l}" x2="${P - 12}" y1="${YY(v)}" y2="${YY(v)}" stroke="#eef2ef"/><text x="${l - 6}" y="${YY(v) + 4}" text-anchor="end" class="ent-axis">${v}</text>`).join("");
+      toy.querySelector("[data-elbo-plane]").innerHTML = `<svg viewBox="0 0 ${P} ${Hh}" role="img" aria-label="${esc(L("率失真平面", "Rate–distortion plane"))}">${gridY}
+        <polygon points="${X(0)},${YY(0)} ${X(8)},${YY(0)} ${X(0)},${YY(8)}" fill="#e5e9e6"/>
+        <text x="${X(0.3)}" y="${YY(0.7)}" class="ent-axis" style="font-weight:650">${L("R + D < H：不可能", "R + D < H: impossible")}</text>
+        <line x1="${X(0)}" y1="${YY(8)}" x2="${X(8)}" y2="${YY(0)}" stroke="#265d49" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="${X(0.25)}" y="${YY(8.7)}" class="ent-axis" style="fill:#265d49;font-weight:650">R + D = H</text>
+        ${all.map(a => a.D > maxD ? `<path d="M${X(a.r) - 5} ${pt + 8} l5 -8 l5 8 z" fill="${a.r === r ? "#9c642e" : "#c9a37e"}"/>` : `<circle cx="${X(a.r)}" cy="${YY(a.D)}" r="${a.r === r ? 7 : 3.5}" fill="${a.r === r ? "#9c642e" : "#c9a37e"}" stroke="#fcfdfb" stroke-width="2"/>`).join("")}
+        ${all.some(a => a.D > maxD) ? `<text x="${P - 12}" y="${pt + 8}" text-anchor="end" class="ent-axis">${L("▲ = 超出图表", "▲ = off the chart")}</text>` : ""}
+        ${gaussian ? `<circle cx="${X(best.r)}" cy="${YY(best.D)}" r="11" fill="none" stroke="#4670a7" stroke-width="2"/><text x="${X(best.r)}" y="${YY(best.D) - 15}" text-anchor="middle" class="ent-axis" style="fill:#4670a7;font-weight:650">${L("总和最小", "lowest total")}</text>` : ""}
+        ${gridX}<line x1="${l}" x2="${P - 12}" y1="${pb}" y2="${pb}" stroke="#53636a"/>
+        <text x="${(l + P) / 2}" y="${pb + 30}" text-anchor="middle" class="ent-axis">${L("R：码率（bit）", "R: rate (bits)")}</text>
+        <text x="12" y="${(pt + pb) / 2}" transform="rotate(-90 12 ${(pt + pb) / 2})" text-anchor="middle" class="ent-axis">${L("D：失真（bit）", "D: distortion (bits)")}</text></svg>`;
+
+      // ③ pixel strip
+      const cell = 17;
+      const sq = (vals, y) => vals.map((v, i) => `<rect x="${70 + i * cell}" y="${y}" width="${cell - 1}" height="${cell * 1.4}" fill="rgb(${v},${v},${v})"/>`).join("");
+      const rec = row.map(x => Math.round(centre(binOf(x, r), r)));
+      toy.querySelector("[data-elbo-strip]").innerHTML = `<svg viewBox="0 0 ${70 + 32 * cell + 4} 64" role="img" aria-label="${esc(L("原像素与有损重建", "Original pixels and lossy reconstruction"))}">
+        <text x="64" y="17" text-anchor="end" class="ent-row">${L("原图", "original")}</text>${sq(row, 2)}
+        <text x="64" y="50" text-anchor="end" class="ent-row">${L("有损", "lossy")}</text>${sq(rec, 34)}</svg>`;
+
+      const mse = mseOf(r), psnr = mse > 0 ? (10 * Math.log10(255 * 255 / mse)).toFixed(1) + " dB" : "∞";
+      toy.querySelector("[data-elbo-sum]").innerHTML = L(
+        `无损：R ${R} + D ${D.toFixed(2)} = <b>${total.toFixed(2)} bit/像素</b>（下限 H = 8，多出 ${(total - H8).toFixed(2)}）· 有损：只发 R = <b>${R} bit/像素</b>，均方误差 ${mse.toFixed(2)}，PSNR ${psnr}`,
+        `Lossless: R ${R} + D ${D.toFixed(2)} = <b>${total.toFixed(2)} bits/pixel</b> (floor H = 8, excess ${(total - H8).toFixed(2)}) · Lossy: send R only = <b>${R} bits/pixel</b>, MSE ${mse.toFixed(2)}, PSNR ${psnr}`);
+      const lambda = gaussian ? 1 / (2 * sigma * sigma) : null;
+      toy.querySelector("[data-elbo-explain]").innerHTML = !gaussian
+        ? L(`解码器和编码器完全匹配，所以每个 r 的点都正好落在斜线 R + D = H 上：<b>无损文件永远是 8 bit</b>，r 只决定比特在 z 和“修正”之间怎么分。对有损压缩，r 才是全部：r 越小越省，误差越大。这就是率失真权衡。`,
+            `Decoder and encoder match exactly, so every r lands right on the diagonal R + D = H: <b>the lossless file is always 8 bits</b>, and r only decides how the bits are split between z and the correction. For lossy compression r is everything: a smaller r saves bits and costs error. That is the rate–distortion trade-off.`)
+        : L(`高斯解码器 σ = ${sigma.toFixed(1)}，相当于有损训练里 λ = 1/(2σ²) = ${lambda.toFixed(3)}。点离斜线越远，模型的分布越不合适，−ELBO 比 H 多得越多。这个 σ 下 R + D 最小的是 <b>r = ${best.r}</b>（蓝圈）：用这个 λ 训练出来的编码器会停在那里。σ 越大（λ 越小），最佳 r 越小，也就是越省比特、误差越大。`,
+            `Gaussian decoder σ = ${sigma.toFixed(1)}, equivalent to λ = 1/(2σ²) = ${lambda.toFixed(3)} in lossy training. The further a point sits above the diagonal, the worse the model's distribution fits, and the more the −ELBO exceeds H. For this σ the lowest R + D is at <b>r = ${best.r}</b> (blue ring): an encoder trained with this λ would settle there. A larger σ (smaller λ) moves the best r down: fewer bits, more error.`);
+    };
+    rIn.addEventListener("input", draw);
+    sIn.addEventListener("input", () => { gaussian = true; draw(); });
+    toy.querySelectorAll("[data-elbo-preset]").forEach(b => b.addEventListener("click", () => {
+      const k = b.dataset.elboPreset;
+      gaussian = k !== "uniform";
+      if (k === "gauss1") { sIn.value = 10; rIn.value = 4; }
+      if (k === "gauss46") { sIn.value = 46; rIn.value = 4; }
+      draw();
+    }));
+    draw();
+  }
+
   registerModule({
     id: "learned",
     part: "learned",
@@ -186,7 +305,17 @@ defineTerms({
             `Learned <b>lossy</b> codecs such as Ballé et al.'s ${term("hyperprior")} add two steps: a network transforms the image into ${term("latent", "latents")} and ${term("quantization", "quantizes")} them, and a learned probability model codes those latents. The hyperprior sends a little ${term("side-information")} about the local scale of the latents, spending a few bits to make the probabilities sharper.`)}</p>
           ${note("warn", "<p>" + L(
             "别只看 NLL。网络参数、解码时间也是成本：解码器必须运行同一个网络。若像 FNLIC 那样为每张图单独微调模型，改动的参数也要写进码流。公平的比较是“总比特（含模型）+ 运行时间”。",
-            "Don't look at NLL alone. Parameters and decoding time are costs too: the decoder must run the same network. If the model is fine-tuned per image, as in FNLIC, the changed parameters must go into the bitstream. A fair comparison counts total bits (including the model) and runtime.") + "</p>")}`,
+            "Don't look at NLL alone. Parameters and decoding time are costs too: the decoder must run the same network. If the model is fine-tuned per image, as in FNLIC, the changed parameters must go into the bitstream. A fair comparison counts total bits (including the model) and runtime.") + "</p>")}
+          <h3>${L("隐藏代码：VAE 与 ELBO", "Hidden codes: the VAE and the ELBO")}</h3>
+          <p>${L(
+            `另一类模型不直接预测像素，而是先想象一个简短的<b>隐藏代码</b> z（“这是一张什么样的图”），再根据 z 预测像素。${term("vae")}就是这样：编码网络给出 q(z|x)，解码网络给出 p(x|z)，再加一个先验 p(z)。它的训练目标${term("elbo")}换成比特以后正好分成两项：`,
+            `Another kind of model does not predict pixels directly. It first imagines a short <b>hidden code</b> z (“what sort of image this is”), then predicts the pixels from z. A ${term("vae")} works this way: an encoder network gives q(z|x), a decoder network gives p(x|z), and there is a prior p(z). Measured in bits, its training objective, the ${term("elbo")}, splits into exactly two terms:`)}</p>
+          <div class="math"><span class="lbl">${L('<span class="r">R：描述 z 要多少比特</span> · <span class="d">D：知道 z 后，把 x 说准还要多少比特</span>', '<span class="r">R: bits to describe z</span> · <span class="d">D: bits still needed to pin down x once z is known</span>')}</span>
+            −ELBO = <span class="r">R</span> + <span class="d">D</span> = <span class="r">KL( q(z|x) ‖ p(z) )</span> + <span class="d">𝔼<sub>q</sub>[ −log₂ p(x|z) ]</span></div>
+          <p>${L(
+            `这两项正是${term("rate-distortion", "率失真")}里的“码率”和“失真”。<b>无损</b>压缩两项都要付，文件大小就是 R + D（BB-ANS 就是这样做的）；<b>有损</b>压缩只发 R，把 D 换成看得见的误差（Ballé 等人的学习型编码器就是这样）。同一个目标，两种读法。下面第二个玩具会让你亲手看到这件事。`,
+            `These two terms are exactly the “rate” and the “distortion” of ${term("rate-distortion")} theory. <b>Lossless</b> compression pays both, so the file is R + D (this is what BB-ANS does); <b>lossy</b> compression sends only R and turns D into visible error (this is what Ballé et al.'s learned codecs do). One objective, read two ways. The second toy below lets you see this for yourself.`)}</p>
+`,
 
         play: `
           <div class="toy" data-learned-toy>
@@ -239,7 +368,48 @@ defineTerms({
             <aside class="note note-key"><strong>${L("关于这个玩具", "About this toy")}</strong><p>${L(
               "这里的“学习型”模型是手写的替身——用最近两个像素做线性外推得到 μ，用最近几步的外推误差估计 b。真实网络会从大量图像中学到这类规则以及更复杂的规则，但它扮演的角色完全相同：输出 (μ, b)。",
               "The \"learned\" model here is a hand-made stand-in. It sets μ by linear extrapolation from the last two pixels and b from the size of its recent extrapolation errors. A real network learns rules like this, and far richer ones, from many images, but it plays exactly the same role: it outputs (μ, b).")}</p></aside>
-          </div>`,
+          </div>
+          <h3 class="toy-title">${L("玩具 2：ELBO = 码率 + 失真", "Toy 2: the ELBO is rate + distortion")}</h3>
+          <div class="toy" data-elbo-toy>
+            ${guide({
+              shows: L(
+                "一个最小的“VAE”，作用在一个 8 位像素上（0–255，这里每个值一样常见，所以数据的熵 H = 8 bit）。编码器只保留像素的高 r 位作为隐藏代码 z，也就是把 256 个值分成 2ʳ 格、记下落在哪一格。解码器拿到 z，给格子里的值分配概率 p(x|z)。左图：R（蓝，发 z 的比特）和 D（橙，把 x 说准还要的比特）叠起来就是 −ELBO。右图：每个 r 是平面上的一个点，灰色区域 R + D < H 是任何模型都到不了的地方。",
+                "A minimal “VAE” acting on one 8-bit pixel (0–255; here every value is equally common, so the data's entropy is H = 8 bits). The encoder keeps only the top r bits of the pixel as the hidden code z, which splits the 256 values into 2ʳ bins and records the bin. The decoder, given z, spreads probability p(x|z) over the values. Left: R (blue, bits to send z) stacked with D (orange, bits still needed to pin down x) is the −ELBO. Right: each r is a point on the plane; the gray region R + D < H is where no model can ever be."),
+              tries: [
+                { do: L("让 z 保留全部 8 位", "Let z keep all 8 bits"), set: { target: "[data-elbo-r]", value: "8" },
+                  see: L("R = 8、D = 0：z 就是像素本身，有损和无损一样，没有误差。点在右图斜线的左上端。", "R = 8, D = 0: z is the pixel itself, so lossy equals lossless and there is no error. The point sits at the top-left end of the diagonal.") },
+                { do: L("只保留 4 位", "Keep only 4 bits"), set: { target: "[data-elbo-r]", value: "4" },
+                  see: L("R = 4、D = 4，总和还是 8：<b>无损文件大小完全没变</b>，只是比特从 z 挪到了“修正”里。但如果只发 R（有损），每像素只要 4 bit，代价是均方误差 21.25，下面的像素条明显变成一格格的台阶。",
+                    "R = 4, D = 4, still 8 in total: <b>the lossless file size has not changed at all</b>; the bits have only moved from z into the “correction”. But if you send only R (lossy), each pixel costs 4 bits, at the price of a mean squared error of 21.25, and the pixel strip below turns visibly steppy.") },
+                { do: L("换成高斯解码器（σ = 1）", "Switch to a Gaussian decoder (σ = 1)"), set: { target: "[data-elbo-preset=gauss1]", value: "click" },
+                  see: L("真实 VAE 的解码器常用高斯分布。σ 太小，格子边上的值几乎拿不到概率，D 暴涨，点跑到斜线上方：−ELBO 比 H 多出来的就是模型“猜错分布”的浪费。看右图的小点和蓝圈：这个 σ 下总和最小的是 r = 6。",
+                    "Real VAE decoders often use a Gaussian. With σ too small, values near the edge of a bin get almost no probability, D shoots up, and the point jumps above the diagonal: whatever the −ELBO exceeds H by is waste from the model having the wrong distribution. Look at the small dots and the blue ring: with this σ, the lowest total is at r = 6.") },
+                { do: L("把 σ 调到 4.6（约等于格宽 16 ÷ √12）", "Set σ to 4.6 (about the bin width 16 ÷ √12)"), set: { target: "[data-elbo-preset=gauss46]", value: "click" },
+                  see: L("σ 和格子大小匹配了，r = 4 的点回到斜线附近，而且这个 σ 下最划算的 r 也变成 4。σ 对应有损训练里的 λ（λ = 1/(2σ²)）：<b>选 λ 就是选在率失真曲线上的哪个点</b>。",
+                    "Now σ matches the bin size: the r = 4 point is back near the diagonal, and the best r for this σ has become 4. σ plays the role of λ in lossy training (λ = 1/(2σ²)): <b>choosing λ is choosing where on the rate–distortion curve you sit</b>.") },
+              ],
+              reassure: L("这里的“VAE”是手写的（编码器 = 取高位，解码器 = 均匀或高斯），没有神经网络，所以所有数字都能精确算出来。真实 VAE 的 z 是学出来的，但账目的形状完全一样。",
+                "The “VAE” here is hand-made (encoder = take the top bits, decoder = uniform or Gaussian) with no neural network, so every number can be computed exactly. A real VAE learns its z, but the bookkeeping has exactly the same shape."),
+            })}
+            <div class="ent-presets" role="group">
+              <button type="button" class="ent-preset" data-elbo-preset="uniform">${L("解码器：格内均匀（完全匹配）", "Decoder: uniform in the bin (matched)")}</button>
+              <button type="button" class="ent-preset" data-elbo-preset="gauss1">${L("高斯解码器 σ = 1", "Gaussian decoder σ = 1")}</button>
+              <button type="button" class="ent-preset" data-elbo-preset="gauss46">${L("高斯解码器 σ = 4.6", "Gaussian decoder σ = 4.6")}</button>
+            </div>
+            <div class="lab-controls">
+              <label><span>${L("z 保留的位数 r", "Bits kept in z, r")} <output data-out="r"></output></span><input type="range" data-elbo-r min="0" max="8" value="4"></label>
+              <label><span>${L("高斯解码器的 σ（像素单位）", "Gaussian decoder's σ (pixel units)")} <output data-out="sigma"></output></span><input type="range" data-elbo-sigma min="5" max="200" value="46"></label>
+            </div>
+            <div class="ent-grid elbo-grid">
+              <figure><figcaption>${L("① −ELBO 拆成两段（bit / 像素）", "① The −ELBO in two parts (bits per pixel)")}</figcaption><div data-elbo-bar></div></figure>
+              <figure><figcaption>${L("② 率失真平面：R 横、D 纵", "② The rate–distortion plane: R across, D up")}</figcaption><div data-elbo-plane></div></figure>
+            </div>
+            <figure class="elbo-strip"><figcaption>${L("③ 一行像素：原图 / 只发 R 的有损重建（解码器取格子中心）", "③ A row of pixels: original / lossy reconstruction from R alone (decoder outputs the bin centre)")}</figcaption><div data-elbo-strip></div></figure>
+            ${legend([["#4670a7", L("R：码率，发 z 的比特", "R: rate, bits to send z")], ["#9c642e", L("D：失真，以比特计", "D: distortion, in bits")], ["#e5e9e6", L("R + D < H：不可能区域", "R + D < H: impossible")]])}
+            <p class="ent-sum" data-elbo-sum aria-live="polite"></p>
+            <p class="explain" data-elbo-explain></p>
+          </div>
+`,
 
         build: `
           <p>${L(
@@ -267,15 +437,89 @@ defineTerms({
               const found = chapters.find(c => c.id === id);
               const chapter = typeof chapterForLanguage === "function" ? chapterForLanguage(found) : found;
               return [name, idea, '<a class="text-link" href="#method/' + id + '">' + chapter.name + "</a>"];
-            }))}`,
+            }))}
+          <h3>${L("VAE 与率失真理论：数学上的联系", "The VAE and rate–distortion theory: the mathematical link")}</h3>
+          <p>${L(
+            `从对数似然出发。对任何编码分布 q(z|x)，都有下面这个恒等式（把 log p(x) 拆开、整理即可得到）：`,
+            `Start from the log-likelihood. For any encoder distribution q(z|x), the following identity holds (expand log p(x) and rearrange):`)}</p>
+          <div class="math"><span class="lbl">${L("① ELBO 是 log p(x) 的下界；差距是编码器的误差", "① The ELBO lower-bounds log p(x); the gap is the encoder's error")}</span>
+            log₂ p(x) = ELBO(x) + <span class="k">KL( q(z|x) ‖ p(z|x) )</span> ≥ ELBO(x)</div>
+          <p>${L("把 ELBO 换个分组，就出现了率失真的两项：", "Grouping the ELBO's terms differently gives the two terms of rate–distortion:")}</p>
+          <div class="math"><span class="lbl">${L("② 码率 + 失真", "② Rate + distortion")}</span>
+            −ELBO(x) = <span class="d">𝔼<sub>q(z|x)</sub>[ −log₂ p(x|z) ]</span> + <span class="r">KL( q(z|x) ‖ p(z) )</span> = <span class="d">D</span> + <span class="r">R</span></div>
+          <ul>
+            <li>${L(
+              `<b class="r">R（码率）</b>：发送 z 的净比特。KL = 𝔼[−log₂ p(z)] − H(q)，即“按先验编码 z 的价钱”减去“抽签选 z 能退回的比特”。z 若由 x 唯一决定（量化后的潜变量），H(q) = 0，R 就是普通的熵编码码长。`,
+              `<b class="r">R (rate)</b>: the net bits for sending z. KL = 𝔼[−log₂ p(z)] − H(q): the price of coding z under the prior minus the bits a bits-back draw can refund. If z is fully determined by x (a quantized latent), H(q) = 0 and R is an ordinary entropy-coded length.`)}</li>
+            <li>${L(
+              `<b class="d">D（失真）</b>：知道 z 以后，把 x 精确说出来还需要的比特。若解码器是均值 μ(z)、方差 σ² 的高斯，则 −log₂ p(x|z) = ‖x − μ(z)‖² / (2σ² ln 2) + 常数：就是换了单位的${term("mse")}，权重由 σ 决定。`,
+              `<b class="d">D (distortion)</b>: the bits still needed, once z is known, to state x exactly. If the decoder is a Gaussian with mean μ(z) and variance σ², then −log₂ p(x|z) = ‖x − μ(z)‖² / (2σ² ln 2) + const: the ${term("mse")} in different units, weighted by σ.`)}</li>
+          </ul>
+          <p>${L(
+            `${term("rate-distortion", "率失真")}理论问的是：平均失真不超过 D 时，最少要多少比特？答案是 R(D) = min I(X;Z)，在所有满足 𝔼[d] ≤ D 的编码方式中取最小，其中 I 是${term("mutual-information")}。VAE 的码率项（对数据取平均）是 I(X;Z) 的上界；当失真按上面的方式用比特计量时，Alemi 等（2018）给出了一串不等式：`,
+            `${term("rate-distortion", "Rate–distortion")} theory asks: with average distortion at most D, how few bits will do? The answer is R(D) = min I(X;Z) over all encoders with 𝔼[d] ≤ D, where I is the ${term("mutual-information")}. The VAE's rate term, averaged over the data, is an upper bound on I(X;Z); with distortion measured in bits as above, Alemi et al. (2018) give a chain of inequalities:`)}</p>
+          <div class="math"><span class="lbl">${L("③ H 是数据本身的熵", "③ H is the entropy of the data itself")}</span>
+            H − <span class="d">D</span> ≤ I(X;Z) ≤ <span class="r">R</span>   ⇒   <span class="r">R</span> + <span class="d">D</span> ≥ H</div>
+          <p>${L(
+            `这就是玩具 2 右图里的灰色区域：任何 VAE 的点都在斜线 R + D = H 之上。三种常见做法只是在这张图上选不同的点、用不同的方式付账：`,
+            `This is the gray region in Toy 2's right-hand chart: every VAE's point lies on or above the diagonal R + D = H. Three common practices just pick different points on that chart and pay differently:`)}</p>
+          ${table([L("做法", "Practice"), L("训练目标", "Objective"), L("发什么", "What is sent"), L("结果", "Result")], [
+            [L("VAE 训练", "VAE training"), "D + R", "—", L("β = 1：目标就是无损文件大小", "β = 1: the objective is the lossless file size")],
+            [L("β-VAE", "β-VAE"), "D + β·R", "—", L("β 越大，z 越“省”，点沿曲线往左上滑", "a larger β makes z thriftier and slides the point up and to the left")],
+            [L("学习型有损编码（Ballé 等）", "Learned lossy coding (Ballé et al.)"), "R + λ·MSE", L("只发 R", "R only"), L("λ = 1/(2σ²)，选定一个率失真点；D 变成误差", "λ = 1/(2σ²) picks one rate–distortion point; D becomes error")],
+            [L("bits-back 无损（BB-ANS）", "Bits-back lossless (BB-ANS)"), "D + R", L("R 和 D 都发", "R and D"), L("文件 = −ELBO，精确还原 x", "file = −ELBO, x restored exactly")],
+          ])}
+          ${pseudo([
+            "function VAE_LOSS(x, ENC, DEC, PRIOR, β):        // in bits",
+            "  q ← ENC(x)                         // distribution over the hidden code z",
+            "  z ← SAMPLE(q)",
+            "  D ← −log2 DEC(z)[x]                 // distortion: bits to pin down x given z",
+            "  R ← log2 q[z] − log2 PRIOR[z]       // rate: one-sample estimate of KL(q ‖ prior)",
+            "  return D + β · R                    // β = 1: −ELBO = lossless file size",
+            "",
+            "function LOSSY_ENCODE(x, ENC, PRIOR, coder):     // Ballé-style",
+            "  z ← ROUND(MEAN(ENC(x)))             // deterministic: H(q) = 0, nothing to refund",
+            "  coder.ENCODE(z, PRIOR)              // ≈ R bits; D is never sent",
+            "",
+            "function LOSSLESS_ENCODE(x, ENC, DEC, PRIOR, ans):  // bits-back (BB-ANS)",
+            "  z ← ans.DECODE(ENC(x))              // borrow ≈ −log2 q(z|x) bits to choose z",
+            "  ans.ENCODE(x, DEC(z))               // pay D",
+            "  ans.ENCODE(z, PRIOR)                // pay −log2 p(z); net for z = R",
+          ])}
+          <p>${L(
+            `想看 bits-back 怎样把 KL 项真正变成码长、以及 Bit-Swap 怎样处理多层潜变量，见历史图谱里的 <a class="text-link" href="#method/bits-back">BB-ANS 与 Bit-Swap</a>；有损这一支见 <a class="text-link" href="#method/hyperprior">超先验</a>。`,
+            `To see how bits-back turns the KL term into an actual code length, and how Bit-Swap handles several latent layers, open <a class="text-link" href="#method/bits-back">BB-ANS and Bit-Swap</a> in the history map; for the lossy branch, see <a class="text-link" href="#method/hyperprior">the hyperprior</a>.`)}</p>
+`,
 
         remember: [
+          L("VAE 的 −ELBO（以比特计）= 码率 R + 失真 D。无损（bits-back）两项都付，文件 = −ELBO；有损只发 R，把 D 换成误差。", "A VAE's −ELBO in bits = rate R + distortion D. Lossless (bits-back) pays both, so the file is the −ELBO; lossy sends only R and turns D into error."),
+          L("R + D ≥ H：没有模型能低于数据的熵。β 或 λ 只是选择在率失真曲线上停在哪里。", "R + D ≥ H: no model beats the data's entropy. β or λ only choose where on the rate–distortion curve to sit."),
           L("神经网络在这里的角色是概率模型；熵编码器还是算术编码或 ANS。", "Here the network's job is the probability model; the entropy coder is still arithmetic coding or ANS."),
           L("以比特计的负对数似然 = 平均码长，所以训练损失就是文件大小。", "Negative log-likelihood in bits equals average code length, so the training loss is the file size."),
           L("比较方法时要算上模型参数、边信息和解码时间。", "When comparing methods, count model parameters, side information, and decoding time."),
         ],
 
         check: [
+          {
+            q: L("玩具 2 里用匹配的解码器，把 r 从 8 降到 4。无损文件大小会怎样？", "In Toy 2 with the matched decoder, you lower r from 8 to 4. What happens to the lossless file size?"),
+            options: [
+              L("减半：z 只剩 4 位", "It halves: z has only 4 bits left"),
+              L("不变，还是 8 bit：少掉的码率全部变成了失真项 D", "It stays at 8 bits: the rate saved turns entirely into the distortion term D"),
+              L("变大：信息丢了，要补更多", "It grows: information was lost, so more must be added back"),
+            ],
+            answer: 1,
+            why: L("模型匹配时 R + D = H。减少 R 只是把比特挪进 D；只有有损压缩（不发 D）才真正省比特。", "With a matched model, R + D = H. Lowering R only moves bits into D; only lossy compression, which never sends D, actually saves bits."),
+          },
+          {
+            q: L("Ballé 等人的有损编码器损失是 R + λ·MSE。从 VAE 的角度看，λ 对应什么？", "Ballé et al.'s lossy codec minimizes R + λ·MSE. From the VAE's point of view, what is λ?"),
+            options: [
+              L("高斯解码器的方差：λ = 1/(2σ²)", "The Gaussian decoder's variance: λ = 1/(2σ²)"),
+              L("潜变量的层数", "The number of latent layers"),
+              L("熵编码器的精度", "The precision of the entropy coder"),
+            ],
+            answer: 0,
+            why: L("−log p(x|z) 对高斯解码器等于 MSE/(2σ²) + 常数，所以 R + λ·MSE 就是 σ² = 1/(2λ) 时的 −ELBO（差一个常数）。", "For a Gaussian decoder, −log p(x|z) equals MSE/(2σ²) + const, so R + λ·MSE is the −ELBO with σ² = 1/(2λ), up to a constant."),
+          },
           {
             q: L("一个模型在测试图像上的 NLL 是 2.9 比特/像素。用它配合算术编码压缩一张 1000×1000 的灰度图，大约多大？", "A model's NLL on test images is 2.9 bits per pixel. With arithmetic coding, roughly how large is a 1000×1000 grayscale image?"),
             options: [
@@ -303,6 +547,7 @@ defineTerms({
     },
 
     mount(root) {
+      mountElbo(root);
       const toy = root.querySelector("[data-learned-toy]");
       const START = 4; // pixel 5, where the models already disagree
       let modelKey = "fitted";

@@ -177,12 +177,12 @@ defineEntry("bits-back", {
         return [
           `<p>把同样三项换一种分组：</p>
           ${m('−ELBO(x) = <span class="d">𝔼<sub>q</sub>[ −log₂ p(x|z) ]</span> + <span class="r">KL( q(z|x) ‖ p(z) )</span> = <span class="d">D</span> + <span class="r">R</span>', '<span class="d">D：失真（以比特计）</span> · <span class="r">R：码率</span>')}
-          <p><b class="r">码率 R</b> 是 z 在退款之后的净价：KL(q‖p) = 𝔼<sub>q</sub>[−log₂ p(z)] − H(q) = “付 z” − “退回的比特”。bits-back 正是让 KL 项<b>真的变成码长</b>的机制。<b class="d">失真 D</b> 是知道 z 以后还要多少比特才能把 x 精确定下来，也就是“x 离 z 预测的样子有多远”，用比特来量。若解码器是均值为 x̂(z)、方差为 σ² 的高斯分布：</p>
-          ${m('−log₂ p(x|z) = ‖x − x̂(z)‖² / (2σ² ln 2) + 常数', "所以 D 就是换了单位的均方误差（MSE）")}
+          <p><b class="r">码率 R</b> 是 z 在退款之后的净价：KL(q‖p) = 𝔼<sub>q</sub>[−log₂ p(z)] − H(q) = “付 z” − “退回的比特”。bits-back 正是让 KL 项<b>真的变成码长</b>的机制。<b class="d">失真 D</b> 是知道 z 以后还要多少比特才能把 x 精确定下来，也就是“x 离 z 预测的样子有多远”，用比特来量。若解码器是均值为 μ(z)、方差为 σ² 的高斯分布：</p>
+          ${m('−log₂ p(x|z) = ‖x − μ(z)‖² / (2σ² ln 2) + 常数', "所以 D 就是换了单位的均方误差（MSE）")}
           <p>于是两类压缩其实是<b>同一个目标的两种读法</b>：</p>
           <ul>
             <li><b>无损（BB-ANS）</b>：R 的比特和 D 的比特都发。解码器得到精确的 x，文件大小 = R + D = −ELBO。</li>
-            <li><b>有损（Ballé 等 2017；超先验 2018）</b>：只发 R 的比特，D 的比特不发，解码器直接输出 x̂(z)，接受误差。它们的损失 R + λ·MSE 正是一个 −ELBO（差一个常数）：高斯的方差由 λ 决定（σ² = 1/(2λ)），而量化（训练时用加均匀噪声近似）让 q(z|x) 成为一个宽度为 1 的“方盒”。宽度为 1 的均匀分布（微分）熵为 0，没有可退的比特，码率就只剩 −log₂ p(ỹ)。这就是超先验这类编码器从 bits-back 里拿不到好处的原因。</li>
+            <li><b>有损（Ballé 等 2017；超先验 2018）</b>：只发 R 的比特，D 的比特不发，解码器直接输出 μ(z)，接受误差。它们的损失 R + λ·MSE 正是一个 −ELBO（差一个常数）：高斯的方差由 λ 决定（σ² = 1/(2λ)），而量化（训练时用加均匀噪声近似）让 q(z|x) 成为一个宽度为 1 的“方盒”。宽度为 1 的均匀分布（微分）熵为 0，没有可退的比特，码率就只剩 −log₂ p(ỹ)。这就是超先验这类编码器从 bits-back 里拿不到好处的原因。</li>
           </ul>
           <div class="table-wrap"><table><thead><tr><th>方法</th><th class="r">码率项</th><th class="d">失真项</th><th>权重</th><th>发什么</th></tr></thead><tbody>
             <tr><td>VAE 训练（−ELBO）</td><td>KL(q‖p(z))</td><td>𝔼[−log p(x|z)]</td><td>1 : 1</td><td>——（只是训练）</td></tr>
@@ -195,12 +195,12 @@ defineEntry("bits-back", {
           <p>移项得 D + R ≥ H：−ELBO 永远不可能低于数据的真实熵，这正是无损压缩的极限。给两项不同的权重（β-VAE 的 D + β·R，有损编码器的 R + λ·D），模型就沿着一条率失真曲线滑动；β = 1 是唯一一个让目标<b>恰好等于无损文件大小</b>的权重。</p>`,
           `<p>Group the same three terms differently:</p>
           ${m('−ELBO(x) = <span class="d">𝔼<sub>q</sub>[ −log₂ p(x|z) ]</span> + <span class="r">KL( q(z|x) ‖ p(z) )</span> = <span class="d">D</span> + <span class="r">R</span>', '<span class="d">D: distortion (in bits)</span> · <span class="r">R: rate</span>')}
-          <p><b class="r">Rate R</b> is what z costs after the refund: KL(q‖p) = 𝔼<sub>q</sub>[−log₂ p(z)] − H(q) = “pay for z” − “bits back”. Bits-back is the mechanism that makes the KL term <b>an actual code length</b>. <b class="d">Distortion D</b> is how many more bits are needed, once z is known, to pin down the exact x: how far x is from what z predicts, measured in bits. If the decoder is a Gaussian with mean x̂(z) and variance σ²:</p>
-          ${m('−log₂ p(x|z) = ‖x − x̂(z)‖² / (2σ² ln 2) + const', "so D is mean squared error (MSE) in different units")}
+          <p><b class="r">Rate R</b> is what z costs after the refund: KL(q‖p) = 𝔼<sub>q</sub>[−log₂ p(z)] − H(q) = “pay for z” − “bits back”. Bits-back is the mechanism that makes the KL term <b>an actual code length</b>. <b class="d">Distortion D</b> is how many more bits are needed, once z is known, to pin down the exact x: how far x is from what z predicts, measured in bits. If the decoder is a Gaussian with mean μ(z) and variance σ²:</p>
+          ${m('−log₂ p(x|z) = ‖x − μ(z)‖² / (2σ² ln 2) + const', "so D is mean squared error (MSE) in different units")}
           <p>So the two kinds of compression are <b>one objective read two ways</b>:</p>
           <ul>
             <li><b>Lossless (BB-ANS)</b>: send both the R bits and the D bits. The decoder gets x exactly, and the file size is R + D = −ELBO.</li>
-            <li><b>Lossy (Ballé et al. 2017; hyperprior 2018)</b>: send only the R bits and skip the D bits; the decoder outputs x̂(z) and accepts the error. Their loss R + λ·MSE is a −ELBO up to a constant: the Gaussian's variance is set by λ (σ² = 1/(2λ)), and quantization (approximated in training by adding uniform noise) makes q(z|x) a box of width 1. A width-1 uniform distribution has zero (differential) entropy, so there are no bits to refund and the rate is just −log₂ p(ỹ). That is why hyperprior-style codecs gain nothing from bits-back.</li>
+            <li><b>Lossy (Ballé et al. 2017; hyperprior 2018)</b>: send only the R bits and skip the D bits; the decoder outputs μ(z) and accepts the error. Their loss R + λ·MSE is a −ELBO up to a constant: the Gaussian's variance is set by λ (σ² = 1/(2λ)), and quantization (approximated in training by adding uniform noise) makes q(z|x) a box of width 1. A width-1 uniform distribution has zero (differential) entropy, so there are no bits to refund and the rate is just −log₂ p(ỹ). That is why hyperprior-style codecs gain nothing from bits-back.</li>
           </ul>
           <div class="table-wrap"><table><thead><tr><th>Method</th><th class="r">Rate term</th><th class="d">Distortion term</th><th>Weights</th><th>What is sent</th></tr></thead><tbody>
             <tr><td>VAE training (−ELBO)</td><td>KL(q‖p(z))</td><td>𝔼[−log p(x|z)]</td><td>1 : 1</td><td>nothing (training only)</td></tr>
