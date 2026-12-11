@@ -7,6 +7,8 @@
   <title>图像压缩图谱</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="content.js"></script>
+  <script defer src="content-en.js"></script>
+  <script defer src="i18n.js"></script>
   <script defer src="labs.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -14,16 +16,20 @@
   <a class="skip" href="#main">跳至正文</a>
   <header class="top">
     <div class="shell top-inner">
-      <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>图像压缩图谱</a>
+      <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span data-brand>图像压缩图谱</span></a>
       <nav aria-label="网站导航">
-        <a href="#timeline">时间轴</a>
-        <a href="#labs">交互实验</a>
-        <a href="#references">参考案例</a>
+        <a href="#timeline" data-nav="timeline">时间轴</a>
+        <a href="#labs" data-nav="labs">交互实验</a>
+        <a href="#references" data-nav="references">参考案例</a>
+        <div class="language-switch" role="group" aria-label="语言">
+          <button type="button" lang="zh-CN" data-lang="zh" aria-pressed="true">中文</button>
+          <button type="button" lang="en" data-lang="en" aria-pressed="false">English</button>
+        </div>
       </nav>
     </div>
   </header>
   <main id="main" tabindex="-1"></main>
-  <footer class="shell footer"><p>图像压缩图谱</p><a href="#timeline">时间轴</a></footer>
-  <noscript>请启用 JavaScript 来浏览时间轴和运行实验。</noscript>
+  <footer class="shell footer"><p data-brand>图像压缩图谱</p><a href="#timeline" data-nav="timeline">时间轴</a></footer>
+  <noscript><span lang="zh-CN">请启用 JavaScript 来浏览时间轴和运行实验。</span> <span lang="en">Enable JavaScript to browse the timeline and run the labs.</span></noscript>
 </body>
 </html>
