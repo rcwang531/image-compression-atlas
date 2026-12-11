@@ -1,0 +1,161 @@
+"use strict";
+
+/*
+ * History framework: the area tree (taxonomy) and rich milestone entries.
+ *
+ * The 30 milestones themselves (id, year, name, track, lab, papers) live in content.js.
+ * history/entries-*.js add the explanatory content with defineEntry(id, {...}).
+ * history/views.js draws the area map, the family tree over time, and entry pages.
+ */
+
+// Areas -> branches. Every milestone sits on exactly one branch (entry.branch = "area.branch").
+const historyAreas = [
+  {
+    key: "entropy", track: "entropy",
+    name: ["熵编码", "Entropy coding"],
+    gist: ["把概率变成比特：常见的符号花得少，罕见的花得多。", "Turning probabilities into bits: common symbols cost little, rare ones cost more."],
+    modules: ["entropy", "huffman", "arithmetic", "ans", "lz77"],
+    branches: [
+      { key: "theory", name: ["理论极限", "The limit"], gist: ["最少要花多少比特？", "How few bits are possible at all?"] },
+      { key: "symbol", name: ["逐符号码", "Symbol-by-symbol codes"], gist: ["每个符号一个整数比特长的码字。", "Each symbol gets its own whole-bit codeword."] },
+      { key: "stream", name: ["整串编码", "Whole-message coders"], gist: ["把整条消息编成一个数，比特可以是分数。", "Code the whole message as one number, so a symbol can cost a fraction of a bit."] },
+      { key: "dictionary", name: ["字典与重复", "Dictionaries and repeats"], gist: ["重复出现的片段写成“回看第几个、复制多长”。", "Write repeated pieces as “go back this far, copy this many”."] },
+    ],
+  },
+  {
+    key: "prediction", track: "prediction",
+    name: ["空间预测", "Prediction from neighbors"],
+    gist: ["用已经解码的邻居猜当前像素，只传猜错的部分。", "Guess each pixel from neighbors already decoded, and send only the miss."],
+    modules: ["prediction", "context"],
+    branches: [
+      { key: "bilevel", name: ["黑白图像", "Black-and-white images"], gist: ["只有黑白两色时，记录边界位置即可。", "With only two colors, record where the edges are."] },
+      { key: "fixed", name: ["固定预测器", "Fixed predictors"], gist: ["每行或每图选一个简单的公式来猜。", "Pick one simple formula per row or image to guess with."] },
+      { key: "adaptive", name: ["上下文自适应", "Context-adaptive coders"], gist: ["根据局部是平坦还是边缘，换用不同的预测和概率。", "Switch predictions and probabilities depending on whether the area is flat or an edge."] },
+      { key: "formats", name: ["现代无损格式", "Modern lossless formats"], gist: ["把多种可逆工具组合进一个网页或通用格式。", "Combine several reversible tools into one web or general-purpose format."] },
+    ],
+  },
+  {
+    key: "transform", track: "transform",
+    name: ["变换编码", "Transform coding"],
+    gist: ["换一组“图样”来描述像素，让信息集中到少数数值上。", "Describe pixels with a different set of patterns, so the information gathers in a few numbers."],
+    modules: ["dct", "quantization", "wavelet"],
+    branches: [
+      { key: "block", name: ["分块余弦变换", "Block cosine transforms"], gist: ["把图切成小块，每块写成余弦图样的加权和。", "Cut the image into small blocks and write each as a weighted sum of cosine patterns."] },
+      { key: "wavelet", name: ["小波与多分辨率", "Wavelets and multiresolution"], gist: ["一层层拆成“粗略图 + 细节”，可以从模糊到清晰地传输。", "Split into a coarse picture plus details, level by level, so data can arrive blurry-to-sharp."] },
+    ],
+  },
+  {
+    key: "residual", track: "residual",
+    name: ["误差可控编码", "Error-bounded coding"],
+    gist: ["先传一个近似，再传修正，并保证每个像素的误差不超过上限。", "Send an approximation, then a correction, while guaranteeing a maximum error for every pixel."],
+    modules: ["nearlossless", "quantization"],
+    branches: [
+      { key: "two-stage", name: ["底图 + 残差", "Base image plus residual"], gist: ["有损底图负责大致样子，残差负责把误差压到上限内。", "A lossy base handles the overall look; the residual brings every error within the bound."] },
+    ],
+  },
+  {
+    key: "learned", track: "learned",
+    name: ["学习型压缩", "Learned compression"],
+    gist: ["让神经网络学习概率模型或变换，代替人工设计的规则。", "Let a neural network learn the probability model or the transform instead of hand-designed rules."],
+    modules: ["learned"],
+    branches: [
+      { key: "autoregressive", name: ["逐像素预测", "Pixel-by-pixel models"], gist: ["按顺序预测每个像素的概率分布。", "Predict a probability distribution for each pixel in turn."] },
+      { key: "multiscale", name: ["多尺度模型", "Multiscale models"], gist: ["先传粗略版本，再以它为条件预测细节，可以并行。", "Send a coarse version first, then predict details from it, in parallel."] },
+      { key: "latent", name: ["隐变量与辅助信息", "Hidden variables and side information"], gist: ["引入额外的“描述变量”帮助建模，并设法降低它的开销。", "Add extra descriptive variables that help modeling, and keep their cost down."] },
+      { key: "learned-transform", name: ["可学习的可逆变换", "Learned reversible transforms"], gist: ["学习一个能精确逆转的变换。", "Learn a transform that can be undone exactly."] },
+      { key: "fitting", name: ["按图适配", "Fitting to one image"], gist: ["为单张图调整模型，权衡更好预测与模型本身的开销。", "Tune the model to a single image, trading better predictions against the cost of the model itself."] },
+    ],
+  },
+];
+
+const historyEntries = {};
+const historyPlacement = {};
+
+function placeEntries(map) {
+  for (const [id, [branch, parents]] of Object.entries(map)) historyPlacement[id] = { branch, parents };
+}
+
+/*
+ * Placement (history/placement.js) says where each milestone sits and what it builds on:
+ *   placeEntries({ id: ["area.branch", [parentId, ...]], ... })
+ *
+ * defineEntry(id, {
+ *   parentNotes: { parentId: [zh, en] }, // what this milestone took from each parent
+ *   short: [zh, en],                   // a label of at most ~18 characters for the time graph
+ *   hook: [zh, en],                    // one plain line shown on the map
+ *   problem: [zh, en],                 // what was missing or wrong before
+ *   idea: [zh, en],                    // the key insight in plain words (may use term())
+ *   figure: () => svg string,          // a small schematic (use figSvg)
+ *   caption: [zh, en],
+ *   how: [[zh, en], ...],              // 3–5 plain steps
+ *   tradeoff: [zh, en],                // what it costs or cannot do
+ *   legacy: [zh, en],                  // where the idea lives on
+ *   modules: [ids],                    // learning-path modules to read
+ * })
+ * Values may be functions returning [zh, en] or strings when they call term().
+ */
+function defineEntry(id, entry) {
+  historyEntries[id] = entry;
+}
+
+const resolve = value => typeof value === "function" ? value() : value;
+const say = value => {
+  const v = resolve(value);
+  return Array.isArray(v) ? pick(v) : (v ?? "");
+};
+
+function areaOf(chapterId) {
+  const branchPath = historyPlacement[chapterId]?.branch;
+  if (!branchPath) return null;
+  const [areaKey, branchKey] = branchPath.split(".");
+  const area = historyAreas.find(a => a.key === areaKey);
+  return area ? { area, branch: area.branches.find(b => b.key === branchKey) } : null;
+}
+
+function parentsOf(chapterId) {
+  const notes = historyEntries[chapterId]?.parentNotes ?? {};
+  return (historyPlacement[chapterId]?.parents ?? [])
+    .filter(id => chapters.some(c => c.id === id))
+    .map(id => ({ id, how: notes[id] }));
+}
+
+function childrenOf(chapterId) {
+  return chapters.filter(c => parentsOf(c.id).some(p => p.id === chapterId))
+    .map(c => ({ id: c.id, how: parentsOf(c.id).find(p => p.id === chapterId).how }));
+}
+
+// All ancestors / descendants (ids), for highlighting a lineage.
+function lineageOf(chapterId) {
+  const up = new Set(), down = new Set();
+  const climb = id => parentsOf(id).forEach(p => { if (!up.has(p.id)) { up.add(p.id); climb(p.id); } });
+  const descend = id => childrenOf(id).forEach(c => { if (!down.has(c.id)) { down.add(c.id); descend(c.id); } });
+  climb(chapterId);
+  descend(chapterId);
+  return { up, down };
+}
+
+/* ---------- Figure helpers for entry schematics ---------- */
+
+// figSvg(width, height, body, label): wraps a schematic with shared arrowhead markers.
+// Useful classes (style.css): fig-box, fig-box-accent, fig-box-muted, fig-line, fig-arrow,
+// fig-text, fig-small, fig-strong, fig-accent-text, fig-muted-text, fig-dash.
+function figSvg(width, height, body, label = "") {
+  return '<svg class="fig" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="' + esc(label) + '">' +
+    '<defs><marker id="fig-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+    '<path d="M0 0 L10 5 L0 10 z" class="fig-head"/></marker></defs>' + body + "</svg>";
+}
+
+// Small builders so entry figures stay short and consistent.
+const fig = {
+  box: (x, y, w, h, text, cls = "") => '<rect class="fig-box ' + cls + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6"/>' +
+    (text === undefined || text === "" ? "" : '<text class="fig-text' + (cls.includes("fig-box-dark") ? " fig-light-text" : "") + '" x="' + (x + w / 2) + '" y="' + (y + h / 2 + 4.5) + '" text-anchor="middle">' + text + "</text>"),
+  text: (x, y, text, cls = "", anchor = "middle") => '<text class="fig-text ' + cls + '" x="' + x + '" y="' + y + '" text-anchor="' + anchor + '">' + text + "</text>",
+  arrow: (x1, y1, x2, y2, cls = "") => '<line class="fig-arrow ' + cls + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" marker-end="url(#fig-head)"/>',
+  line: (x1, y1, x2, y2, cls = "") => '<line class="fig-line ' + cls + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>',
+  path: (d, cls = "") => '<path class="fig-line ' + cls + '" d="' + d + '"/>',
+  curve: (x1, y1, x2, y2, cls = "") => '<path class="fig-arrow ' + cls + '" d="M' + x1 + " " + y1 + " C" + ((x1 + x2) / 2) + " " + y1 + " " + ((x1 + x2) / 2) + " " + y2 + " " + x2 + " " + y2 + '" marker-end="url(#fig-head)"/>',
+  circle: (x, y, r, cls = "") => '<circle class="fig-box ' + cls + '" cx="' + x + '" cy="' + y + '" r="' + r + '"/>',
+  // A grid of gray pixels: values 0–255, cell size s.
+  pixels: (x, y, values, s = 14, cls = "") => values.map((row, j) => row.map((v, i) =>
+    '<rect class="' + cls + '" x="' + (x + i * s) + '" y="' + (y + j * s) + '" width="' + s + '" height="' + s + '" fill="rgb(' + v + "," + v + "," + v + ')" stroke="#fcfdfb" stroke-width="1"/>').join("")).join(""),
+};

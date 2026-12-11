@@ -19,8 +19,13 @@ or tap them for a one-sentence definition. The glossary page (`#glossary`,
 or `#glossary/<term>` for one entry) lists every term and the modules that
 use it.
 
-The timeline links to original papers and standards, and each milestone
-links back to the modules it builds on. Five browser-based labs
+The **history map** sorts 30 milestones into an area tree (entropy coding,
+prediction, transform coding, error-bounded coding, learned compression).
+Hovering a milestone draws what it built on and what it led to; a second view
+lays the same family tree out over time. Each milestone page explains the
+problem it solved, its key idea with a diagram, how it works, its trade-offs,
+what came next, and which learning modules to read. Original papers and
+standards are linked. Five browser-based labs
 cover DCT quantization, PNG prediction filters, integer Haar wavelets, bounded
 reconstruction error, and entropy.
 
@@ -48,6 +53,12 @@ python3 -m http.server 8000
   `<script>` tag to `index.html` before `learn-pages.js`.
 - Script and style tags in `index.html` carry `?v=<date>`; change it when you
   publish so browsers fetch the new files.
+- `history/core.js` defines the area tree and the entry schema;
+  `history/placement.js` places each milestone on a branch and lists what it
+  builds on; `history/entries-*.js` hold the milestone write-ups
+  (`defineEntry(id, {...})`); `history/views.js` draws the map, the family
+  tree over time, and milestone pages. Check entries with
+  `node tools/history-test.js`.
 - `learn-pages.js` renders module pages, the path overview, the glossary, and
   the "building blocks" box on timeline chapters (from each module's
   `milestones`).
