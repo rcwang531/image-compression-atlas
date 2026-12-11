@@ -211,59 +211,263 @@ const heatLegend = () => [
 ];
 
 function entropyLab(container) {
-  const zeroProbability = localized("零残差出现的概率", "Chance that a residual is 0");
-  const bitUnit = localized(" bit / 样本", " bits per sample");
+  const N = 100;
+  const realLabel = localized("真实数据：残差为 0 的比例", "Real data: share of residuals that are 0");
+  const modelLabel = localized("编码器的模型以为的比例", "What the coder's model believes");
   const hosted = container.closest(".toy")?.querySelector(".guide");
+  const presets = [
+    ["fair", 50, 50, localized("五五开", "50 / 50")],
+    ["skewed", 90, 90, localized("0 占 90%", "0 is 90%")],
+    ["extreme", 99, 99, localized("0 占 99%", "0 is 99%")],
+    ["wrong", 90, 60, localized("模型猜错了", "Model is wrong")],
+  ];
   container.innerHTML = `
     ${hosted ? "" : guide({
       shows: localized(
-        "为了简单，假设每个残差只有两种可能：要么是 0，要么是另一个值。如果 0 很常见，就给它短码、给另一个值长码，平均下来更省。熵就是平均码长能达到的最好成绩。",
-        "To keep it simple, pretend every residual is either 0 or one other value (two kinds only). If 0 is common, give it a short code and the other value a long one, and the average gets cheaper. The entropy is the best average any code can reach."),
+        "一条消息里有 100 个残差，每个要么是 0，要么是“非 0”（为了简单只分两类）。编码器有一张<b>价目表</b>：模型认为概率为 p 的值，要付 −log₂ p 比特。下面两条带子把这 100 个残差一个个排开，<b>每块的宽度就是它花的比特</b>，所以带子的总长度就是文件大小。",
+        "A message holds 100 residuals; each is either 0 or “not 0” (two kinds only, to keep it simple). The coder has a <b>price list</b>: a value the model gives probability p costs −log₂ p bits. The two strips below lay the 100 residuals out one by one, and <b>each block is as wide as the bits it costs</b>, so a strip's total length is the file size."),
       tries: [
-        { do: localized("把滑块拖到 50%", "Drag the slider to 50%"), set: { target: "input[type=range]", value: "50" },
-          see: localized("两种值一样常见，各要 1 bit，熵正好是 1.000，和固定 1 bit 编码一样：没什么可省的。",
-            "Both values are equally common, each costs 1 bit, and the entropy is exactly 1.000, the same as the fixed one-bit code: nothing to save.") },
-        { do: localized("拖到 90%", "Drag it to 90%"), set: { target: "input[type=range]", value: "90" },
-          see: localized("0 只要 0.152 bit，另一个值要 3.322 bit；平均 0.469 bit，比固定编码省 53%。常见的变便宜，少见的变贵，但总体更省。",
-            "A zero costs only 0.152 bits, the other value 3.322 bits; on average 0.469 bits, 53% less than the fixed code. Common gets cheap, rare gets expensive, and the total goes down.") },
-        { do: localized("拖到 99%", "Drag it to 99%"), set: { target: "input[type=range]", value: "99" },
-          see: localized("平均只要 0.081 bit，下面那条（熵）几乎消失。这就是为什么好的预测（让残差几乎都是 0）能让文件小很多。",
-            "The average is just 0.081 bits and the lower (entropy) bar almost disappears. This is why good prediction (making almost every residual 0) shrinks files so much.") },
+        { do: localized("先看五五开", "Start with 50 / 50"), set: { target: "[data-preset=fair]", value: "click" },
+          see: localized("两种值各占一半，价格都是 −log₂ 0.5 = 1 bit。两条带子一样长（100 bit）：数据没有偏向，就没什么可省。",
+            "Each kind is half the data, so each costs −log₂ 0.5 = 1 bit. Both strips are the same length (100 bits): when the data has no lean, there is nothing to save.") },
+        { do: localized("让 0 占 90%", "Make 0 be 90%"), set: { target: "[data-preset=skewed]", value: "click" },
+          see: localized("0 变成细条（0.152 bit），非 0 变成宽块（3.32 bit）。宽块只有 10 个，细条有 90 个，总长 46.9 bit，不到固定编码的一半。常见的变便宜，少见的变贵，总账更省。",
+            "Zeros become slivers (0.152 bits) and non-zeros wide blocks (3.32 bits). There are only 10 wide blocks and 90 slivers, totalling 46.9 bits, less than half the fixed code. Common gets cheap, rare gets expensive, and the total drops.") },
+        { do: localized("让 0 占 99%", "Make 0 be 99%"), set: { target: "[data-preset=extreme]", value: "click" },
+          see: localized("99 个 0 几乎没有宽度，只剩 1 个很贵的非 0（6.6 bit），总长约 8 bit。这就是“预测得好 → 残差几乎全是 0 → 文件很小”。",
+            "The 99 zeros nearly vanish; what is left is one expensive non-zero (6.6 bits), about 8 bits in total. That is “good prediction → residuals almost all 0 → tiny file”.") },
+        { do: localized("让模型猜错：数据里 0 占 90%，模型却以为只有 60%", "Make the model wrong: the data is 90% zeros, but the model believes 60%"), set: { target: "[data-preset=wrong]", value: "click" },
+          see: localized("价目表按错误的 60% 定价，0 不够便宜。总长约 80 bit，而用正确概率只要 46.9 bit：多付的约 33 bit 就是模型的错误（KL 散度）。好的编码器不够，还要<b>好的概率模型</b>，这正是后面学习型模型在做的事。",
+            "The price list uses the wrong 60%, so zeros are not cheap enough. The total is about 80 bits, versus 46.9 with the right odds: the extra ~33 bits is the price of the model's mistake (the KL divergence). A good coder is not enough; you need a <b>good probability model</b>, which is what the learned models later on are for.") },
       ],
-      reassure: localized("不到 1 bit 是平均值：真实的编码器（比如算术编码）把很多样本打包在一起编码，就能做到。不用记公式，看下面那条（熵）变短就行。",
-        "Less than one bit is an average: real coders (such as arithmetic coding) reach it by packing many samples together. No need to memorize the formula; just watch the lower (entropy) bar shrink."),
+      reassure: localized("不到 1 bit 的价格是平均意义上的：算术编码和 ANS 把很多残差打包成一个码，总长就等于带子的长度（只差零点几比特）。公式不用背，看带子变短就行。",
+        "A price below 1 bit is meant on average: arithmetic coding and ANS pack many residuals into one code, and the total matches the strip's length to within a fraction of a bit. No need to memorize the formula; just watch the strip shrink."),
     })}
-    <div class="lab-controls"><label><span>${zeroProbability} <output></output></span>
-      <input type="range" min="50" max="99" value="83" aria-label="${zeroProbability}"></label></div>
-    <p style="margin:-10px 0 6px;font-size:.84rem;color:var(--muted)">${localized(
-      "滑块从 50% 开始：低于 50% 时，另一个值反而更常见，结果只是左右对调。",
-      "The slider starts at 50%: below that, the other value becomes the common one and everything just flips.")}</p>
-    <div class="bar-label">${localized("固定编码：每个值都用 1 bit", "Fixed code: every value costs 1 bit")} <span>1.000${bitUnit}</span><div class="bar"><span style="width:100%"></span></div></div>
-    <div class="bar-label">${localized("最好的平均码长（熵）", "Best possible average (entropy)")} <span data-bits></span><div class="bar"><span data-bar></span></div></div>
-    <p class="result" aria-live="polite"></p>
+    <div class="ent-presets" role="group" aria-label="${localized("预设", "Presets")}">${presets.map(([key, , , label]) =>
+      `<button type="button" class="ent-preset" data-preset="${key}">${label}</button>`).join("")}</div>
+    <div class="lab-controls">
+      <label><span>${realLabel} <output data-out="real"></output></span>
+        <input type="range" data-real min="50" max="99" value="80" aria-label="${realLabel}"></label>
+      <label><span>${modelLabel} <output data-out="model"></output> <small data-linked style="color:var(--muted)"></small></span>
+        <input type="range" data-model min="50" max="99" value="80" aria-label="${modelLabel}"></label>
+    </div>
+    <div class="ent-grid">
+      <figure class="ent-price"><figcaption>${localized("① 价目表：概率 → 比特", "① Price list: probability → bits")}</figcaption><div data-price></div></figure>
+      <figure class="ent-strips"><figcaption>${localized("② 同样 100 个残差，按两种价格付账（块宽 = 比特数）", "② The same 100 residuals, paid two ways (block width = bits)")}</figcaption><div data-strips></div></figure>
+    </div>
+    ${legend([["#d3efa8", localized("残差 = 0", "residual = 0")], ["#265d49", localized("残差 ≠ 0", "residual ≠ 0")], ["#e3e9e5", localized("固定编码：每个 1 bit", "fixed code: 1 bit each")]])}
+    <p class="ent-sum" aria-live="polite"></p>
     <p class="explain" data-lab-explain></p>`;
-  const range = container.querySelector("input");
+
+  const real = container.querySelector("[data-real]");
+  const model = container.querySelector("[data-model]");
+  let linked = true;
+  const fmt = (v, d = 3) => v.toFixed(d);
+  const cost = p => -Math.log2(p);
+
+  function priceSvg(q, p) {
+    const W = 300, H = 210, l = 40, r = 12, t = 14, b = 34, maxBits = 7;
+    const X = v => l + v * (W - l - r), Y = bits => t + (1 - Math.min(bits, maxBits) / maxBits) * (H - t - b);
+    let d = "";
+    for (let i = 0; i <= 200; i++) { const v = 0.0079 + i * (1 - 0.0079) / 200; d += (i ? "L" : "M") + X(v).toFixed(1) + " " + Y(cost(v)).toFixed(1); }
+    const grid = [0, 1, 2, 3, 4, 5, 6, 7].map(k => `<line x1="${l}" x2="${W - r}" y1="${Y(k)}" y2="${Y(k)}" stroke="#e3e9e5"/><text x="${l - 6}" y="${Y(k) + 4}" text-anchor="end" class="ent-axis">${k}</text>`).join("");
+    const xt = [0, .25, .5, .75, 1].map(v => `<text x="${X(v)}" y="${H - b + 16}" text-anchor="middle" class="ent-axis">${v}</text>`).join("");
+    const dot = (v, fill, label, anchor) => `<line x1="${X(v)}" x2="${X(v)}" y1="${Y(0)}" y2="${Y(cost(v))}" stroke="${fill}" stroke-dasharray="3 3"/>` +
+      `<circle cx="${X(v)}" cy="${Y(cost(v))}" r="6" fill="${fill}" stroke="#fcfdfb" stroke-width="2"/>` +
+      `<text x="${X(v) + (anchor === "start" ? 9 : -9)}" y="${Y(cost(v)) - 8}" text-anchor="${anchor}" class="ent-dot">${label}</text>`;
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(localized("价格曲线：比特 = −log₂ p", "Price curve: bits = −log₂ p"))}">${grid}${xt}
+      <path d="${d}" fill="none" stroke="#53636a" stroke-width="2"/>
+      ${dot(q, "#9bc46a", localized("0：", "0: ") + fmt(cost(q), 2) + " bit", q > 0.6 ? "end" : "start")}
+      ${dot(1 - q, "#265d49", localized("非 0：", "≠0: ") + fmt(cost(1 - q), 2) + " bit", "start")}
+      <text x="${(l + W - r) / 2}" y="${H - 4}" text-anchor="middle" class="ent-axis">${localized("模型给的概率 p", "probability p the model gives")}</text>
+      <text x="10" y="${t + 70}" transform="rotate(-90 10 ${t + 70})" text-anchor="middle" class="ent-axis">${localized("价格（bit）", "price (bits)")}</text></svg>`;
+  }
+
+  function stripSvg(p, q) {
+    const zeros = Math.round(N * p);
+    // Spread the non-zeros evenly through the message (deterministic, so the picture is stable).
+    const seq = Array.from({ length: N }, (_, i) => Math.floor((i + 1) * (N - zeros) / N) > Math.floor(i * (N - zeros) / N));
+    const priceZero = cost(q), priceOther = cost(1 - q);
+    const total = zeros * priceZero + (N - zeros) * priceOther;
+    const best = zeros * cost(zeros / N || 1e-9) + (N - zeros) * (N - zeros ? cost((N - zeros) / N) : 0);
+    const W = 560, l = 4, maxBits = Math.max(N, total) * 1.02, scale = (W - l - 8) / maxBits;
+    const row = (y, widths, colors, label) => {
+      let x = l, out = `<text x="${l}" y="${y - 6}" class="ent-row">${label}</text>`;
+      widths.forEach((w, i) => { out += `<rect x="${x.toFixed(2)}" y="${y}" width="${Math.max(w * scale - 0.6, 0.6).toFixed(2)}" height="26" fill="${colors[i]}"/>`; x += w * scale; });
+      return out + `<text x="${Math.min(x + 6, W - 4)}" y="${y + 18}" class="ent-total" text-anchor="${x + 70 > W ? "end" : "start"}">${fmt(widths.reduce((a, c) => a + c, 0), 1)} bit</text>`;
+    };
+    const fixed = row(26, seq.map(() => 1), seq.map((o, i) => i % 2 ? "#e3e9e5" : "#d3dbd6"), localized("固定编码：不管概率，每个 1 bit", "Fixed code: ignore probabilities, 1 bit each"));
+    const priced = row(88, seq.map(o => o ? priceOther : priceZero), seq.map(o => o ? "#265d49" : "#d3efa8"),
+      localized("按价目表付账（算术编码 / ANS）", "Paid by the price list (arithmetic coding / ANS)"));
+    const bestX = l + best * scale;
+    const bestMark = Math.abs(total - best) > 0.5
+      ? `<line x1="${bestX}" x2="${bestX}" y1="80" y2="122" stroke="#9c642e" stroke-width="2" stroke-dasharray="4 3"/><text x="${bestX}" y="136" text-anchor="middle" class="ent-best">${localized("用正确概率能做到：", "with the right odds: ")}${fmt(best, 1)}</text>`
+      : "";
+    return { svg: `<svg viewBox="0 0 ${W} 142" role="img" aria-label="${esc(localized("两种编码的总长度对比", "Total length of the two codes"))}">${fixed}${priced}${bestMark}</svg>`, zeros, total, best, priceZero, priceOther };
+  }
+
   const render = () => {
-    const p = Number(range.value) / 100;
-    const h = -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
-    const zeroCost = (-Math.log2(p)).toFixed(3);
-    const rareCost = (-Math.log2(1 - p)).toFixed(3);
-    const saving = (1 - h) * 100 < 1 ? "<1" : Math.round((1 - h) * 100);
-    container.querySelector("output").textContent = range.value + "%";
-    container.querySelector("[data-bits]").textContent = h.toFixed(3) + bitUnit;
-    container.querySelector("[data-bar]").style.width = h * 100 + "%";
-    container.querySelector(".result").textContent = localized(
-      "0 的理想码长 " + zeroCost + " bit · 另一个值 " + rareCost + " bit · 平均 " + h.toFixed(3) + " bit",
-      "Ideal cost of a 0: " + zeroCost + " bits · of the other value: " + rareCost + " bits · average " + h.toFixed(3) + " bits");
-    container.querySelector("[data-lab-explain]").textContent = p === 0.5
-      ? localized("两种值一样常见时，谁也不能用更短的码，平均正好 1 bit。把滑块往右拖，让 0 更常见。",
-        "When both values are equally common, neither can get a shorter code, so the average is exactly 1 bit. Drag the slider right to make 0 more common.")
-      : localized(
-        "100 个残差里约 " + range.value + " 个是 0，其余是另一个值。给 0 短码（" + zeroCost + " bit）、给另一个值长码（" + rareCost + " bit），平均每个样本 " + h.toFixed(3) + " bit，比固定 1 bit 省约 " + saving + "%。",
-        "About " + range.value + " of every 100 residuals are 0 and the rest are the other value. A short code for 0 (" + zeroCost + " bits) and a long one for the other value (" + rareCost + " bits) average " + h.toFixed(3) + " bits per sample, about " + saving + "% less than the fixed 1 bit.");
+    if (linked) model.value = real.value;
+    const p = Number(real.value) / 100, q = Number(model.value) / 100;
+    container.querySelector("[data-out=real]").textContent = real.value + "%";
+    container.querySelector("[data-out=model]").textContent = model.value + "%";
+    container.querySelector("[data-linked]").textContent = linked ? localized("（跟随真实数据，可单独拖动）", "(follows the data until you drag it)") : "";
+    container.querySelector("[data-price]").innerHTML = priceSvg(q, p);
+    const s = stripSvg(p, q);
+    container.querySelector("[data-strips]").innerHTML = s.svg;
+    const ones = N - s.zeros;
+    container.querySelector(".ent-sum").innerHTML = localized(
+      `总长 = ${s.zeros} 个 0 × ${fmt(s.priceZero)} + ${ones} 个非 0 × ${fmt(s.priceOther)} = <b>${fmt(s.total, 1)} bit</b>，平均每个残差 <b>${fmt(s.total / N)} bit</b>（固定编码：1.000）`,
+      `Total = ${s.zeros} zeros × ${fmt(s.priceZero)} + ${ones} non-zeros × ${fmt(s.priceOther)} = <b>${fmt(s.total, 1)} bits</b>, i.e. <b>${fmt(s.total / N)} bits per residual</b> (fixed code: 1.000)`);
+    const gap = s.total - s.best;
+    container.querySelector("[data-lab-explain]").innerHTML = gap > 0.5
+      ? localized(
+        `模型的价格按 ${model.value}% 定，可数据里 0 实际占 ${real.value}%。用正确的概率只要 ${fmt(s.best, 1)} bit，现在多付了 <b>${fmt(gap, 1)} bit</b>。这笔“猜错税”平均到每个残差就是 ${term("kl-divergence", "KL 散度")}（${fmt(gap / N)} bit）。把第二个滑块拖回 ${real.value}% 就能消掉它。`,
+        `The model prices things as if 0 were ${model.value}%, but the data is really ${real.value}% zeros. The right odds would cost ${fmt(s.best, 1)} bits, so you now pay <b>${fmt(gap, 1)} extra bits</b>. Per residual, that “wrong-guess tax” is the ${term("kl-divergence")} (${fmt(gap / N)} bits). Drag the second slider back to ${real.value}% to remove it.`)
+      : p === 0.5
+        ? localized("两种值一样常见，价格都是 1 bit，按价目表付账并不比固定编码省。把第一个滑块往右拖，让 0 更常见。",
+          "Both kinds are equally common, so both cost 1 bit, and paying by the price list saves nothing over the fixed code. Drag the first slider right to make 0 more common.")
+        : localized(
+          `价格用的是正确的概率，所以这已经是最好的结果：平均 ${fmt(s.total / N)} bit 就是这份数据的${term("entropy", "熵")}。比固定编码省了 ${Math.round(100 - s.total)}%。`,
+          `The prices use the right probabilities, so this is already the best possible: ${fmt(s.total / N)} bits on average is the ${term("entropy")} of this data, ${Math.round(100 - s.total)}% less than the fixed code.`);
   };
-  range.addEventListener("input", render);
+  real.addEventListener("input", render);
+  model.addEventListener("input", () => { linked = false; render(); });
+  container.querySelectorAll(".ent-preset").forEach(button => button.addEventListener("click", () => {
+    const [, r, m] = presets.find(([key]) => key === button.dataset.preset);
+    real.value = r; model.value = m; linked = r === m; render();
+  }));
   render();
+}
+
+// BB-ANS / Bit-Swap: an exact toy ledger (where the refund comes from, and why it equals −ELBO),
+// then the stack height while coding one image with L latent layers (why Bit-Swap needs fewer initial bits).
+function bitsBackLab(container) {
+  const PZ = 3, PX = 10;          // prior over 8 styles = 3 bits; coding x given a fitting style = 10 bits
+  const presets = [
+    ["one", 0, 0, localized("只有 1 种风格说得通", "Only 1 style fits")],
+    ["four", 2, 2, localized("4 种都说得通，编码器在 4 种里抽", "4 fit, encoder draws among 4")],
+    ["narrow", 3, 1, localized("8 种都说得通，编码器只在 2 种里抽", "8 fit, encoder draws among only 2")],
+  ];
+  container.innerHTML = `
+    ${guide({
+      shows: localized(
+        "一个极小的“VAE”：隐藏变量 z 是 8 种“风格”之一，先验 p(z) 让每种各占 1/8（3 bit）。我们的图像 x 恰好能由其中 k 种风格同样好地生成，给定任一种，编码 x 要 10 bit。上半部分是一张账单：BB-ANS 先付 z 和 x 的钱，再拿回“抽签选 z”用掉的比特。下半部分看编码时比特栈的高度变化，比较 BB-ANS 和 Bit-Swap 需要预先垫多少比特。",
+        "A tiny “VAE”: the hidden z is one of 8 “styles”, and the prior p(z) gives each 1/8 (3 bits). Our image x can be generated equally well by k of those styles; given any of them, coding x costs 10 bits. The top half is a bill: BB-ANS pays for z and for x, then gets back the bits it spent “drawing lots” to choose z. The bottom half follows the height of the bit stack while coding, comparing how many bits BB-ANS and Bit-Swap must have on the stack beforehand."),
+      tries: [
+        { do: localized("只有 1 种风格说得通", "Only 1 style fits"), set: { target: "[data-bb-preset=one]", value: "click" },
+          see: localized("没有选择余地，抽签用不掉任何比特，退款为 0：付 3 + 10 = 13 bit。z 由 x 唯一决定时（比如超先验里的 z）就是这样。",
+            "There is no choice to make, so the draw uses no bits and the refund is 0: you pay 3 + 10 = 13 bits. This is the case whenever z is fully determined by x, as with the hyperprior's z.") },
+        { do: localized("4 种都说得通，编码器在这 4 种里均匀抽", "4 styles fit, and the encoder draws evenly among those 4"), set: { target: "[data-bb-preset=four]", value: "click" },
+          see: localized("抽签用掉 log₂4 = 2 bit，解码时还回来，净花 11 bit，正好等于理想值 −log₂ p(x) = 11。编码器的 q(z|x) 等于真实后验时，bits-back 一点不浪费：−ELBO = −log p(x)。",
+            "The draw uses log₂4 = 2 bits and decoding returns them, so the net is 11 bits, exactly the ideal −log₂ p(x) = 11. When the encoder's q(z|x) equals the true posterior, bits-back wastes nothing: −ELBO = −log p(x).") },
+        { do: localized("8 种都说得通，编码器却只在 2 种里抽", "8 styles fit, but the encoder draws among only 2"), set: { target: "[data-bb-preset=narrow]", value: "click" },
+          see: localized("只退回 1 bit，净 12 bit；理想是 10 bit。多出的 2 bit = log₂(8/2) 就是 KL(q‖真实后验)：编码器的后验太窄，ELBO 就松了。训练 VAE（最大化 ELBO）其实就是在缩小这笔浪费。",
+            "Only 1 bit comes back, so the net is 12 bits against an ideal of 10. The extra 2 bits = log₂(8/2) are KL(q‖true posterior): the encoder's posterior is too narrow, so the ELBO is loose. Training a VAE (maximizing the ELBO) is exactly shrinking this waste.") },
+        { do: localized("下半部分：把潜变量层数调到 4", "Bottom half: set the number of latent layers to 4"), set: { target: "[data-bb-layers]", value: "4" },
+          see: localized("BB-ANS 一开始连抽 4 层，栈要先降 4 × 6 = 24 bit，这些必须事先垫好。Bit-Swap 抽一层就马上放回 x 或下一层的 z，栈只降 6 bit。两条线最后停在同一高度：总码长不变，省的只是开头要垫的比特。",
+            "BB-ANS draws all 4 layers first, so the stack dips by 4 × 6 = 24 bits that must be there beforehand. Bit-Swap pushes x or the layer below right after each draw, so the stack only dips by 6 bits. Both lines end at the same height: the total length is unchanged; only the bits needed up front shrink.") },
+      ],
+      reassure: localized("数字是为了好算而挑的整数，真实模型里是成百上千比特，但账目的结构完全一样。看不懂公式也没关系：账单里“退回”那一格就是 bits-back 的全部秘密。",
+        "The numbers are round values picked to be easy to add; real models deal in hundreds or thousands of bits, but the bookkeeping has exactly the same shape. If the formulas are unfamiliar, that is fine: the “refund” cell in the bill is the whole trick of bits-back."),
+    })}
+    <h3 class="bb-h">${localized("① 一张图的账单", "① The bill for one image")}</h3>
+    <div class="ent-presets" role="group">${presets.map(([key, , , label]) => `<button type="button" class="ent-preset" data-bb-preset="${key}">${label}</button>`).join("")}</div>
+    <div class="lab-controls">
+      <label><span>${localized("能生成 x 的风格数 k", "Styles that can generate x, k")} <output data-out="k"></output></span>
+        <input type="range" data-bb-k min="0" max="3" value="2"></label>
+      <label><span>${localized("编码器 q(z|x) 在几种里均匀抽", "Encoder q(z|x) draws evenly among")} <output data-out="m"></output></span>
+        <input type="range" data-bb-m min="0" max="2" value="2"></label>
+    </div>
+    <div data-bb-bill></div>
+    <p class="ent-sum" data-bb-sum aria-live="polite"></p>
+    <h3 class="bb-h">${localized("② 编码一张图时比特栈的高度：BB-ANS 与 Bit-Swap", "② Height of the bit stack while coding one image: BB-ANS vs Bit-Swap")}</h3>
+    <p class="bb-note">${localized(
+      "多层潜变量 x → z₁ → z₂ → … ：每层“抽”（pop）一个 z 借走 6 bit，“放”（push）x 花 40 bit，放每层 z 花 9 bit。栈高度跌到 0 以下的部分，必须事先垫上比特（initial bits）。",
+      "A hierarchy x → z₁ → z₂ → …: each draw (pop) of a z borrows 6 bits, pushing x costs 40 bits, and pushing each layer's z costs 9 bits. Whatever the stack dips below 0 must be covered by bits put there beforehand (the initial bits).")}</p>
+    <div class="lab-controls"><label><span>${localized("潜变量层数 L", "Latent layers L")} <output data-out="L"></output></span>
+      <input type="range" data-bb-layers min="1" max="5" value="2"></label></div>
+    <div data-bb-stack></div>
+    ${legend([["#9c642e", localized("BB-ANS：先抽完所有层，再依次放回", "BB-ANS: draw every layer first, then push them back")], ["#4670a7", localized("Bit-Swap：抽一层，立刻放回下面一层", "Bit-Swap: draw a layer, then immediately push the one below")], ["#f6ecdd", localized("0 以下：必须预先垫的比特", "below 0: bits that must be there beforehand")]])}
+    <p class="explain" data-bb-explain></p>`;
+
+  const kIn = container.querySelector("[data-bb-k]"), mIn = container.querySelector("[data-bb-m]"), LIn = container.querySelector("[data-bb-layers]");
+
+  function bill() {
+    const lk = Number(kIn.value);
+    mIn.max = lk;
+    if (Number(mIn.value) > lk) mIn.value = lk;
+    const lm = Number(mIn.value), k = 2 ** lk, m = 2 ** lm;
+    container.querySelector("[data-out=k]").textContent = k + localized(" 种", "");
+    container.querySelector("[data-out=m]").textContent = m + localized(" 种", "");
+    const W = 600, l = 168, unit = (W - l - 70) / 13, h = 26;
+    const seg = (x, w, fill, text, light) => `<rect x="${l + x * unit}" y="0" width="${Math.max(w * unit - 1, 0)}" height="${h}" fill="${fill}" rx="3"/>` +
+      (w > 0.6 ? `<text x="${l + (x + w / 2) * unit}" y="17" text-anchor="middle" class="bb-seg${light ? " bb-light" : ""}">${text}</text>` : "");
+    const row = (y, label, body, total) => `<g transform="translate(0 ${y})"><text x="${l - 8}" y="17" text-anchor="end" class="ent-row">${label}</text>${body}` +
+      `<text x="${W - 4}" y="17" text-anchor="end" class="ent-total">${total} bit</text></g>`;
+    const refund = lm;
+    const svg = `<svg viewBox="0 0 ${W} 132" role="img" aria-label="${esc(localized("bits-back 账单", "bits-back bill"))}">
+      ${row(4, localized("先发 z 再发 x（不退款）", "Send z, then x (no refund)"), seg(0, PZ, "#4670a7", "z: 3", true) + seg(PZ, PX, "#9c642e", "x|z: 10", true), PZ + PX)}
+      ${row(48, "BB-ANS", seg(0, PZ, "#4670a7", "z: 3", true) + seg(PZ, PX, "#9c642e", "x|z: 10", true) +
+        (refund ? `<rect x="${l + (PZ + PX - refund) * unit}" y="0" width="${refund * unit - 1}" height="${h}" fill="url(#bb-hatch)" stroke="#9c642e" rx="3"/><text x="${l + (PZ + PX - refund / 2) * unit}" y="17" text-anchor="middle" class="bb-seg">−${refund}</text>` : ""), PZ + PX - refund)}
+      ${row(92, localized("理想：−log₂ p(x)", "Ideal: −log₂ p(x)"), `<rect x="${l}" y="0" width="${(PZ + PX - lk) * unit - 1}" height="${h}" fill="#d3efa8" stroke="#265d49" rx="3"/><text x="${l + (PZ + PX - lk) * unit / 2}" y="17" text-anchor="middle" class="bb-seg">${localized("p(x) = k/8 × 2⁻¹⁰", "p(x) = k/8 × 2⁻¹⁰")}</text>`, PZ + PX - lk)}
+      <defs><pattern id="bb-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fcfdfb"/><line x1="0" y1="0" x2="0" y2="6" stroke="#9c642e" stroke-width="2"/></pattern></defs></svg>`;
+    container.querySelector("[data-bb-bill]").innerHTML = svg;
+    const gap = lk - lm;
+    container.querySelector("[data-bb-sum]").innerHTML = localized(
+      `净码长 = 付 z ${PZ} + 付 x ${PX} − 退回 log₂${m} = ${refund} → <b>${PZ + PX - refund} bit</b> = −ELBO。理想 −log₂ p(x) = ${PZ + PX - lk} bit，差距 <b>${gap} bit</b> = KL(q(z|x) ‖ p(z|x))` + (gap ? "：编码器的后验比真实后验窄。" : "：q 等于真实后验，一点不浪费。"),
+      `Net length = pay z ${PZ} + pay x ${PX} − refund log₂${m} = ${refund} → <b>${PZ + PX - refund} bits</b> = −ELBO. The ideal −log₂ p(x) is ${PZ + PX - lk} bits; the gap of <b>${gap} bit${gap === 1 ? "" : "s"}</b> = KL(q(z|x) ‖ p(z|x))` + (gap ? ": the encoder's posterior is narrower than the true one." : ": q equals the true posterior, so nothing is wasted."));
+  }
+
+  function trace(L, swap) {
+    const ops = [];
+    if (!swap) {
+      for (let i = 1; i <= L; i++) ops.push(["−z" + sub(i), -6]);
+      ops.push(["+x", 40]);
+      for (let i = 1; i <= L; i++) ops.push(["+z" + sub(i), 9]);
+    } else {
+      ops.push(["−z₁", -6], ["+x", 40]);
+      for (let i = 2; i <= L; i++) ops.push(["−z" + sub(i), -6], ["+z" + sub(i - 1), 9]);
+      ops.push(["+z" + sub(L), 9]);
+    }
+    let h = 0; const pts = [0];
+    ops.forEach(([, d]) => pts.push(h += d));
+    return { ops, pts, dip: -Math.min(...pts) };
+  }
+  const sub = i => "₀₁₂₃₄₅₆₇₈₉"[i];
+
+  function stack() {
+    const L = Number(LIn.value);
+    container.querySelector("[data-out=L]").textContent = L;
+    const bb = trace(L, false), bs = trace(L, true);
+    const W = 600, H = 250, l = 44, r = 16, t = 16, b = 40, top = 40 + 3 * 5 + 10, bottom = -6 * 5 - 4;
+    const n = bb.ops.length, X = i => l + i * (W - l - r) / n, Y = v => t + (top - v) / (top - bottom) * (H - t - b);
+    const line = (tr, color, dy) => `<polyline fill="none" stroke="${color}" stroke-width="2.5" points="${tr.pts.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" ")}"/>` +
+      tr.pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${color}"/>`).join("") +
+      tr.ops.map(([name], i) => `<text x="${(X(i) + X(i + 1)) / 2}" y="${H - b + 14 + dy}" text-anchor="middle" class="bb-op" fill="${color}">${name}</text>`).join("");
+    const ticks = [-30, -20, -10, 0, 10, 20, 30, 40, 50, 60].filter(v => v >= bottom && v <= top)
+      .map(v => `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v ? "#e3e9e5" : "#53636a"}"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" class="ent-axis">${v}</text>`).join("");
+    const dipMark = (tr, color, label) => `<text x="${W - r}" y="${Y(-tr.dip) + 14}" text-anchor="end" class="bb-dip" fill="${color}">${label} ${tr.dip} bit</text><line x1="${l}" x2="${W - r}" y1="${Y(-tr.dip)}" y2="${Y(-tr.dip)}" stroke="${color}" stroke-dasharray="4 3"/>`;
+    container.querySelector("[data-bb-stack]").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(localized("比特栈高度随编码步骤变化", "Bit-stack height over the coding steps"))}">
+      <rect x="${l}" y="${Y(0)}" width="${W - l - r}" height="${Y(bottom) - Y(0)}" fill="#f6ecdd"/>${ticks}
+      ${dipMark(bb, "#9c642e", localized("BB-ANS 需预垫", "BB-ANS needs"))}${bs.dip !== bb.dip ? dipMark(bs, "#4670a7", localized("Bit-Swap 需预垫", "Bit-Swap needs")) : ""}
+      ${line(bb, "#9c642e", 0)}${line(bs, "#4670a7", 14)}
+      <text x="12" y="${t + 80}" transform="rotate(-90 12 ${t + 80})" text-anchor="middle" class="ent-axis">${localized("栈高度（bit，相对开始）", "stack height (bits, vs start)")}</text></svg>`;
+    const net = 40 + 3 * L;
+    container.querySelector("[data-bb-explain]").innerHTML = localized(
+      `两种顺序最后都净增 40 + ${L} × 9 − ${L} × 6 = <b>${net} bit</b>（就是 −ELBO），码长完全一样。区别在途中最低点：BB-ANS 要先垫 <b>${bb.dip} bit</b>（每层都要），Bit-Swap 只要 <b>${bs.dip} bit</b>（第一层）。对一串图像，只有第一张需要垫；但压单张图时，这些垫的比特就是纯粹的浪费，层数越多，Bit-Swap 省得越多。`,
+      `Both orders end with the same net growth, 40 + ${L} × 9 − ${L} × 6 = <b>${net} bits</b> (the −ELBO), so the code length is identical. What differs is the lowest point along the way: BB-ANS needs <b>${bb.dip} bits</b> up front (every layer's draw), Bit-Swap only <b>${bs.dip} bits</b> (the first layer's). For a sequence of images only the first one needs them, but when compressing a single image those bits are pure waste, and the more layers, the more Bit-Swap saves.`);
+  }
+
+  kIn.addEventListener("input", bill);
+  mIn.addEventListener("input", bill);
+  LIn.addEventListener("input", stack);
+  container.querySelectorAll("[data-bb-preset]").forEach(button => button.addEventListener("click", () => {
+    const [, k, m] = presets.find(([key]) => key === button.dataset.bbPreset);
+    kIn.value = k; mIn.max = k; mIn.value = m; bill();
+  }));
+  bill();
+  stack();
 }
 
 const predictorGuess = {
@@ -290,6 +494,7 @@ function residualBaseNote() {
 
 function siteLab(container, type, mini = false) {
   if (type === "entropy") return entropyLab(container);
+  if (type === "bitsback") return bitsBackLab(container);
 
   const toy = container.closest(".toy");
   const hostGuide = toy?.querySelector(".guide");

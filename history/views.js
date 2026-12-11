@@ -514,7 +514,7 @@ function showEntry(chapter) {
     const area = areaOf(p.id)?.area;
     return '<li data-track="' + chapterById(p.id).track + '"><a href="#method/' + p.id + '"><time>' + chapterById(p.id).year + "</time><b>" +
       named(p.id).name + "</b></a>" + (area ? '<small class="fam-area">' + pick(area.name) + "</small>" : "") +
-      (note ? "<span>" + (typeof note === "function" ? note() : say(note)) + "</span>" : "") + "</li>";
+      (note ? "<span>" + say(note) + "</span>" : "") + "</li>";
   };
   const family = `
     <section class="family" aria-label="${L("家族关系", "Family")}">
@@ -537,6 +537,8 @@ function showEntry(chapter) {
       ${section(L("关键想法", "The key idea"), "<p>" + say(entry.idea) + "</p>" +
         (entry.figure ? '<figure class="diagram entry-figure">' + entry.figure() + (entry.caption ? "<figcaption>" + say(entry.caption) + "</figcaption>" : "") + "</figure>" : ""))}
       ${section(L("它怎么工作", "How it works"), entry.how?.length ? '<ol class="how-steps">' + entry.how.map(step => "<li>" + say(step) + "</li>").join("") + "</ol>" : "")}
+      ${(entry.deep ?? []).map(d => '<section class="entry-deep" id="' + d.id + '"><h2>' + say(d.title) + "</h2>" + say(d.body) +
+        (d.figure ? '<figure class="diagram entry-figure">' + d.figure() + (d.caption ? "<figcaption>" + say(d.caption) + "</figcaption>" : "") + "</figure>" : "") + "</section>").join("")}
       ${section(L("代价与局限", "Trade-offs and limits"), entry.tradeoff ? "<p>" + say(entry.tradeoff) + "</p>" : "")}
       ${section(L("后来怎样", "What happened next"), entry.legacy ? "<p>" + say(entry.legacy) + "</p>" : "")}`
     : `

@@ -515,3 +515,38 @@ table.data tr.hit td { background: #edf6e5; }
 .fam-size { margin-left: 10px; border: 1px solid rgba(255,255,255,.3); background: transparent; color: #e3eee8; border-radius: 5px; padding: 0 8px; font: inherit; font-size: .78rem; font-weight: 500; cursor: pointer; vertical-align: 1px; }
 .fam-size:hover, .fam-size:focus-visible { background: rgba(255,255,255,.14); }
 @media (max-width: 600px) { .hist-tools, .hist-pick-label { width: 100%; } .hist-pick { width: 100%; } }
+
+/* Probability → bits lab and bits-back lab */
+.ent-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.ent-preset { border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 4px 13px; font-size: .88rem; }
+.ent-preset:hover { border-color: var(--green); color: var(--green); }
+.ent-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 18px; align-items: start; }
+.ent-grid figure { margin: 0; }
+.ent-grid figcaption, .bb-h { font-weight: 650; font-size: .93rem; margin-bottom: 6px; }
+.bb-h { margin-top: 22px; }
+.ent-grid svg, [data-bb-bill] svg, [data-bb-stack] svg { width: 100%; height: auto; display: block; }
+.ent-axis { font-size: 10.5px; fill: var(--muted); }
+.ent-dot { font-size: 11.5px; font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--white); stroke-width: 4px; }
+.ent-row { font-size: 12px; fill: var(--ink); }
+.ent-total { font-size: 12.5px; font-weight: 700; fill: var(--ink); font-family: var(--mono); }
+.ent-best { font-size: 11px; fill: #9c642e; font-weight: 650; }
+.ent-sum { font-family: var(--mono); font-size: .86rem; background: #eef3ef; border-radius: 7px; padding: 8px 11px; margin-top: 10px; }
+.bb-seg { font-size: 11.5px; font-weight: 650; fill: var(--ink); }
+.bb-seg.bb-light { fill: #fcfdfb; }
+.bb-op { font-size: 11px; font-weight: 650; }
+.bb-dip { font-size: 11px; font-weight: 700; }
+.bb-note { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+@media (max-width: 760px) { .ent-grid { grid-template-columns: 1fr; } }
+
+/* Math blocks in entry pages */
+.math { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-size: 1.08rem; background: #f1f5f2; border-left: 3px solid var(--green); border-radius: 0 8px 8px 0; padding: 10px 14px; margin: 12px 0; overflow-x: auto; line-height: 1.9; }
+.math .lbl { font-family: inherit; font-size: .8rem; color: var(--muted); display: block; line-height: 1.4; }
+.math .r { color: #4670a7; font-weight: 650; }
+.math .d { color: #9c642e; font-weight: 650; }
+.math .k { color: #265d49; font-weight: 650; }
+.entry-deep h3 { font-size: 1.02rem; margin: 18px 0 6px; }
+.entry-deep p + p { margin-top: 10px; }
+.entry-deep table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 12px 0; }
+.entry-deep th, .entry-deep td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
+.entry-deep th { background: #eef3ef; }
+.entry-deep .table-wrap { overflow-x: auto; }

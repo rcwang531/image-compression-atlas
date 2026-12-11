@@ -213,5 +213,6 @@ const englishLabLabels = {
   predict: ["Predicting from neighbors", "Switch PNG filters to see residuals and exact reconstruction."],
   wave: ["Wavelet decomposition and inversion", "Restore integer Haar coefficients scale by scale."],
   residual: ["Bounded-error reconstruction", "Adjust the tolerance and measure the worst reconstruction error."],
-  entropy: ["How probabilities become bits", "Adjust the two residual probabilities and compare fixed-length coding with entropy."],
+  entropy: ["How probabilities become bits", "Price 100 residuals by their probability and watch the total shrink; then make the model wrong and see the extra cost."],
+  bitsback: ["Borrow bits, give them back: BB-ANS and Bit-Swap", "The bits-back bill for one image, and how many bits must be on the stack up front with several latent layers."],
 };

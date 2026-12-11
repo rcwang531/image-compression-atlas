@@ -40,7 +40,8 @@ const labs = {
   predict: { title: "从邻居预测像素", method: "png", note: "切换 PNG 滤波器，观察残差和精确重建。" },
   wave: { title: "小波分解与逆变换", method: "lifting", note: "保留不同层数的整数 Haar 系数，观察细节怎样回来。" },
   residual: { title: "有界误差实验", method: "bai", note: "调整容差，测量重建中最坏的像素误差。" },
-  entropy: { title: "概率如何变成比特", method: "shannon", note: "改变两种残差的出现概率，比较固定长度和熵下界。" },
+  entropy: { title: "概率如何变成比特", method: "shannon", note: "给 100 个残差按概率定价，看总长度怎样变短；再让模型猜错，看多付多少。" },
+  bitsback: { title: "借比特再还：BB-ANS 与 Bit-Swap", method: "bits-back", note: "一张图的 bits-back 账单，以及多层潜变量时要预先垫多少比特。" },
 };
 
 const chapter = (id, year, name, track, lead, context, steps, lab, papers, example) =>
@@ -172,7 +173,7 @@ const chapters = [
   chapter("bits-back", 2019, "BB-ANS 与 Bit-Swap", "learned",
     "利用 ANS 回收潜变量编码中的部分比特，做精确压缩。",
     "BB-ANS 将潜变量模型和可逆熵编码结合。初始位用于从后验分布抽取潜变量，解码过程可以重建这部分位。Bit-Swap 改善了多层潜变量模型中的开销。",
-    ["从后验抽取潜变量", "编码数据和潜变量", "逆向解码并回收位"], "entropy",
+    ["从后验抽取潜变量", "编码数据和潜变量", "逆向解码并回收位"], "bitsback",
     [["Townsend 等 · Practical Lossless Compression with Latent Variables", "https://arxiv.org/abs/1901.04866"],
      ["Kingma 等 · Bit-Swap", "https://proceedings.mlr.press/v97/kingma19a.html"]]),
   chapter("srec", 2020, "SReC 超分辨率无损压缩", "learned",
