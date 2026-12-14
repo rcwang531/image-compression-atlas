@@ -37,8 +37,31 @@ function showModule(module) {
   const index = list.indexOf(module);
   const previous = list[index - 1];
   const next = list[index + 1];
-  const content = module.render();
   document.title = pick(module.title) + " · " + brand();
+  const pagerFor = (neighbor, label) => neighbor
+    ? "<div><span>" + label + '</span><a class="text-link" href="' + learnLink(neighbor.id) + '">' + pick(neighbor.title) + "</a></div>"
+    : "<div></div>";
+  // A module with its own page layout (the introduction's monitor) skips the lesson sections.
+  if (module.page) {
+    main.innerHTML = `
+      <article class="lesson lesson-wide" data-track="${module.track}">
+        <a class="text-link" href="#learn">${L("返回学习路径", "Back to the learning path")}</a>
+        <div class="chapter-meta">
+          <span class="path-num">${L("模块", "Module")} ${String(moduleNumber(module)).padStart(2, "0")}</span>
+          <span class="chip">${pick(parts[module.part])}</span>
+        </div>
+        <h1>${pick(module.title)}</h1>
+        <p class="lead">${pick(module.summary)}</p>
+        ${module.page()}
+        <nav class="chapter-nav" aria-label="${L("相邻模块", "Adjacent modules")}">
+          ${pagerFor(previous, L("上一个模块", "Previous module"))}
+          ${pagerFor(next, L("下一个模块", "Next module"))}
+        </nav>
+      </article>`;
+    module.mount?.(main.querySelector(".lesson"));
+    return;
+  }
+  const content = module.render();
 
   const needs = (module.needs ?? []).map(moduleById).filter(Boolean);
   const milestones = (module.milestones ?? []).map(id => chapters.find(chapter => chapter.id === id)).filter(Boolean);

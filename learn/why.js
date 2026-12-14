@@ -1,125 +1,248 @@
 "use strict";
 
-defineTerms({
-  bit: {
-    zh: ["比特 (bit)", "信息的最小单位，取 0 或 1。一个比特可以区分两种等可能的情况。"],
-    en: ["Bit", "The smallest unit of information, a 0 or a 1. One bit distinguishes between two equally likely cases."],
-  },
-  pixel: {
-    zh: ["像素", "图像网格中的一个小格子。彩色像素通常存三个 0–255 的数：红、绿、蓝（RGB）。"],
-    en: ["Pixel", "One small square in an image's grid. A color pixel usually stores three numbers from 0 to 255: red, green, and blue (RGB)."],
-  },
-  byte: {
-    zh: ["字节 (byte)", "8 个比特（bit），能表示 0–255 之间的一个整数。文件大小通常以字节计。"],
-    en: ["Byte", "Eight bits, enough to store one whole number from 0 to 255. File sizes are counted in bytes."],
-  },
-  "storage-units": {
-    zh: ["存储单位", "每级乘 1000：KB（千字节）→ MB（百万）→ GB（十亿）→ TB（万亿）→ PB → EB → ZB（10²¹ 字节）。本站用十进制单位。"],
-    en: ["Storage units", "Each step is ×1000: KB (thousand bytes) → MB (million) → GB (billion) → TB (trillion) → PB → EB → ZB (10²¹ bytes). This site uses decimal units.", "storage units"],
-  },
-  bandwidth: {
-    zh: ["带宽（码率）", "每秒能传多少比特，单位 bit/s。Mbit/s 是每秒一百万比特。注意是比特（b）不是字节（B）：1 字节 = 8 比特。"],
-    en: ["Bandwidth (bit rate)", "How many bits per second a link carries, in bit/s. Mbit/s means a million bits per second. Note bits (b), not bytes (B): one byte is 8 bits.", "bandwidth"],
-  },
-});
+/*
+ * Introduction · Why compress? — a storage-pressure monitor.
+ * Numbers, facts and dated news only. Every figure links to its source (checked 2026-12-14).
+ */
 
 (() => {
-  const PHOTO = { w: 4000, h: 3000 };          // a 12-megapixel phone photo
-  const UHD = { w: 3840, h: 2160, fps: 30 };   // a 4K video frame and frame rate
-  const STREAM_4K = 15e6;                      // Netflix's recommended speed for 4K, bit/s
-
-  const rawBytes = (w, h) => w * h * 3;        // 3 bytes per RGB pixel
-
-  // Human-readable decimal size: 36000000 -> "36 MB".
-  function size(bytes) {
-    const units = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB"];
-    let i = 0;
-    while (bytes >= 1000 && i < units.length - 1) { bytes /= 1000; i++; }
-    return (bytes >= 100 ? String(Math.round(bytes)) : bytes.toFixed(1).replace(/\.0$/, "")) + " " + units[i];
-  }
-  const grouped = n => Math.round(n).toLocaleString(L("zh-CN", "en-US"));
-
-  const kinds = {
-    photo: { w: 4000, h: 3000, name: ["手机照片（12 百万像素，4000 × 3000）", "Phone photo (12 megapixels, 4000 × 3000)"] },
-    big: { w: 8000, h: 6000, name: ["高像素照片（48 百万像素，8000 × 6000）", "High-res photo (48 megapixels, 8000 × 6000)"] },
-    frame: { w: 3840, h: 2160, name: ["4K 视频的一帧（3840 × 2160）", "One 4K video frame (3840 × 2160)"] },
+  // Sectors: "global" is neutral gray; the rest follow the categorical palette's fixed order (colors in style.css).
+  const sectors = {
+    global: ["全球总量", "Global totals"],
+    ai: ["AI 与机器学习", "AI & machine learning"],
+    climate: ["气象与气候", "Weather & climate"],
+    eo: ["遥感与对地观测", "Remote sensing"],
+    physics: ["物理与天文", "Physics & astronomy"],
+    life: ["生命科学", "Life sciences"],
+    web: ["网络、图书馆与个人云", "Web, libraries & consumer cloud"],
+    hardware: ["存储硬件市场", "Storage hardware market"],
   };
-  const counts = [1, 100, 1000, 10000, 100000];
-  const ratios = [
-    [1, ["不压缩（1:1）", "No compression (1:1)"]],
-    [10, ["约 10:1（日常 JPEG 的量级）", "About 10:1 (everyday JPEG territory)"]],
-    [400, ["约 400:1（4K 流媒体视频的量级）", "About 400:1 (4K streaming-video territory)"]],
-  ];
-  const PHONE = 128e9;
 
-  // [zh, en] pairs for the evidence list. Each item: date, claim, source name, url.
-  const evidence = [
-    {
-      head: ["1. 产生的数据远多于存得下的", "1. Far more data is created than is ever stored"],
-      items: [
-        { date: "2021-03", text: [
-          "IDC 统计：2020 年全世界新产生或复制了 64.2 ZB 数据，但不到 2% 被保存到了 2021 年（很多数据本来就是临时的，例如看完即弃的流媒体视频）。当年全球已装机的存储容量只有 6.7 ZB。",
-          "IDC: the world created or replicated 64.2 ZB of data in 2020, but less than 2% of it was kept into 2021 (much of it is temporary by nature, such as streamed video). The world's installed storage capacity that year was only 6.7 ZB."],
-          src: "IDC press release", url: "https://www.businesswire.com/news/home/20210324005175/en" },
-        { date: "2026-11", text: [
-          "IDC 估计 2026 年全世界会产生超过 274 ZB 的数据，而全球已装机的存储容量只有约 13 ZB。",
-          "IDC estimates that more than 274 ZB of data will be generated worldwide in 2026, while the world's installed storage capacity is only about 13 ZB."],
-          src: "IDC blog", url: "https://www.idc.com/resource-center/blog/beyond-the-prompt-the-hidden-data-and-storage-implications-of-generative-ai/" },
-      ],
-    },
-    {
-      head: ["2. 用户能感觉到：免费空间收紧", "2. Users feel it: free storage shrinks"],
-      items: [
-        { date: "2020-11", text: [
-          "Google Photos 宣布自 2021 年 6 月 1 日起取消“高质量”（即压缩后）照片的无限免费备份，新上传的照片计入 15 GB 免费空间。当时（2020 年）它存有超过 4 万亿张照片，每周新增 280 亿张照片和视频。",
-          "Google Photos announced that from 1 June 2021 free unlimited backup of “High quality” (compressed) photos would end and new uploads would count toward the free 15 GB. At the time (2020) it held more than 4 trillion photos, with 28 billion new photos and videos arriving every week."],
-          src: "Google blog", url: "https://blog.google/products/photos/storage-changes/" },
-      ],
-    },
-    {
-      head: ["3. 网络带宽：视频占了大头", "3. Bandwidth: video dominates"],
-      items: [
-        { date: "2026-11", text: [
-          "Ericsson 移动报告预计：到 2026 年底，视频将占全球移动数据流量的约 77%，超过四分之三。",
-          "Ericsson Mobility Report: video is expected to make up about 77% of all mobile data traffic by the end of 2026, more than three quarters."],
-          src: "Ericsson Mobility Report", url: "https://www.ericsson.com/en/reports-and-papers/mobility-report/dataforecasts/mobile-traffic-update" },
-        { date: L("查阅于 2026-12", "accessed 2026-12"), text: [
-          "Netflix 建议看 4K 视频的网速为 15 Mbit/s 或更高。上面算过：未压缩的 4K 视频需要大约 6000 Mbit/s。",
-          "Netflix recommends an internet speed of 15 Mbit/s or higher for 4K video. As computed above, uncompressed 4K video would need about 6,000 Mbit/s."],
-          src: "Netflix Help Center", url: "https://help.netflix.com/en/node/306" },
-      ],
-    },
-    {
-      head: ["4. 2026 年：AI 推动的数据中心需求订满了硬盘", "4. 2026: data-center demand, driven by AI, books up the drives"],
-      items: [
-        { date: "2026-01", text: [
-          "西部数据（Western Digital）CEO：在 2026 年 1 月的财报电话会（公司向投资者讲季度业绩的会议）上说，硬盘产能“2026 年基本已经卖完”；前五大客户中有三家签了长期合同，两家到 2027 年，一家到 2028 年。",
-          "Western Digital's CEO: on the January 2026 earnings call (a company's quarterly results briefing for investors), the company was “pretty much sold out for calendar ’26”. Three of its top five customers have long-term agreements, two running through 2027 and one through 2028."],
-          src: "Western Digital earnings call transcript", url: "https://www.fool.com/earnings/call-transcripts/2026/01/30/western-digital-wdc-q2-2026-earnings-transcript/" },
-        { date: "2026-07", text: [
-          "希捷（Seagate）CEO 在 2026 年 7 月 28 日的财报电话会上说：数据中心已占其硬盘出货容量的约 90%，大容量硬盘的绝大部分产能已经分配到 2028 年。",
-          "Seagate's CEO on the 28 July 2026 earnings call: data centers now take about 90% of the storage capacity it ships, and most of its high-capacity data-center drive output is already allocated through 2028."],
-          src: "Seagate earnings call transcript", url: "https://s24.q4cdn.com/101481333/files/doc_financials/2026/q4/STX-US-CORRECTED-TRANSCRIPT-Seagate-Technology-Holdings-PlcSTXUS-Q4-2026-Earnings-Call-28-ET-PM-27-07-2026-2026-07-27-0.pdf" },
-        { date: "2026-03", text: [
-          "TrendForce 在 2026 年 3 月预测：受 AI 服务器需求推动，闪存（固态硬盘 SSD 里的存储芯片）在 2026 年第一季度（1–3 月）的价格将比上一季度上涨 85–90%。",
-          "TrendForce, March 2026: driven by AI-server demand, flash-memory prices (the chips inside SSDs, solid-state drives) would rise 85–90% in the first quarter of 2026 (January–March) over the previous quarter."],
-          src: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20260303-12943.html" },
-        { date: "2026-11", text: [
-          "TrendForce 又预计 2027 年闪存供过于求、合同价（大客户与厂商直接谈定的批发价）开始下跌。所以闪存紧缺可能是暂时的；但数据增长不会停，压缩的价值也不会消失。",
-          "TrendForce then forecast oversupply and falling flash contract prices (what big buyers negotiate directly with manufacturers) in 2027. So the flash squeeze may be temporary; data growth, and the value of compression, are not."],
-          src: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20261119-13314.html" },
-      ],
-    },
-    {
-      head: ["5. 科学数据：一台望远镜一年数百 PB", "5. Science: one telescope, hundreds of PB a year"],
-      items: [
-        { date: L("查阅于 2026-12", "accessed 2026-12"), text: [
-          "平方公里阵列射电望远镜（SKA）每年将归档超过 700 PB 的数据，并分发到各成员国的 SKA 区域数据中心，供科学家使用。",
-          "The Square Kilometre Array radio telescope will archive more than 700 PB of data a year, distributed to SKA Regional Centres in its member countries for scientists to use."],
-          src: "SKA Observatory", url: "https://www.skao.int/en/explore/big-data" },
-      ],
-    },
+  const IDC26 = "https://www.idc.com/resource-center/blog/beyond-the-prompt-the-hidden-data-and-storage-implications-of-generative-ai/";
+  const SEAGATE26 = "https://s24.q4cdn.com/101481333/files/doc_financials/2026/q4/STX-US-CORRECTED-TRANSCRIPT-Seagate-Technology-Holdings-PlcSTXUS-Q4-2026-Earnings-Call-28-ET-PM-27-07-2026-2026-07-27-0.pdf";
+  const ECMWF26 = "https://www.ecmwf.int/en/about/media-centre/focus/2026/mars-exabyte-scale-meteorological-data";
+  const NASA26 = "https://www.earthdata.nasa.gov/about/data-metrics";
+  const IA26 = "https://www.digitalpreservation.gov/meetings/DSA2026/0117_jonah_edwards_ia_dsa_2026.pdf";
+  const RUBIN = "https://www6.slac.stanford.edu/news/2025-06-23-ever-changing-universe-revealed-first-imagery-nsf-doe-vera-c-rubin-observatory";
+  const CERN_TAPE = "https://home.cern/cern-hits-one-exabyte-stored-experimental-data-lhc/";
+
+  // Headline gauges.
+  const kpis = [
+    { value: "274.4 ZB", label: ["2026 年全球产生的数据", "Data generated worldwide, 2026"], src: "IDC · 2026-11", url: IDC26 },
+    { value: "≈13 ZB", label: ["2026 年全球已装机存储容量", "Installed storage capacity worldwide, 2026"], src: "IDC · 2026-11", url: IDC26 },
+    { value: "< 2%", label: ["2020 年产生的数据中留存到 2021 年的比例", "Share of 2020's data still stored in 2021"], src: "IDC · 2021-03",
+      url: "https://www.businesswire.com/news/home/20210324005175/en" },
+    { value: "2028", label: ["希捷大容量硬盘产能已分配到的年份", "Year Seagate's high-capacity drive output is allocated into"], src: "Seagate · 2026-07", url: SEAGATE26 },
+    { value: "+85–90%", label: ["2026 年一季度闪存价格环比涨幅（预测）", "Flash-memory price rise, Q1 2026 over Q4 2025 (forecast)"], src: "TrendForce · 2026-03",
+      url: "https://www.trendforce.com/presscenter/news/20260303-12943.html" },
+    { value: "77%", label: ["2026 年底视频占移动数据流量的比例", "Video's share of mobile data traffic, end of 2026"], src: "Ericsson · 2026-11",
+      url: "https://www.ericsson.com/en/reports-and-papers/mobility-report/dataforecasts/mobile-traffic-update" },
   ];
+
+  // Who holds the data: published archive sizes, in PB (1 PB = 1,000 TB).
+  const holdings = [
+    { pb: 1000, shown: "≈1 EB", sector: "climate", name: ["ECMWF 气象档案 MARS", "ECMWF weather archive (MARS)"], asOf: "2026-03", note: ["“艾字节级”", "“exabyte-scale”"], url: ECMWF26 },
+    { pb: 1000, shown: "1 EB", sector: "physics", name: ["CERN 大型强子对撞机实验数据", "CERN LHC experimental data"], asOf: "2025-12", note: ["约 60,000 盘磁带", "≈60,000 tapes"], url: CERN_TAPE },
+    { pb: 225.7, shown: "225.7 PB", sector: "eo", name: ["NASA 地球科学档案 EOSDIS", "NASA Earth science archive (EOSDIS)"], asOf: "2026-09", note: ["云上 152.1 PB", "152.1 PB in the cloud"], url: NASA26 },
+    { pb: 210, shown: "210 PB", sector: "web", name: ["互联网档案馆（去重后）", "Internet Archive (unique data)"], asOf: "2025-12", note: ["湾区数据中心原始容量超过 400 PB", "> 400 PB raw capacity (Bay Area)"], url: IA26 },
+    { pb: 125, shown: "> 125 PB", sector: "eo", name: ["Vantor（原 Maxar）卫星影像", "Vantor (ex-Maxar) satellite imagery"], asOf: "2026-02", note: ["1999 年至今", "since 1999"], url: "https://science.nasa.gov/science-research/earth-science/vantor-archive-imagery-added-to-satellite-data-explorer/" },
+    { pb: 123, shown: "123 PB", sector: "life", name: ["EMBL-EBI 生物数据", "EMBL-EBI biological data"], asOf: "2024-12", note: ["2024 年新增超过 16 PB", "> 16 PB deposited in 2024"], url: "https://academic.oup.com/nar/article/54/D1/D10/8322703" },
+    { pb: 78, shown: "78 PB", sector: "eo", name: ["哥白尼 Sentinel 卫星档案", "Copernicus Sentinel archive"], asOf: "2024-12", note: ["欧盟 / 欧空局", "EU / ESA"], url: "https://dataspace.copernicus.eu/node/2872" },
+    { pb: 60, shown: "60 PB", sector: "climate", name: ["NOAA 环境信息中心 NCEI", "NOAA NCEI environmental archive"], asOf: "2026-12", note: ["含备份", "with backup"], url: "https://ncei.noaa.gov/about" },
+    { pb: 43, shown: "> 43 PB", sector: "life", name: ["NCBI 测序数据库 SRA", "NCBI Sequence Read Archive"], asOf: "2021-05", note: ["DNA 测序数据", "DNA sequencing data"], url: "https://ncbiinsights.ncbi.nlm.nih.gov/2021/05/27/nih-open-access-cloud-sra/" },
+    { pb: 33.4, shown: "33.4 PB", sector: "web", name: ["美国国会图书馆数字保存库", "Library of Congress preservation store"], asOf: "2026-03", note: ["12.5 亿个对象", "1.25 billion objects"], url: "https://www.digitalpreservation.gov/meetings/DSA2026/0101_0102_watts_barr_DSA2026-LOC.pdf" },
+    { pb: 30, shown: "> 30 PB", sector: "ai", name: ["Hugging Face 模型与数据集仓库", "Hugging Face Hub"], asOf: "2024-11", note: ["模型与数据集", "models and datasets"], url: "https://huggingface.co/blog/from-files-to-chunks" },
+    { pb: 16, shown: "16 PB", sector: "climate", name: ["CMIP6 气候模式输出", "CMIP6 climate-model output"], asOf: "2025-11", note: ["IPCC 报告所用的模拟", "the runs behind IPCC reports"], url: "https://gmd.copernicus.org/articles/19/8977/2026/" },
+    { pb: 11.3, shown: "> 10 PiB", sector: "ai", name: ["Common Crawl 网页语料", "Common Crawl web corpus"], asOf: "2026-12", note: ["2019–23 年 47 个大模型中至少 64% 用它训练", "used by ≥ 64% of 47 LLMs studied (2019–23)"], url: "https://commoncrawl.org/about" },
+    { pb: 9, shown: "9 PB", sector: "climate", name: ["NCAR 研究数据档案 GDEX", "NCAR research data archive (GDEX)"], asOf: "2025-09", note: ["原 Research Data Archive", "formerly the Research Data Archive"], url: "https://commons.ucar.edu/discussion/a-major-milestone-for-nsf-ncar-the-gdex-transition-is-complete" },
+    { pb: 1.18, shown: "1.18 PB", sector: "web", name: ["维基共享资源（维基百科的媒体库）", "Wikimedia Commons (Wikipedia's media)"], asOf: "2026-12", note: ["1.51 亿个文件", "151 million files"], url: "https://commons.wikimedia.org/wiki/Special:MediaStatistics" },
+  ];
+
+  // How fast it fills: published intake rates, TB per day.
+  const intake = [
+    { tb: 4300, shown: "4,300 TB", sector: "web", name: ["Gmail + Drive + Google Photos", "Gmail + Drive + Google Photos"], asOf: "2020-11", url: "https://blog.google/products/photos/storage-policy-update/" },
+    { tb: 480, shown: "480 TB", sector: "climate", name: ["ECMWF 气象档案", "ECMWF weather archive"], asOf: "2026-03", url: ECMWF26 },
+    { tb: 174, shown: "174 TB", sector: "eo", name: ["NASA 地球科学档案", "NASA Earth science archive"], asOf: "2026-09", url: NASA26 },
+    { tb: 123, shown: "123 TB", sector: "web", name: ["互联网档案馆", "Internet Archive"], asOf: "2025", url: IA26 },
+    { tb: 80, shown: "80 TB", sector: "eo", name: ["NISAR 雷达卫星", "NISAR radar satellite"], asOf: "2025-07", url: "https://www.jpl.nasa.gov/press-kits/nisar/" },
+    { tb: 20, shown: "20 TB", sector: "physics", name: ["鲁宾天文台（每晚）", "Rubin Observatory (per night)"], asOf: "2025-06", url: RUBIN },
+  ];
+
+  // Dated news, oldest first. fig = the headline number.
+  const news = [
+    { date: "2018-11-01", sector: "web", org: "Flickr", fig: "1 TB → 1,000",
+      text: ["免费账户从 1 TB 空间改为最多 1,000 张照片；称存储数百亿张照片“贵得惊人”。", "Free accounts cut from 1 TB to 1,000 photos; storing tens of billions of photos called “staggeringly expensive”."],
+      url: "https://blog.flickr.net/en/2018/11/01/changing-flickr-free-accounts-1000-photos/" },
+    { date: "2019-04-10", sector: "physics", org: "Event Horizon Telescope", fig: "≈350 TB/day",
+      text: ["第一张黑洞照片：每台望远镜每天记录约 350 TB 到硬盘上，硬盘用飞机运回，因为比网络传输快得多。", "First black-hole image: each telescope recorded ≈350 TB a day to hard drives, which were flown home because that beat sending the data over the internet."],
+      url: "https://news.mit.edu/2019/mit-haystack-first-image-black-hole-0410" },
+    { date: "2020-02-24", sector: "life", org: "NIH / NCBI", fig: "> 14 PB",
+      text: ["测序数据库 SRA 全部迁到 Google Cloud 和 AWS，已迁移超过 14 PB。", "The Sequence Read Archive moved entirely to Google Cloud and AWS: more than 14 PB moved."],
+      url: "https://datascience.nih.gov/news/all-sra-data-now-available-in-the-cloud" },
+    { date: "2020-03-03", sector: "eo", org: "NASA OIG", fig: "32 → 247 PB",
+      text: ["NASA 监察长报告：地球科学档案将从 32 PB（2019 财年）涨到约 247 PB（2025 财年），云端下载费用可能被低估。", "NASA's Inspector General: the Earth science archive would grow from 32 PB (FY2019) to ≈247 PB (FY2025); cloud egress costs may be underestimated."],
+      url: "https://oig.nasa.gov/docs/IG-20-011.pdf" },
+    { date: "2020-11-11", sector: "web", org: "Google", fig: "4.3M GB/day",
+      text: ["Google Photos 结束无限免费备份（2021-06-01 生效）；Gmail、Drive、Photos 每天新增超过 430 万 GB。", "Google Photos ended unlimited free backup (from 2021-06-01); Gmail, Drive and Photos were taking in over 4.3 million GB a day."],
+      url: "https://blog.google/products/photos/storage-policy-update/" },
+    { date: "2021-02-17", sector: "web", org: "Google Workspace for Education", fig: "∞ → 100 TB",
+      text: ["学校和大学的无限免费存储改为每个机构共享 100 TB。", "Unlimited free storage for schools and universities replaced by 100 TB pooled per institution."],
+      url: "https://workspaceupdates.googleblog.com/2021/02/introducing-google-workspace-for-education.html" },
+    { date: "2021-03-24", sector: "global", org: "IDC", fig: "64.2 ZB · < 2%",
+      text: ["2020 年全球产生或复制 64.2 ZB 数据，不到 2% 留存到 2021 年；全球装机存储容量 6.7 ZB。", "64.2 ZB created or replicated in 2020; less than 2% kept into 2021; installed storage worldwide 6.7 ZB."],
+      url: "https://www.businesswire.com/news/home/20210324005175/en" },
+    { date: "2021-10-01", sector: "climate", org: "NCAR", fig: "> 93 PB",
+      text: ["NCAR 关停 HPSS 磁带档案（峰值超过 93 PB、3 亿个文件）；用户须在此前自行迁走数据。", "NCAR powered off its HPSS tape archive (peak >93 PB, 300 million files); users had to move their data off first."],
+      url: "https://cisl.ucar.edu/news/the-end-of-archive-ncar-powers-hpss" },
+    { date: "2021-10-13", sector: "eo", org: "NASA JPL", fig: "100 TB/day",
+      text: ["SWOT 和 NISAR 两颗卫星每天合计约 100 TB；JPL 机房装不下，数据改存云端。", "SWOT and NISAR would produce ≈100 TB a day combined; JPL lacked server space, so the data went to the cloud."],
+      url: "https://www.jpl.nasa.gov/news/nasa-turns-to-the-cloud-for-help-with-next-generation-earth-missions" },
+    { date: "2022-12-15", sector: "life", org: "NCBI", fig: "SRA Lite",
+      text: ["为降低存储成本，SRA 默认改为精简格式 SRA Lite（去掉逐碱基质量分数），原始提交文件改从冷存储提供。", "To cut storage costs, SRA switched its default to the smaller SRA Lite format (per-base quality scores dropped); original submitted files are served from cold storage."],
+      url: "https://ncbiinsights.ncbi.nlm.nih.gov/2022/12/15/sra-data-distribution/" },
+    { date: "2023-08-24", sector: "web", org: "Dropbox", fig: "∞ → 15 TB",
+      text: ["Advanced 套餐取消无限存储，改为 3 人共享 15 TB、每加 1 人 5 TB；部分用户曾用来挖 Chia 币和转售空间。", "Advanced plan ended unlimited storage: 15 TB for 3 licences plus 5 TB per extra licence; some users had been mining Chia or reselling space."],
+      url: "https://blog.dropbox.com/topics/product/updates-to-our-storage-policy-on-dropbox-advanced" },
+    { date: "2023-09-29", sector: "physics", org: "CERN", fig: "1 EB disk",
+      text: ["CERN 的 EOS 磁盘存储突破 1 EB（100 万 TB），用了 111,000 块设备。", "CERN's EOS disk storage passed 1 EB (one million TB) across 111,000 devices."],
+      url: "https://home.cern/exabyte-disk-storage-cern/" },
+    { date: "2024-06-05", sector: "life", org: "EMBL-EBI", fig: "100 PB",
+      text: ["FIRE 档案突破 100 PB：2012 年 1 PB，2016 年 10 PB，2018 年 20 PB。", "FIRE archive passed 100 PB: 1 PB in 2012, 10 PB in 2016, 20 PB in 2018."],
+      url: "https://www.ebi.ac.uk/about/news/technology-and-innovation/fire-archive-100-petabytes" },
+    { date: "2024-08-08", sector: "ai", org: "Hugging Face", fig: "12 PB",
+      text: ["收购 XetHub 以替换 Git LFS 存储后端；当时仓库有 12 PB、2.8 亿个文件。改 10 GB 文件里的一行，就要重传整整 10 GB。", "Acquired XetHub to replace its Git LFS backend; the Hub held 12 PB in 280 million files. Changing one row of a 10 GB file meant re-uploading all 10 GB."],
+      url: "https://huggingface.co/blog/xethub-joins-hf" },
+    { date: "2024-11-20", sector: "ai", org: "Hugging Face", fig: "> 30 PB",
+      text: ["仓库超过 30 PB；微调模型和检查点之间有 30–85% 的重复，计划按数据块去重。", "Hub passed 30 PB; fine-tuned models and checkpoints were 30–85% duplicate, so it planned chunk-level deduplication."],
+      url: "https://huggingface.co/blog/from-files-to-chunks" },
+    { date: "2024-12-10", sector: "ai", org: "Hugging Face", fig: "100 GB / 1 TB",
+      text: ["私有存储设上限：免费账户 100 GB，付费账户 1 TB，超出收费。", "Private storage capped: 100 GB for free accounts, 1 TB for paid accounts, billed above that."],
+      url: "https://huggingface.co/posts/julien-c/388331843225875" },
+    { date: "2025-02-19", sector: "web", org: "Twitch", fig: "100 h",
+      text: ["每个频道的精彩片段和上传视频限 100 小时，理由是存储成本高；超出部分自动删除观看最少的。", "Highlights and uploads capped at 100 hours per channel because storage is costly; least-viewed content over the cap deleted automatically."],
+      url: "https://techcrunch.com/2025/02/20/twitch-caps-streamers-storage-at-100-hours-of-highlights-and-uploads" },
+    { date: "2025-06-23", sector: "physics", org: "Vera C. Rubin Observatory", fig: "500 PB",
+      text: ["发布首批图像：10 年巡天每晚约 20 TB，总计约 500 PB。", "First images released: the 10-year survey will take ≈20 TB a night, ≈500 PB in total."],
+      url: RUBIN },
+    { date: "2025-07-15", sector: "ai", org: "Hugging Face", fig: "20 PB",
+      text: ["6 个月内把 50 万个仓库、约 20 PB 从 Git LFS 迁到 Xet；单个上传者就占 6.1 PB。", "Moved ≈20 PB in 500,000 repos from Git LFS to Xet in six months; a single uploader accounted for 6.1 PB."],
+      url: "https://huggingface.co/blog/migrating-the-hub-to-xet" },
+    { date: "2025-07-30", sector: "eo", org: "NASA–ISRO NISAR", fig: "≈100 PB",
+      text: ["NISAR 雷达卫星发射：每天约 80 TB，3 年主任务约 100 PB。", "NISAR radar satellite launched: ≈80 TB a day, ≈100 PB over its 3-year prime mission."],
+      url: "https://www.jpl.nasa.gov/press-kits/nisar/" },
+    { date: "2025-10-22", sector: "web", org: "Internet Archive", fig: "1 trillion",
+      text: ["互联网档案馆庆祝 Wayback Machine 存档网页突破 1 万亿个。", "The Internet Archive celebrated the Wayback Machine passing 1 trillion archived web pages."],
+      url: "https://blog.archive.org/2025/10/31/one-trillion-web-pages-archived-internet-archive-celebrates-a-civilization-scale-milestone/" },
+    { date: "2025-12-03", sector: "hardware", org: "Micron", fig: "29 years",
+      text: ["美光退出做了 29 年的 Crucial 消费级内存和 SSD 业务，产能转供数据中心，理由是 AI 带来的需求激增。", "Micron exited its 29-year-old Crucial consumer memory and SSD business to supply data centers, citing an AI-driven surge in demand."],
+      url: "https://micron.gcs-web.com/node/49841" },
+    { date: "2025-12-16", sector: "climate", org: "NCAR", fig: "NCAR",
+      text: ["白宫预算办公室宣布将拆分美国国家大气研究中心 NCAR；NSF 随后考虑把其怀俄明超算中心（Derecho 超算所在地）移交他方运营。", "The White House budget office announced it would break up NCAR; NSF then explored handing its Wyoming supercomputing center (home of Derecho) to another operator."],
+      url: "https://eos.org/research-and-developments/trump-administration-plans-to-break-up-ncar" },
+    { date: "2025-12-17", sector: "physics", org: "CERN", fig: "1 EB tape",
+      text: ["LHC 实验数据存满 1 EB，约 60,000 盘磁带；CERN 说这只是未来十年所需的十分之一。", "LHC data reached 1 EB on ≈60,000 tapes; CERN says that is only a tenth of what it must store in the next decade."],
+      url: CERN_TAPE },
+    { date: "2026-01-29", sector: "hardware", org: "Western Digital", fig: "Sold out 2026",
+      text: ["西部数据：2026 年产能“基本卖完”；当季出货 215 EB 硬盘，同比 +22%。", "Western Digital “pretty much sold out for calendar ’26”; shipped 215 EB of drives in the quarter, +22% year over year."],
+      url: "https://www.fool.com/earnings/call-transcripts/2026/01/30/western-digital-wdc-q2-2026-earnings-transcript/" },
+    { date: "2026-03-03", sector: "hardware", org: "TrendForce", fig: "+85–90%",
+      text: ["预测 2026 年一季度闪存价格环比上涨 85–90%：AI 服务器的 SSD 需求加上硬盘短缺。", "Forecast flash prices up 85–90% in Q1 2026 over the previous quarter: AI-server SSD demand plus the hard-drive shortage."],
+      url: "https://www.trendforce.com/presscenter/news/20260303-12943.html" },
+    { date: "2026-03-09", sector: "web", org: "Library of Congress", fig: "33.4 PB",
+      text: ["数字保存库 12.5 亿个对象、33.4 PB（单份），预计今后每年增长约 13%（目前 7%）；新建起步 40 PB 的磁带系统。", "Preservation store: 1.25 billion objects, 33.4 PB (one copy), growth projected at ≈13% a year (7% now); building a new tape system starting at 40 PB."],
+      url: "https://www.digitalpreservation.gov/meetings/DSA2026/0101_0102_watts_barr_DSA2026-LOC.pdf" },
+    { date: "2026-03-23", sector: "climate", org: "ECMWF", fig: "480 TB/day",
+      text: ["气象档案 MARS 达到艾字节级、6,700 亿个气象场，每天增长约 480 TB；整体复制到商业云“贵得无法承受”。", "MARS archive is exabyte-scale with 670 billion weather fields, growing ≈480 TB a day; replicating it in commercial cloud would be “prohibitively expensive”."],
+      url: ECMWF26 },
+    { date: "2026-06-01", sector: "climate", org: "UCAR / NCAR", fig: "Injunction",
+      text: ["联邦法官颁布初步禁令，暂停把 NCAR 怀俄明超算中心移交出 UCAR。", "A federal judge granted a preliminary injunction blocking transfer of the NCAR-Wyoming Supercomputing Center away from UCAR."],
+      url: "https://news.ucar.edu/133071/ucar-statement-order-granting-preliminary-injunction" },
+    { date: "2026-07-28", sector: "hardware", org: "Seagate", fig: "→ 2028",
+      text: ["希捷：数据中心占出货容量约 90%；大容量硬盘的绝大部分产能已分配到 2028 年。当季出货 218 EB，同比 +34%。", "Seagate: data centers take ≈90% of its shipped capacity; most high-capacity drive output allocated into 2028. Shipped 218 EB in the quarter, +34% year over year."],
+      url: SEAGATE26 },
+    { date: "2026-09-30", sector: "eo", org: "NASA EOSDIS", fig: "225.7 PB",
+      text: ["2026 财年地球科学档案 225.7 PB（云上 152.1 PB），平均每天增长 174 TB。", "FY2026 Earth science archive: 225.7 PB (152.1 PB in the cloud), growing 174 TB a day on average."],
+      url: NASA26 },
+    { date: "2026-11-09", sector: "global", org: "IDC", fig: "274.4 vs 13 ZB",
+      text: ["2026 年全球将产生超过 274.4 ZB 数据；装机存储容量约 13 ZB，2030 年超过 26 ZB。", "More than 274.4 ZB of data generated worldwide in 2026; installed storage ≈13 ZB, passing 26 ZB by 2030."],
+      url: IDC26 },
+  ];
+
+  const swatch = key => `<i class="mon-dot" data-sector="${key}" aria-hidden="true"></i>`;
+  const ext = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+
+  function bars(rows, value) {
+    const max = Math.max(...rows.map(value));
+    return `<ol class="mon-bars">${rows.map(row => `
+      <li data-sector="${row.sector}">
+        <span class="mon-name">${swatch(row.sector)}${ext(row.url, pick(row.name))}<small>${row.asOf}${row.note ? " · " + pick(row.note) : ""}</small></span>
+        <span class="mon-track"><span class="mon-fill" style="width:${Math.max(0.6, value(row) / max * 100).toFixed(2)}%"></span></span>
+        <b class="mon-value">${row.shown}</b>
+      </li>`).join("")}</ol>`;
+  }
+
+  function page() {
+    const share = 13 / 274.4 * 100;
+    let year = "";
+    const feed = news.map(item => {
+      const y = item.date.slice(0, 4);
+      const head = y !== year ? `<li class="mon-year">${(year = y)}</li>` : "";
+      return head + `<li class="mon-item" data-sector="${item.sector}">
+        <time>${item.date}</time>
+        <b class="mon-fig">${item.fig}</b>
+        <div><span class="mon-org">${swatch(item.sector)}<b>${esc(item.org)}</b> · ${pick(sectors[item.sector])}</span>
+          <p>${pick(item.text)} ${ext(item.url, L("来源", "Source"))}</p></div>
+      </li>`;
+    }).join("");
+    return `
+      <div class="monitor" data-monitor>
+        <p class="mon-stamp">${L("数据核对于 2026-12-14 · 每个数字都链接到原始来源", "Figures checked 2026-12-14 · every number links to its source")}</p>
+
+        <section class="mon-panel">
+          <h2>${L("全局读数", "Global readings")}</h2>
+          <div class="mon-kpis">${kpis.map(k => `
+            <a class="mon-kpi" href="${k.url}" target="_blank" rel="noopener"><b>${k.value}</b><span>${pick(k.label)}</span><small>${k.src}</small></a>`).join("")}
+          </div>
+          <div class="mon-meter">
+            <div class="mon-meter-head"><span>${L("装机存储 ÷ 当年产生的数据（2026）", "Installed storage ÷ data generated (2026)")}</span><b>13 / 274.4 ZB = ${share.toFixed(1)}%</b></div>
+            <div class="mon-meter-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${share.toFixed(1)}" aria-label="${L("装机存储占当年产生数据的比例", "Installed storage as a share of data generated")}"><span style="width:${share.toFixed(2)}%"></span></div>
+          </div>
+        </section>
+
+        <div class="mon-filters" role="group" aria-label="${L("按领域筛选", "Filter by sector")}">
+          <button type="button" aria-pressed="true" data-filter="all">${L("全部领域", "All sectors")}</button>
+          ${Object.keys(sectors).map(key => `<button type="button" aria-pressed="false" data-filter="${key}">${swatch(key)}${pick(sectors[key])}</button>`).join("")}
+        </div>
+
+        <section class="mon-panel">
+          <h2>${L("谁在分这块蛋糕：已公布的数据档案规模", "Who holds the cake: published archive sizes")}</h2>
+          <p class="mon-axis">PB · 1 PB = 1,000 TB · 1 EB = 1,000 PB</p>
+          ${bars(holdings, row => row.pb)}
+        </section>
+
+        <section class="mon-panel">
+          <h2>${L("灌入速度：每天新增的数据", "Fill rate: new data per day")}</h2>
+          <p class="mon-axis">TB / ${L("天", "day")}</p>
+          ${bars(intake, row => row.tb)}
+        </section>
+
+        <section class="mon-panel">
+          <h2>${L("即将到来", "Coming next")}</h2>
+          <ul class="mon-coming">
+            <li data-sector="physics">${swatch("physics")}<b>10×</b><span>${L("高亮度 LHC 的数据量是现在的 10 倍；CERN 现有 1 EB 只是未来十年所需的约 10%", "High-Luminosity LHC: 10× today's data; CERN's 1 EB is ≈10% of the next decade's need")}</span>${ext(CERN_TAPE, "CERN")}</li>
+            <li data-sector="physics">${swatch("physics")}<b>&gt; 700 PB / ${L("年", "yr")}</b><span>${L("平方公里阵列射电望远镜（SKA）每年归档量", "Square Kilometre Array, archived per year")}</span>${ext("https://www.skao.int/en/explore/big-data", "SKAO")}</li>
+            <li data-sector="physics">${swatch("physics")}<b>500 PB</b><span>${L("鲁宾天文台 10 年巡天总量", "Rubin Observatory, 10-year survey total")}</span>${ext(RUBIN, "SLAC")}</li>
+            <li data-sector="global">${swatch("global")}<b>&gt; 26 ZB</b><span>${L("2030 年全球装机存储容量（IDC 预测）", "Installed storage worldwide in 2030 (IDC forecast)")}</span>${ext(IDC26, "IDC")}</li>
+            <li data-sector="hardware">${swatch("hardware")}<b>2027</b><span>${L("TrendForce 预计闪存转为供过于求、价格下跌", "TrendForce expects flash oversupply and falling prices")}</span>${ext("https://www.trendforce.com/presscenter/news/20261119-13314.html", "TrendForce")}</li>
+          </ul>
+        </section>
+
+        <section class="mon-panel">
+          <h2>${L("新闻时间线", "News timeline")}</h2>
+          <ol class="mon-feed">${feed}</ol>
+        </section>
+      </div>`;
+  }
 
   registerModule({
     id: "why-compress",
@@ -128,153 +251,34 @@ defineTerms({
     track: "foundation",
     title: ["为什么要压缩？", "Why compress?"],
     summary: [
-      "未压缩的图像和视频大得惊人，而数据增长得比硬盘和网络都快。先算几笔账，再看最近的新闻。",
-      "Uncompressed images and video are startlingly large, and data grows faster than disks and networks. Do the arithmetic, then look at the recent news.",
+      "存储压力监控：数字、事实和新闻。",
+      "A storage-pressure monitor: numbers, facts and news.",
     ],
+    page,
 
     render() {
-      const photo = rawBytes(PHOTO.w, PHOTO.h);
-      const frame = rawBytes(UHD.w, UHD.h);
-      const videoBits = frame * 8 * UHD.fps;
-      return {
-        idea: `
-          <p>${L(
-            `一张数字图像是由${term("pixel")}组成的网格。彩色像素存三个 0–255 的数（红、绿、蓝），每个数正好占一个${term("byte")}，所以每个像素 3 字节。`,
-            `A digital image is a grid of ${term("pixel", "pixels")}. A color pixel stores three numbers from 0 to 255 (red, green, blue), and each number fits in exactly one ${term("byte")}, so every pixel costs 3 bytes.`)}</p>
-          ${note("example", "<p>" + L(
-            `一张 1200 万像素的手机照片是 4000 × 3000 = 12,000,000 个像素，乘 3 字节 = <b>${size(photo)}</b>（${term("storage-units", "存储单位")}见术语表）。一部 128 GB 的手机只能存约 ${grouped(Math.floor(PHONE / photo))} 张这样的原始照片。实际上手机存的是 JPEG（最常见的压缩照片格式），通常只有几 MB，能多存约十倍。`,
-            `A 12-megapixel phone photo has 4000 × 3000 = 12,000,000 pixels; times 3 bytes that is <b>${size(photo)}</b> (see ${term("storage-units")} in the glossary). A 128 GB phone could hold only about ${grouped(Math.floor(PHONE / photo))} such raw photos. Phones actually save JPEGs (the most common compressed photo format), usually a few MB each, so they hold roughly ten times as many.`) + "</p>")}
-          <p>${L(
-            `视频更夸张。4K 视频每帧 3840 × 2160 个像素，即 ${size(frame)}；每秒 30 帧，就是每秒 ${size(frame * UHD.fps)}，相当于 ${grouped(videoBits / 1e6)} Mbit/s 的${term("bandwidth")}。一部两小时的电影不压缩要 ${size(frame * UHD.fps * 7200)}。而 Netflix 建议的 4K 网速只有 15 Mbit/s：视频必须被压到原来的约 1/${grouped(videoBits / STREAM_4K)}。`,
-            `Video is worse. A 4K frame is 3840 × 2160 pixels, or ${size(frame)}; at 30 frames a second that is ${size(frame * UHD.fps)} every second, a ${term("bandwidth")} of ${grouped(videoBits / 1e6)} Mbit/s. A two-hour film would take ${size(frame * UHD.fps * 7200)} uncompressed. Netflix recommends only 15 Mbit/s for 4K, so the video has to shrink to about 1/${grouped(videoBits / STREAM_4K)} of its raw size.`)}</p>
-          ${note("key", "<p>" + L(
-            "压缩要解决的不是“硬盘满了”这么简单，而是一场赛跑：数据增长得比存储容量、网络带宽和预算都快。压缩 10 倍，就等于同样的硬盘多了 10 倍的空间，或者同一条网络在同样时间内能传 10 倍的图像。",
-            "Compression is not about one full disk. It is a race: data grows faster than storage capacity, network bandwidth, and budgets. Compressing 10× is like having 10× the disk space, or sending 10× as many images through the same link in the same time.") + "</p>")}
-          ${note("warn", "<p>" + L(
-            "“世界的存储快满了”是常见的夸张说法。更准确的说法是：绝大多数数据产生后根本没被保存下来，而 2026 年硬盘产能被 AI 推动的数据中心需求订满、闪存大幅涨价。",
-            "“The world's storage is almost full” is a common exaggeration. The accurate version: most data is never kept at all, and in 2026 hard-drive capacity was booked up by AI-driven data-center demand while flash prices soared.") + "</p>")}`,
-
-        play: `
-          <div class="toy" data-why-toy>
-            ${guide({
-              shows: L(
-                "选一种图像、一个数量和一个压缩比，看总共要多大，一部 128 GB 手机能装多少。",
-                "Pick a kind of image, how many, and a compression ratio, and see the total size and how many fit on a 128 GB phone."),
-              tries: [
-                {
-                  do: L("数量选 10,000 张（压缩保持“不压缩”）。", "Set the count to 10,000 (leave compression at No compression)."),
-                  set: { target: "[data-why-count]", value: "3" },
-                  see: L("一万张原始手机照片要 360 GB，128 GB 的手机装不下。", "Ten thousand raw phone photos take 360 GB: they do not fit on a 128 GB phone."),
-                },
-                {
-                  do: L("压缩改成约 10:1。", "Switch to about 10:1."),
-                  set: { target: "[data-why-ratio]", value: "10" },
-                  see: L("总量降到 36 GB，手机能装下约 35,500 张。", "The total drops to 36 GB, and the phone now holds about 35,500 photos."),
-                },
-                {
-                  do: L("图像换成“4K 视频的一帧”。", "Change the image to One 4K video frame."),
-                  set: { target: "[data-why-kind]", value: "frame" },
-                  see: L("每帧原始 24.9 MB；一万帧在 30 帧/秒下只有约 6 分钟视频。", "Each raw frame is 24.9 MB, and 10,000 frames is only about 6 minutes of video at 30 frames a second."),
-                },
-                {
-                  do: L("数量拖到 100,000。", "Drag the count to 100,000."),
-                  set: { target: "[data-why-count]", value: "4" },
-                  see: L("接着上一步（4K 帧、约 10:1）：不到一小时的 4K 视频仍要 249 GB；不压缩则是 2.5 TB。", "Continuing from the last step (4K frame, about 10:1): under an hour of 4K video still takes 249 GB, and 2.5 TB raw."),
-                },
-                {
-                  do: L("压缩换成约 400:1。", "Switch to about 400:1."),
-                  set: { target: "[data-why-ratio]", value: "400" },
-                  see: L("降到约 6 GB：这才是流媒体视频实际的量级。", "It drops to about 6 GB: the scale streaming video actually works at."),
-                },
-              ],
-              reassure: L("这里只是乘法：像素数 × 3 字节 × 数量 ÷ 压缩比。", "It's only multiplication: pixels × 3 bytes × count ÷ ratio."),
-            })}
-            <div class="toy-row">
-              <label><span>${L("图像", "Image")}</span><select data-why-kind>
-                ${Object.entries(kinds).map(([key, k]) => `<option value="${key}">${pick(k.name)}</option>`).join("")}
-              </select></label>
-              <label><span>${L("数量", "How many")} <output data-why-count-out></output></span>
-                <input type="range" min="0" max="${counts.length - 1}" value="2" step="1" data-why-count></label>
-              <label><span>${L("压缩", "Compression")}</span><select data-why-ratio>
-                ${ratios.map(([r, name]) => `<option value="${r}">${pick(name)}</option>`).join("")}
-              </select></label>
-            </div>
-            <div class="stat-row" data-why-stats aria-live="polite"></div>
-            <p class="toy-hint">${L(
-              "压缩比是近似量级：JPEG 的实际比值随画面和质量设置变化，约 10:1 是常见的高质量照片；视频还能利用相邻帧之间的相似性，所以压得更狠。",
-              "The ratios are rough orders of magnitude. A JPEG's actual ratio depends on the picture and the quality setting; about 10:1 is typical for a good-quality photo. Video also exploits how similar neighboring frames are, so it compresses much harder.")}</p>
-          </div>`,
-
-        buildTitle: L("现实中的压力：数据和新闻", "The pressure in practice: numbers and news"),
-        build: `
-          <p>${L(
-            "上面的乘法解释了单张图像为什么大。下面这些有出处的数据和新闻说明，为什么在整个世界的尺度上，压缩一直是必需的，而且在 2026 年变得更紧迫。",
-            "The multiplication above explains why one image is big. The sourced numbers and news below show why, at the scale of the whole world, compression has always been necessary, and why it became more pressing in 2026.")}</p>
-          ${evidence.map(group => `
-            <h3>${pick(group.head)}</h3>
-            <ul class="evidence">${group.items.map(item => `
-              <li><time>${item.date}</time><span>${pick(item.text)}
-                <a class="text-link" href="${item.url}" target="_blank" rel="noopener">${esc(item.src)}</a></span></li>`).join("")}
-            </ul>`).join("")}
-          ${note("example", "<p>" + L(
-            `把两条数据放在一起：如果 Google Photos 每周 280 亿次上传都是不压缩的 1200 万像素照片，每周就要 ${size(28e9 * photo)}，也就是十亿 GB。这只是一个服务一周的量。`,
-            `Put two numbers together: if Google Photos' 28 billion weekly uploads were all uncompressed 12-megapixel photos, they would need ${size(28e9 * photo)} a week, a billion GB, for one service in one week.`) + "</p>")}
-          <p>${L(
-            "接下来的模块讲压缩器如何做到这一点：先看几乎所有压缩器共用的流水线。",
-            "The next modules explain how compressors pull this off, starting with the pipeline that nearly all of them share.")}</p>`,
-
-        remember: [
-          L("一个 RGB 像素 3 字节；1200 万像素的照片不压缩是 36 MB。", "An RGB pixel is 3 bytes; a 12-megapixel photo is 36 MB uncompressed."),
-          L("4K 视频不压缩约 6000 Mbit/s，Netflix 建议的 4K 网速是 15 Mbit/s：差约 400 倍。", "Uncompressed 4K video is about 6,000 Mbit/s; Netflix recommends 15 Mbit/s for 4K, a gap of roughly 400×."),
-          L("产生的数据远多于被保存的：2020 年的新数据只有不到 2% 留到了 2021 年。", "Far more data is created than kept: less than 2% of the data created in 2020 was still stored in 2021."),
-          L("2026 年，AI 推动的数据中心需求订满了硬盘产能，闪存价格大涨。", "In 2026, AI-driven data-center demand booked up hard-drive capacity and sent flash prices soaring."),
-        ],
-        check: [
-          {
-            q: L("一张 2000 × 1000 的彩色（RGB）图像，不压缩有多大？", "How big is an uncompressed 2000 × 1000 color (RGB) image?"),
-            options: [L("2 MB", "2 MB"), L("6 MB", "6 MB"), L("48 MB", "48 MB")],
-            answer: 1,
-            why: L("2,000,000 个像素 × 3 字节 = 6,000,000 字节 = 6 MB。", "2,000,000 pixels × 3 bytes = 6,000,000 bytes = 6 MB."),
-            hint: L("每个像素存红、绿、蓝三个数，每个数 1 字节。", "Each pixel stores red, green and blue, one byte each."),
-          },
-          {
-            q: L("下面哪句话最准确？", "Which statement is most accurate?"),
-            options: [
-              L("世界上的硬盘已经存满了，所以需要压缩", "The world's disks are full, so we need compression"),
-              L("数据增长得比存储和带宽快，压缩让同样的硬盘和网络装下、传送更多", "Data grows faster than storage and bandwidth; compression lets the same disks and links hold and carry more"),
-              L("2026 年以后存储会变得免费，压缩就不重要了", "After 2026 storage will be free, so compression won't matter"),
-            ],
-            answer: 1,
-            why: L("大多数数据根本没被保存；存储和带宽始终有成本，压缩直接把这份成本除以压缩比。", "Most data is never kept, and storage and bandwidth always cost something; compression divides that cost by the ratio."),
-          },
-        ],
-      };
+      // The smoke test and the glossary scan read this.
+      return { idea: page() };
     },
 
     mount(root) {
-      const toy = root.querySelector("[data-why-toy]");
-      const kind = toy.querySelector("[data-why-kind]");
-      const count = toy.querySelector("[data-why-count]");
-      const ratio = toy.querySelector("[data-why-ratio]");
-      const draw = () => {
-        const k = kinds[kind.value];
-        const n = counts[Number(count.value)];
-        const r = Number(ratio.value);
-        const one = rawBytes(k.w, k.h);
-        const total = one * n / r;
-        const frame = kind.value === "frame";
-        toy.querySelector("[data-why-count-out]").textContent = grouped(n);
-        const stat = (label, value) => `<div class="stat"><span>${label}</span><b>${value}</b></div>`;
-        toy.querySelector("[data-why-stats]").innerHTML =
-          stat(frame ? L("每帧原始大小", "One frame, raw") : L("每张原始大小", "One photo, raw"), size(one)) +
-          stat(frame ? L("每帧压缩后", "One frame, compressed") : L("每张压缩后", "One photo, compressed"), size(one / r)) +
-          stat(r === 1 ? L("总计", "Total") : L("总计（压缩后）", "Total (compressed)"), size(total)) +
-          stat(L("128 GB 手机能装", "Fits on a 128 GB phone"), grouped(Math.floor(PHONE / (one / r))) + (kind.value === "frame" ? L(" 帧", " frames") : L(" 张", " photos"))) +
-          (kind.value === "frame" ? stat(L("相当于视频时长（30 帧/秒）", "As video at 30 frames/s"), (n < 1800 ? fmt(n / 30, n < 30 ? 2 : 1) + L(" 秒", " s") : Math.round(n / 30 / 60) + L(" 分钟", " min"))) : "");
-      };
-      [kind, count, ratio].forEach(el => el.addEventListener("input", draw));
-      [kind, ratio].forEach(el => el.addEventListener("change", draw));
-      draw();
+      const monitor = root.querySelector("[data-monitor]");
+      const buttons = [...monitor.querySelectorAll("[data-filter]")];
+      monitor.addEventListener("click", event => {
+        const button = event.target.closest("[data-filter]");
+        if (!button) return;
+        const key = button.dataset.filter;
+        buttons.forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+        monitor.querySelectorAll(".mon-bars li, .mon-item, .mon-coming li").forEach(el => {
+          el.hidden = key !== "all" && el.dataset.sector !== key;
+        });
+        // Hide a year heading when none of its items is shown.
+        monitor.querySelectorAll(".mon-year").forEach(yearEl => {
+          let next = yearEl.nextElementSibling, any = false;
+          while (next && !next.classList.contains("mon-year")) { if (!next.hidden) any = true; next = next.nextElementSibling; }
+          yearEl.hidden = !any;
+        });
+      });
     },
   });
 })();

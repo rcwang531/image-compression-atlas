@@ -5,6 +5,10 @@ defineTerms({
     zh: ["编解码器 (codec)", "编码器（encoder）与解码器（decoder）的合称：编码器把图像变成比特串，解码器把比特串变回图像。"],
     en: ["Codec", "Short for coder–decoder: the encoder turns an image into a string of bits, and the decoder turns those bits back into an image."],
   },
+  bit: {
+    zh: ["比特 (bit)", "信息的最小单位，取 0 或 1。一个比特可以区分两种等可能的情况。"],
+    en: ["Bit", "The smallest unit of information, a 0 or a 1. One bit distinguishes between two equally likely cases."],
+  },
   bitstream: {
     zh: ["码流 (bitstream)", "编码器输出的比特序列，也就是压缩后的文件内容。"],
     en: ["Bitstream", "The sequence of bits the encoder produces: the contents of the compressed file."],
