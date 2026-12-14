@@ -7,8 +7,10 @@ available in English and Simplified Chinese.
 [Open the live site](https://rcwang531.github.io/image-compression-atlas/) ·
 [Open the English edition](https://rcwang531.github.io/image-compression-atlas/?lang=en)
 
-The **learning path** teaches the building blocks of a codec in 13 modules,
-grouped into four parts: foundations (the pipeline, entropy, Huffman,
+The **learning path** opens with an introduction, "Why compress?", which
+works out how large uncompressed images and video are and collects sourced
+news on data growth and the 2026 storage shortage. It then teaches the
+building blocks of a codec in 14 modules, grouped into four parts: foundations (the pipeline, entropy, Huffman,
 arithmetic coding, ANS), the lossless toolbox (prediction, context modeling,
 LZ77), transforms and error control (DCT, quantization, wavelets,
 near-lossless), and learned compression. Every module page has the same

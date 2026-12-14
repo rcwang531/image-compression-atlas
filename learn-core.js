@@ -11,6 +11,7 @@ const modules = [];
 const glossary = {};
 
 const parts = {
+  intro: ["引言", "Introduction"],
   foundations: ["第一部分 · 基础：信息与编码", "Part I · Foundations: information and codes"],
   lossless: ["第二部分 · 无损工具箱：利用规律", "Part II · The lossless toolbox: exploiting structure"],
   lossy: ["第三部分 · 变换、量化与误差控制", "Part III · Transforms, quantization, and error control"],

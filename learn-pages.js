@@ -65,7 +65,7 @@ function showModule(module) {
         '<a class="text-link" href="' + learnLink(m.id) + '">' + String(moduleNumber(m)).padStart(2, "0") + " · " + pick(m.title) + "</a>").join(L("、", ", ")) + "</p>" : ""}
       ${section(num(), L("直觉", "Intuition"), content.idea)}
       ${section(content.play ? num() : 0, L("动手试试", "Try it"), content.play)}
-      ${section(content.build ? num() : 0, L("它是怎么构建的", "How it is built"), content.build)}
+      ${section(content.build ? num() : 0, content.buildTitle ?? L("它是怎么构建的", "How it is built"), content.build)}
       ${section(num(), L("记住这些", "What to remember"), remember)}
       ${milestones.length ? section(num(), L("在历史上出现在哪里", "Where it appears in history"),
         '<ul class="module-links">' + milestones.map(item => {
