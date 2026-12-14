@@ -136,6 +136,200 @@ defineTerms({
     return `<svg class="chart tr-plot" viewBox="0 0 ${W} ${W}" role="img" aria-label="${L("像素对散点图与树的划分", "Scatter of pixel pairs and the tree's boxes")}">${svg}</svg>`;
   }
 
+  /* ---------- The shared equation, read through three lenses ---------- */
+
+  // A smooth row of 33 pixels with 4 gray levels (0 = dark … 3 = light).
+  // Each of the last 32 pixels is a sample x; its left neighbor is the pixel before it.
+  const ROW = [0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 2, 2, 1, 1, 1, 0, 0, 0, 0, 1, 2, 3, 3, 3, 2, 1, 1, 0, 0];
+  const samples = ROW.slice(1).map((x, i) => ({ x, left: ROW[i], pos: i }));
+  const LEVEL_GRAY = [38, 105, 172, 236];
+
+  // Candidate questions C. kind: "none" (ask nothing), "context" (uses only what is
+  // already known: the left neighbor or the position), "self" (looks at x itself).
+  const questions = [
+    { id: "none", kind: "none", ask: ["不提问", "Ask nothing"], f: () => "—" },
+    { id: "leftDark", kind: "context", ask: ["左邻居是暗的（0–1）吗？", "Is the left neighbor dark (0–1)?"], f: s => s.left <= 1 ? L("是", "yes") : L("否", "no") },
+    { id: "leftLevel", kind: "context", ask: ["左邻居是几级？", "What level is the left neighbor?"], f: s => String(s.left) },
+    { id: "half", kind: "context", ask: ["在前半段吗？", "Is it in the first half?"], f: s => s.pos < 16 ? L("前", "1st") : L("后", "2nd") },
+    { id: "selfBright", kind: "self", ask: ["这个像素是亮的（2–3）吗？", "Is this pixel light (2–3)?"], f: s => s.x >= 2 ? L("是", "yes") : L("否", "no") },
+    { id: "selfLevel", kind: "self", ask: ["这个像素是几级？", "What level is this pixel?"], f: s => String(s.x) },
+  ];
+
+  const H = counts => {
+    const n = counts.reduce((a, b) => a + b, 0);
+    return n ? -counts.reduce((t, c) => t + (c ? c / n * Math.log2(c / n) : 0), 0) : 0;
+  };
+  const levelCounts = list => [0, 1, 2, 3].map(v => list.filter(s => s.x === v).length);
+
+  function measure(question) {
+    const groups = new Map();
+    for (const s of samples) {
+      const a = question.f(s);
+      if (!groups.has(a)) groups.set(a, []);
+      groups.get(a).push(s);
+    }
+    const n = samples.length;
+    const hx = H(levelCounts(samples));
+    const rows = [...groups].map(([answer, list]) => ({ answer, n: list.length, counts: levelCounts(list), h: H(levelCounts(list)) }));
+    const hxc = rows.reduce((t, r) => t + r.n / n * r.h, 0);
+    const hc = H(rows.map(r => r.n));
+    return { hx, hxc, gain: hx - hxc, hc, rows };
+  }
+
+  // The three lenses: what X and C are, who may compute C, and which part is the bill.
+  const lenses = {
+    code: {
+      name: ["压缩（香农）", "Compression (Shannon)"],
+      allowed: kind => kind !== "self",
+      lock: ["解码器还没有这个像素，没法回答关于它自己的问题。", "The decoder doesn't have this pixel yet, so it can't answer a question about it."],
+      part: ["上下文模型", "context model"],
+      blue: ["上下文省下的比特", "bits the context saves"],
+      sand: ["每个像素要付的比特（文件大小）", "bits paid per pixel (the file size)"],
+      verdict: m => L(
+        `文件 ≈ ${fmt(m.hxc, 2)} 比特/像素 × 32 = ${fmt(m.hxc * 32, 1)} 比特（不用上下文是 ${fmt(m.hx * 32, 1)}；假设解码器已知每个答案下的概率表）。`,
+        `File ≈ ${fmt(m.hxc, 2)} bits/pixel × 32 = ${fmt(m.hxc * 32, 1)} bits (${fmt(m.hx * 32, 1)} without context), if the decoder already knows each answer's probability table.`),
+    },
+    tree: {
+      name: ["决策树", "Decision tree"],
+      allowed: kind => kind !== "self",
+      lock: ["这就是要预测的标签本身：拿它当问题等于偷看答案。", "That is the label you are predicting: using it as a question is peeking at the answer."],
+      part: ["分裂节点", "split node"],
+      blue: ["这一刀的信息增益", "information gain of this split"],
+      sand: ["叶子里剩下的不纯度", "impurity left in the leaves"],
+      verdict: m => L(
+        `信息增益 = ${fmt(m.gain, 2)} 比特。树会在所有候选问题里挑增益最大的那个；每个答案变成一片叶子，存 p(X | 答案)。`,
+        `Information gain = ${fmt(m.gain, 2)} bits. The tree keeps whichever candidate has the largest gain; each answer becomes a leaf storing p(X | answer).`),
+    },
+    ae: {
+      name: ["自编码器", "Autoencoder"],
+      allowed: kind => kind !== "context",
+      lock: ["编码器只看这个像素 x 本身；邻居和位置都不是它的输入。", "The encoder sees only this pixel x; neighbors and position are not its input."],
+      part: ["瓶颈代码 z", "bottleneck code z"],
+      blue: ["代码 z 带走的信息 = 要发送的码率 H(z)", "information the code z carries = the rate H(z) you send"],
+      sand: ["解码器无法确定的部分（以比特衡量的失真）", "what the decoder cannot pin down (distortion, measured in bits)"],
+      verdict: m => L(
+        `发送 H(z) = ${fmt(m.hc, 2)} 比特/像素；丢掉 H(X|z) = ${fmt(m.hxc, 2)} 比特/像素。z 由 x 算出，所以 H(z) = I(X;z)：发多少，带走多少。`,
+        `Send H(z) = ${fmt(m.hc, 2)} bits/pixel; lose H(X|z) = ${fmt(m.hxc, 2)} bits/pixel. z is computed from x, so H(z) = I(X;z): every bit you send is a bit of x.`),
+    },
+  };
+
+  // One bar: H(X) split into I(X;C) (blue) and H(X|C) (sand).
+  function bar(m, lens) {
+    const Wb = 620, Hb = 66, x0 = 0, scale = (Wb - 2) / 2; // 2 bits = full width
+    const wI = m.gain * scale, wR = m.hxc * scale;
+    const gap = wI > 0.5 && wR > 0.5 ? 2 : 0;
+    let s = `<rect x="${x0}" y="8" width="${(2 * scale).toFixed(1)}" height="30" rx="5" class="eq-track"/>`;
+    if (wI > 0.5) s += `<rect x="${x0}" y="8" width="${Math.max(0, wI - gap / 2).toFixed(1)}" height="30" rx="4" class="eq-blue"/>`;
+    if (wR > 0.5) s += `<rect x="${(x0 + wI + gap / 2).toFixed(1)}" y="8" width="${Math.max(0, wR - gap / 2).toFixed(1)}" height="30" rx="4" class="eq-sand"/>`;
+    s += `<line x1="${(m.hx * scale).toFixed(1)}" y1="2" x2="${(m.hx * scale).toFixed(1)}" y2="44" class="eq-mark"/>`;
+    s += `<text x="${(m.hx * scale - 4).toFixed(1)}" y="58" class="eq-tick" text-anchor="end">H(X) = ${fmt(m.hx, 2)} ${L("比特", "bits")}</text>`;
+    s += `<text x="2" y="58" class="eq-tick">0</text>`;
+    return `<svg class="eq-bar" viewBox="0 0 ${Wb} ${Hb}" role="img" aria-label="H(X) = I(X;C) + H(X|C)">${s}</svg>
+      <div class="eq-legend">
+        <span><i class="eq-swatch eq-blue"></i><b>I(X;C) = ${fmt(m.gain, 2)}</b> · ${pick(lens.blue)}</span>
+        <span><i class="eq-swatch eq-sand"></i><b>H(X|C) = ${fmt(m.hxc, 2)}</b> · ${pick(lens.sand)}</span>
+      </div>`;
+  }
+
+  // A small pipeline diagram for a lens card, with one stage highlighted.
+  const pipe = (stages, hot) => `<div class="lens-pipe">${stages.map((st, i) =>
+    `<span class="${i === hot ? "hot" : ""}">${st}</span>`).join("<em>→</em>")}</div>`;
+
+  const STYLE = `<style>
+    .eq-hero { margin: 8px 0 18px; padding: 18px 20px; border-radius: 12px; background: #f1f5f2; text-align: center; }
+    .eq-hero .eq-main { font: 400 clamp(1.25rem, 3.4vw, 2rem)/1.5 "STIX Two Math", "Cambria Math", Georgia, serif; }
+    .eq-hero .eq-main b { font-weight: 600; padding: 0 .12em; border-radius: 4px; }
+    .eq-hero .t { color: #182530; }
+    .eq-hero .i { background: #d6e4f5; color: #1b4f8a; }
+    .eq-hero .r { background: #f2e4d3; color: #7a4a1c; }
+    .eq-hero .eq-words { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 26px; margin-top: 8px; font-size: .9rem; color: var(--muted); }
+    .eq-hero .eq-words span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+    .lens-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+    @media (max-width: 760px) { .lens-cards { grid-template-columns: 1fr; } }
+    .lens-card { border: 1px solid var(--line); border-radius: 12px; background: var(--white); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .lens-card h3 { margin: 0; font-size: 1.02rem; }
+    .lens-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: .88rem; }
+    .lens-card dt { color: var(--muted); white-space: nowrap; }
+    .lens-card dd { margin: 0; }
+    .lens-card .goal { margin-top: auto; padding: 8px 10px; border-radius: 8px; background: #f1f5f2; font: 600 .95rem/1.5 "STIX Two Math", "Cambria Math", Georgia, serif; text-align: center; }
+    .lens-pipe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .78rem; }
+    .lens-pipe span { padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+    .lens-pipe span.hot { border-color: #1b4f8a; background: #d6e4f5; font-weight: 650; }
+    .lens-pipe em { font-style: normal; color: var(--muted); }
+    .eq-bar { width: 100%; max-width: 640px; height: auto; display: block; }
+    .eq-track { fill: #eef1ef; }
+    .eq-blue { fill: #4670a7; background: #4670a7; }
+    .eq-sand { fill: #d9b48c; background: #d9b48c; }
+    .eq-mark { stroke: #182530; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .eq-tick { font: 11px var(--mono); fill: var(--muted); }
+    .eq-legend { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; font-size: .9rem; }
+    .eq-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+    .eq-strip { display: flex; gap: 2px; flex-wrap: wrap; margin: 8px 0; }
+    .eq-strip span { width: 26px; display: flex; flex-direction: column; align-items: center; font: 10px/1.3 var(--mono); color: var(--muted); }
+    .eq-strip i { width: 26px; height: 22px; border-radius: 3px; display: grid; place-items: center; font-style: normal; font-weight: 650; font-size: 11px; }
+    .eq-q { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .eq-q button { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; background: var(--white); font: inherit; font-size: .86rem; cursor: pointer; color: var(--ink); }
+    .eq-q button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--white); }
+    .eq-q button.locked { color: #9aa4a8; border-style: dashed; }
+    .eq-q button.locked::before { content: "🔒 "; }
+    .eq-verdict { font-weight: 600; margin: 4px 0 10px; }
+    .eq-lock { color: #8a4b12; font-size: .9rem; min-height: 1.3em; }
+    .od-img { display: inline-flex; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; margin: 2px 2px 0 0; vertical-align: middle; }
+    .od-img i { width: 14px; height: 14px; border-radius: 2px; }
+    .od-grid { display: grid; grid-template-columns: auto 1fr; gap: 14px 24px; margin: 6px 0 4px; font-size: .9rem; }
+    .od-note { color: var(--muted); }
+    .od-bar { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: #eef1ef; }
+    .od-bar span { display: block; height: 100%; border-radius: 3px; background: #4670a7; }
+  </style>`;
+
+  /* ---------- Lossless + overfitting: what does the decoder already know? ---------- */
+
+  // Tiny images: 4 pixels, 4 gray levels each, so 8 bits raw (256 possible images).
+  const GALLERY = [[0, 0, 1, 1], [1, 1, 1, 1], [2, 2, 3, 3], [3, 3, 2, 2], [0, 1, 2, 3], [3, 2, 1, 0], [1, 2, 2, 1], [2, 1, 1, 2]];
+  const TARGETS = [
+    { img: GALLERY[0], name: ["图 1（背过的那张）", "Image 1 (the memorized one)"] },
+    { img: GALLERY[4], name: ["图 5（在 8 张里）", "Image 5 (one of the 8)"] },
+    { img: [1, 1, 2, 2], name: ["没见过的平滑图", "A new smooth image"] },
+    { img: [3, 0, 3, 0], name: ["没见过的噪声图", "A new noisy image"] },
+  ];
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  // The "rule" decoder: neighbors are alike. p(next | prev) ∝ weight of |difference|.
+  const WEIGHT = [6, 3, 1, 0.5];
+  const ruleBits = img => img.reduce((bits, v, i) => {
+    if (i === 0) return bits + 2; // first pixel: 4 equally likely levels
+    const prev = img[i - 1];
+    const total = [0, 1, 2, 3].reduce((t, u) => t + WEIGHT[Math.abs(u - prev)], 0);
+    return bits - Math.log2(WEIGHT[Math.abs(v - prev)] / total);
+  }, 0);
+
+  // What each decoder stores, and how many bits z needs for a target (null = cannot do it).
+  const decoders = {
+    one: {
+      name: ["背下 1 张图", "Memorized 1 image"],
+      stores: ["1 张图 = 8 比特", "1 image = 8 bits"], storeBits: 8,
+      z: img => same(img, GALLERY[0]) ? 0 : null,
+      job: ["解码器只会输出这一张图，对它来说毫无意外，所以“关键信息”= 0 比特：z 是空的，编码器没东西可提取。不是编码器坏了：什么算“关键信息”，由解码器已经知道什么决定，而这张图已全部搬进了解码器。", "The decoder can only output this image, so to it the image holds no surprise and the “key information” is 0 bits: z is empty and the encoder has nothing to extract. The encoder is not broken. What counts as key information depends on what the decoder already knows, and this whole image has moved into the decoder."],
+    },
+    eight: {
+      name: ["背下 8 张图", "Memorized 8 images"],
+      stores: ["8 张图 = 64 比特", "8 images = 64 bits"], storeBits: 64,
+      z: img => GALLERY.some(g => same(g, img)) ? 3 : null,
+      job: ["只需说“是第几张”：log₂ 8 = 3 比特的编号。", "Just say which one: a log₂ 8 = 3-bit index."],
+    },
+    rule: {
+      name: ["学会规律“邻居相似”", "Learned the rule “neighbors are alike”"],
+      stores: ["一条规律：4 个权重（很小，只付一次，所有图共用）", "One rule: 4 weights (small, paid once, shared by every image)"], storeBits: null,
+      z: img => ruleBits(img),
+      job: ["说出“哪里出乎意料”：可预测的变化便宜，意外的跳变贵。对任何图都能用；规律越准，z 越短。", "Say what is surprising: predictable changes are cheap, surprising jumps are expensive. Works for any image; the better the rule predicts it, the shorter z is."],
+    },
+    none: {
+      name: ["什么都不知道", "Knows nothing"],
+      stores: ["0 比特（什么都没存）", "0 bits (stores nothing)"], storeBits: 0,
+      z: () => 8,
+      job: ["每个像素都要原样发：8 比特。", "Every pixel must be sent as is: 8 bits."],
+    },
+  };
+
   registerModule({
     id: "trees",
     part: "learned",
@@ -143,85 +337,161 @@ defineTerms({
     track: "learned",
     title: ["熵、决策树与自编码器", "Entropy, decision trees and autoencoders"],
     summary: [
-      "同一个问题——“问什么最能减少不确定性？”——同时撑起了香农的熵、决策树的分裂准则和自编码器的瓶颈。",
-      "One question, “what should I ask to remove the most uncertainty?”, sits under Shannon's entropy, the decision tree's splitting rule, and the autoencoder's bottleneck.",
+      "一个等式，三种用法：H(X) = I(X;C) + H(X|C)。",
+      "One equation, three jobs: H(X) = I(X;C) + H(X|C).",
     ],
     needs: ["entropy", "context", "quantization", "learned"],
     milestones: ["calic", "jpeg-xl", "vae", "balle-2017"],
 
     render() {
       return {
-        idea: `
+        idea: `${STYLE}
+          <div class="eq-hero">
+            <div class="eq-main"><b class="t">H(X)</b> = <b class="i">I(X; C)</b> + <b class="r">H(X | C)</b></div>
+            <div class="eq-words">
+              <span style="--c:#9aa4a8">${L("X 的全部不确定性", "all the uncertainty in X")}</span>
+              <span style="--c:#4670a7">${L("问题 C 告诉你的", "what question C tells you")}</span>
+              <span style="--c:#d9b48c">${L("问完还剩的", "what is still unknown")}</span>
+            </div>
+          </div>
           <p>${L(
-            `${term("entropy")} H(X) 大致是“还不知道 X 时，平均最少要问几个是/否问题才能确定它”（概率都是 ½ 的幂时恰好相等，否则最多差 1 个问题，见 Huffman 模块），单位是比特。如果先知道另一件事 C（例如左边邻居的值），剩下的不确定性就是${term("conditional-entropy")} H(X|C)，它不会比 H(X) 大。两者之差就是${term("information-gain")}：`,
-            `${term("entropy", "Entropy")} H(X) is, roughly, the fewest yes/no questions needed on average to pin down X when you know nothing yet (exactly, when all probabilities are powers of ½; otherwise within one question, as in the Huffman module), measured in bits. If you first learn something else, C (say, the value of the left neighbor), the uncertainty left is the ${term("conditional-entropy")} H(X|C), which is never larger than H(X). The difference is the ${term("information-gain")}:`)}</p>
-          <div class="math"><span class="lbl">${L(`问了 C 之后省下的比特 = X 与 C 的${term("mutual-information")}`, `Bits saved by asking C = the ${term("mutual-information")} of X and C`)}</span>
-            IG(C) = H(X) − H(X|C) = I(X; C) &nbsp;≥ 0, &nbsp;&nbsp; H(X|C) = Σ<sub>c</sub> p(c) · H(X | C = c)</div>
-          <p>${L(
-            `这一个式子在三个地方出现，只是“X”和“C”换了名字。`,
-            `This one equation shows up in three places; only the names of X and C change.`)}</p>
-
-          <h3>${L("1. 决策树：一次挑一个最省比特的问题", "1. Decision trees: ask the question that saves the most bits")}</h3>
-          <p>${L(
-            `${term("decision-tree")}把输入按一串是/否问题分到叶子里。分类树根据输入的若干“特征”（测得的属性）预测一个类别，即“标签” Y（例如“边缘”或“平坦”）。它生长时（经典算法 ID3 正是如此；后继的 C4.5 会把增益除以问题本身答案的熵，免得偏爱答案很多的问题），在每个节点试遍候选问题，选<b>信息增益最大</b>的那个：问完之后，标签 Y 剩下的熵最小。每个叶子存一张标签的概率表。`,
-            `A ${term("decision-tree")} sorts inputs into leaves with a chain of yes/no questions. A classification tree predicts a category, the label Y (say “edge” or “flat”), from features, which are measured properties of the input. While it grows (the classic algorithm ID3 does exactly this; its successor C4.5 divides the gain by the entropy of the question's own answers, so questions with many answers are not favored), each node tries the candidate questions and keeps the one with the <b>largest information gain</b>: after asking it, the entropy left in the label Y is smallest. Each leaf stores a probability table over labels.`)}</p>
-          <p>${L(
-            `换成比特来读：用叶子的概率表给训练标签编码，总长度是 Σ −log₂ p<sub>叶子</sub>(yᵢ) 比特；除以样本数，就是分类器的${term("cross-entropy")}（机器学习里叫 log-loss）。<b>信息增益 = 问了这个问题后，平均每个样本少花的比特。</b>`,
-            `Read it in bits: coding the training labels with the leaves' tables costs Σ −log₂ p<sub>leaf</sub>(yᵢ) bits in total; divided by the number of samples, this is the classifier's ${term("cross-entropy")} (machine learning calls it log-loss). <b>Information gain = the bits saved per sample, on average, because the question was asked.</b>`)}</p>
-
-          <h3>${L("2. 无损压缩：树就是上下文模型", "2. Lossless compression: the tree is a context model")}</h3>
-          <p>${L(
-            `把“标签 Y”换成“要编码的像素（或残差）X”，把“特征”换成“已经解码的邻居”，决策树就成了${term("context-model")}：每个像素沿树走到一个叶子，用叶子的概率表做熵编码，平均码长约为 H(X | 叶子)。“上下文建模”模块里 CALIC 和 JPEG-LS 那些精心设计的上下文，其实是人手把邻居间的梯度量化成几档得到的；JPEG XL 的 MA 树（meta-adaptive，“元自适应”树）则是编码器为每张图<b>学出来</b>的决策树，并写进文件。`,
-            `Swap “label Y” for “the pixel (or residual) X to be coded” and “features” for “neighbors already decoded”, and the decision tree becomes a ${term("context-model")}: each pixel walks down the tree to a leaf, and that leaf's probability table drives the entropy coder, so the average cost is about H(X | leaf). The carefully designed contexts of CALIC and JPEG-LS in the context-modeling module are in fact made by hand, by quantizing gradients between neighbors into a few levels; JPEG XL's MA (meta-adaptive) tree is a decision tree the encoder <b>learns</b> for each image and writes into the file.`)}</p>
-          ${note("warn", "<p>" + L(
-            `树不能无限长。叶子越多，H(X|叶子) 越小，但每个叶子的概率表要么占码流，要么要靠很少的样本去学——这就是${term("context-dilution")}。两者的平衡就是${term("mdl")}：总比特 = 描述树和叶子的比特 + 用树编码数据的比特。决策树的“剪枝”（剪掉不划算的分裂）和压缩里的“别把上下文分太细”是同一件事。`,
-            `The tree cannot grow forever. More leaves make H(X|leaf) smaller, but every leaf's table either costs bits in the stream or must be learned from very few samples: that is ${term("context-dilution")}. The balance is ${term("mdl")}: total bits = bits to describe the tree and its leaves + bits to code the data with it. Pruning a decision tree (cutting back splits that do not pay for themselves) and “don't split contexts too finely” in compression are the same act.`) + "</p>")}
-
-          <h3>${L("3. 有损压缩：树就是自编码器", "3. Lossy compression: the tree is an autoencoder")}</h3>
-          <p>${L(
-            `${term("autoencoder")}由编码器 E 和解码器 D 组成，中间是一个短代码。一棵有 K 个叶子的树天然就是一对这样的函数：树把输入空间切成 K 个与坐标轴平行的方盒 R₁…R_K。`,
-            `An ${term("autoencoder")} is an encoder E and a decoder D with a short code between them. A tree with K leaves is such a pair already: it cuts input space into K axis-aligned boxes R₁ … R_K.`)}</p>
-          <div class="math"><span class="lbl">${L("编码器：落在哪个盒子 · 解码器：查表取盒子的代表点 · 目标：率失真", "Encoder: which box · Decoder: look up the box's representative · Objective: rate–distortion")}</span>
-            E(x) = k &nbsp;当 x ∈ R<sub>k</sub> &nbsp;&nbsp;·&nbsp;&nbsp; D(k) = c<sub>k</sub> = 𝔼[ x | x ∈ R<sub>k</sub> ]<br>
-            min &nbsp;<span class="d">𝔼‖x − D(E(x))‖²</span> + λ · <span class="r">𝔼[ −log₂ p(E(x)) ]</span></div>
-          <p>${L(
-            `代码就是叶子编号：定长要 ⌈log₂ K⌉ 比特，熵编码后约为叶子使用频率的熵 H(叶子) ≤ log₂ K；解码器存每个叶子里样本的平均值，这是让${term("mse")}最小的选择。这正是${term("vector-quantization")}：K 个区域、K 个代表点。把码本组织成一棵树、逐层二选一的矢量量化叫“树结构矢量量化”（TSVQ）；经典 TSVQ 的每一刀一般是斜的（离两个子代表点哪个更近），这里只沿坐标轴切的方盒树是它的特例。Chou、Lookabaugh 和 Gray（1989）用 CART（分类与回归树，Breiman、Friedman、Olshen、Stone 1984）中的剪枝算法来做 TSVQ 的率失真优化。下面的玩具固定 K、只最小化失真项；加入码率项并剪枝，正是他们的做法。`,
-            `The code is the leaf number: ⌈log₂ K⌉ bits with a fixed-length code, or about H(leaf) ≤ log₂ K, the entropy of how often each leaf is used, after entropy coding. The decoder stores the mean of the samples in each leaf, the choice that minimizes ${term("mse")}. That is exactly ${term("vector-quantization")}: K regions, K representatives. A quantizer whose codebook is searched as a tree of two-way choices is called tree-structured vector quantization (TSVQ); its cuts are usually slanted (pick the nearer of two child codewords), and our box tree is the special case that cuts along one axis at a time. Chou, Lookabaugh and Gray (1989) optimized TSVQ's rate–distortion trade-off with the pruning algorithm of CART (Classification And Regression Trees, Breiman, Friedman, Olshen and Stone, 1984). The toy below fixes K and minimizes only the distortion term; adding the rate term and pruning is what they did.`)}</p>
-          <p>${L(
-            `这里的分裂准则换成了“哪一刀让平方误差下降最多”，这是回归树（叶子存一个数值即均值、而不是类别的决策树）的准则。对高斯分布，连续取值的熵是 ½·log₂(2πe·σ²) 比特，随方差升降：σ² 减半就少 ½ 比特。所以“方差下降”是“熵下降”的近亲：同一个问题的连续版本，但两个分数并不完全相同（熵跟的是方差的对数），有时会挑出不同的一刀。`,
-            `The splitting rule here becomes “which cut removes the most squared error”. This is the rule of a regression tree, a decision tree whose leaves store a number (here, the mean) instead of a class. For a Gaussian, the entropy of a continuous value is ½·log₂(2πe·σ²) bits, so it rises and falls with the variance: halving σ² removes ½ bit. Cutting variance is therefore a close cousin of cutting entropy, the same question asked about a continuous value, but the two scores are not identical (entropy follows the logarithm of the variance) and can prefer different cuts.`)}</p>
+            `问一个问题 C，${term("entropy", "熵")}被切成两段：<b>蓝</b> = ${term("information-gain")}（即${term("mutual-information")}），<b>米</b> = ${term("conditional-entropy")}。三个领域切的是同一根条，区别只在 <b>C 能看什么</b>、<b>哪一段是账单</b>。`,
+            `A question C cuts ${term("entropy")} in two: <b>blue</b> = ${term("information-gain")} (the ${term("mutual-information")}), <b>sand</b> = ${term("conditional-entropy")}. All three fields cut the same bar; they differ only in <b>what C may look at</b> and <b>which piece is the bill</b>.`)}</p>
+          <div class="lens-cards">
+            <article class="lens-card">
+              <h3>${L("压缩（香农）", "Compression (Shannon)")}</h3>
+              ${pipe([L("已解码邻居", "decoded neighbors"), pick(lenses.code.part), L("熵编码器", "entropy coder"), L("比特", "bits")], 1)}
+              <dl>
+                <dt>${L("用在", "Used in")}</dt><dd><b>${pick(lenses.code.part)}</b></dd>
+                <dt>X</dt><dd>${L("下一个像素", "the next pixel")}</dd>
+                <dt>C</dt><dd>${L("已解码的邻居", "already-decoded neighbors")}</dd>
+                <dt>${L("C 能看什么", "C may look at")}</dt><dd>${L("已解码的像素（解码器也能算）", "already-decoded pixels (the decoder can compute it too)")}</dd>
+                <dt>${L("账单", "The bill")}</dt><dd><b>H(X|C)</b> ${L("比特/像素", "bits per pixel")}</dd>
+              </dl>
+              <div class="goal">min H(X | C)</div>
+            </article>
+            <article class="lens-card">
+              <h3>${L("决策树", "Decision tree")}</h3>
+              ${pipe([L("特征", "features"), pick(lenses.tree.part), L("叶子 p(X)", "leaf p(X)")], 1)}
+              <dl>
+                <dt>${L("用在", "Used in")}</dt><dd><b>${pick(lenses.tree.part)}</b></dd>
+                <dt>X</dt><dd>${L("标签（要预测的类别）", "the label (the class to predict)")}</dd>
+                <dt>C</dt><dd>${L("关于特征的一个问题（常为是/否）", "a question about the features (often yes/no)")}</dd>
+                <dt>${L("C 能看什么", "C may look at")}</dt><dd>${L("特征，不能看标签", "features, never the label")}</dd>
+                <dt>${L("账单", "The bill")}</dt><dd>${L("叶子里剩的 <b>H(X|C)</b>", "<b>H(X|C)</b> left in the leaves")}</dd>
+              </dl>
+              <div class="goal">max<sub>C</sub> I(X; C)</div>
+            </article>
+            <article class="lens-card">
+              <h3>${L("自编码器", "Autoencoder")}</h3>
+              ${pipe(["x", L("编码器", "encoder"), pick(lenses.ae.part), L("解码器", "decoder"), "x̂"], 2)}
+              <dl>
+                <dt>${L("用在", "Used in")}</dt><dd><b>${pick(lenses.ae.part)}</b></dd>
+                <dt>X</dt><dd>${L("输入 x 本身", "the input x itself")}</dd>
+                <dt>C</dt><dd>${L("代码 z = E(x)", "the code z = E(x)")}</dd>
+                <dt>${L("C 能看什么", "C may look at")}</dt><dd>${L("x 本身（只有编码器有，所以 z 要发送）", "x itself (only the encoder has it, so z must be sent)")}</dd>
+                <dt>${L("账单", "The bill")}</dt><dd>${L("发送 <b>H(z) = I(X;z)</b>；H(X|z) 留给解码器猜", "send <b>H(z) = I(X;z)</b>; H(X|z) is left for the decoder to guess")}</dd>
+              </dl>
+              <div class="goal">min 𝔼 d(x, x̂) + λ·H(z)</div>
+            </article>
+          </div>
           ${note("key", "<p>" + L(
-            `一句话总结：<b>熵</b>量出还剩多少不确定性；<b>决策树</b>一次问一个最能减少它的问题；<b>自编码器</b>把“问过的所有问题的答案”打包成一个短代码送给解码器。树的叶子编号就是最简单的这种代码。`,
-            `In one line: <b>entropy</b> measures how much uncertainty is left; a <b>decision tree</b> asks, one at a time, the questions that remove the most of it; an <b>autoencoder</b> packs the answers to all its questions into a short code for the decoder. A tree's leaf number is the simplest such code.`) + "</p>")}`,
+            "压缩：缩短米色 · 决策树：拉长蓝色 · 自编码器：在蓝色（码率）与失真之间取舍。",
+            "Compression: shrink the sand · Tree: grow the blue · Autoencoder: trade the blue (rate) against distortion.") + "</p>")}`,
 
         play: `
+          <div class="toy" data-eq-toy>
+            ${guide({
+              shows: L(
+                "32 个像素（4 级灰度）。选一个“镜头”和一个问题 C，看同一根 H(X) 条怎么被切开，以及这个镜头把哪一段当账单。",
+                "32 pixels with 4 gray levels. Pick a lens and a question C, and watch the same H(X) bar get cut, and which piece that lens treats as the bill."),
+              tries: [
+                {
+                  do: L("压缩镜头，问“左邻居是几级？”。", "Compression lens: ask “What level is the left neighbor?”."),
+                  set: { target: '[data-eq-q="leftLevel"]', value: "click" },
+                  see: L("米色段从 1.99 比特缩到 1.17 比特，蓝色段 0.82 比特：相邻像素很像，知道左邻居后每个像素便宜了约 40%。", "The sand piece shrinks from 1.99 bits to 1.17 and the blue piece is 0.82: neighbors are alike, so once the left neighbor is known each pixel costs about 40% less."),
+                },
+                {
+                  do: L("再试“在前半段吗？”。", "Now try “Is it in the first half?”."),
+                  set: { target: '[data-eq-q="half"]', value: "click" },
+                  see: L("蓝色段只有 0.10 比特：位置对灰度几乎没有信息。决策树在这几个问题里会挑增益最大的“左邻居是几级？”（0.82），不会选这一刀。", "The blue piece is only 0.10 bits: position says almost nothing about the gray level. Among these questions a decision tree would pick the one with the largest gain, “What level is the left neighbor?” (0.82), not this one."),
+                },
+                {
+                  do: L("换到自编码器镜头。", "Switch to the autoencoder lens."),
+                  set: { target: '[data-eq-lens="ae"]', value: "click" },
+                  see: L("邻居和位置问题上锁：编码器只看 x 本身，问题回到“不提问”。", "Neighbor and position questions lock: the encoder sees only x, and the question resets to “Ask nothing”."),
+                },
+                {
+                  do: L("问“这个像素是亮的（2–3）吗？”。", "Ask “Is this pixel light (2–3)?”."),
+                  set: { target: '[data-eq-q="selfBright"]', value: "click" },
+                  see: L("蓝 1.00 = 发送的码率（1 比特代码）；米 1.00 = 解码器无法确定的部分。", "Blue 1.00 = the rate sent (a 1-bit code); sand 1.00 = what the decoder cannot pin down."),
+                },
+                {
+                  do: L("再问“这个像素是几级？”。", "Then ask “What level is this pixel?”."),
+                  set: { target: '[data-eq-q="selfLevel"]', value: "click" },
+                  see: L("米色变成 0：无损，但要发满 1.99 比特。", "Sand drops to 0: lossless, but you send the full 1.99 bits."),
+                },
+              ],
+              reassure: L("只看蓝、米两段的长度和每个镜头的“账单”那一行。", "Just watch the lengths of the blue and sand pieces and each lens's bill."),
+            })}
+            <div class="toy-row">
+              <div class="seg" role="group" aria-label="${L("镜头", "Lens")}">
+                ${Object.entries(lenses).map(([key, lens], i) => `<button type="button" data-eq-lens="${key}" aria-pressed="${i === 0}">${pick(lens.name)}</button>`).join("")}
+              </div>
+            </div>
+            <div class="eq-q" role="group" aria-label="${L("问题 C", "Question C")}">
+              ${questions.map((q, i) => `<button type="button" data-eq-q="${q.id}" aria-pressed="${i === 0}">${pick(q.ask)}</button>`).join("")}
+            </div>
+            <p class="eq-lock" data-eq-lock aria-live="polite"></p>
+            <div data-eq-strip></div>
+            <div data-eq-bar></div>
+            <p class="eq-verdict" data-eq-verdict></p>
+            <div data-eq-table></div>
+          </div>
+          <h3>${L("无损 + 过拟合：解码器已经知道什么？", "Lossless + overfitting: what does the decoder already know?")}</h3>
+          <div class="toy" data-od-toy>
+            ${guide({
+              shows: L(
+                "无损时，代码 z 必须带上“解码器自己猜不到的一切”。换一个解码器（它背了什么、学了什么），看 z 要多少比特。每张小图 4 个像素、4 级灰度，原始 8 比特。",
+                "For lossless coding, the code z must carry everything the decoder cannot guess by itself. Change the decoder (what it memorized or learned) and see how many bits z needs. Each tiny image has 4 pixels with 4 gray levels: 8 bits raw."),
+              tries: [
+                { do: L("选“背下 1 张图”，目标“图 1”。", "Pick “Memorized 1 image” and target “Image 1”."), set: { target: '[data-od-dec="one"]', value: "click" },
+                  see: L("z = 0 比特：解码器已经知道答案，编码器无事可做。但 8 比特全在解码器里——它本身就是文件。", "z = 0 bits: the decoder already knows the answer, so the encoder has nothing to do. But all 8 bits sit in the decoder: it is the file.") },
+                { do: L("目标换成“没见过的平滑图”。", "Change the target to “A new smooth image”."), set: { target: '[data-od-target="2"]', value: "click" },
+                  see: L("做不到：只背了一张图的解码器只会输出那一张。", "Impossible: a decoder that memorized one image can only output that image.") },
+                { do: L("解码器换成“学会规律”。", "Switch the decoder to “Learned the rule”."), set: { target: '[data-od-dec="rule"]', value: "click" },
+                  see: L("新图也能无损发送，z ≈ 6.35 比特，比原始 8 比特少。再试噪声图：z ≈ 15.2 比特，比原始还贵——规律猜错时要多付。", "The new image can be sent losslessly, with z ≈ 6.35 bits, less than the raw 8. Try the noisy image: z ≈ 15.2 bits, more than raw, because a wrong guess costs extra.") },
+              ],
+            })}
+            <div class="toy-row"><div class="seg" role="group" aria-label="${L("解码器", "Decoder")}">
+              ${Object.entries(decoders).map(([key, d], i) => `<button type="button" data-od-dec="${key}" aria-pressed="${i === 0}">${pick(d.name)}</button>`).join("")}
+            </div></div>
+            <div class="toy-row"><div class="seg" role="group" aria-label="${L("要发送的图", "Image to send")}">
+              ${TARGETS.map((t, i) => `<button type="button" data-od-target="${i}" aria-pressed="${i === 0}">${pick(t.name)}</button>`).join("")}
+            </div></div>
+            <div data-od-view></div>
+          </div>`,
+
+        buildTitle: L("连续版本：一棵树就是一个自编码器", "Continuous version: a tree is an autoencoder"),
+        build: `
+          <p>${L(
+            `上面是离散的。像素值连续时，树的每个叶子是一个方盒：<b>编码器</b> E(x) = 落在哪个盒子，<b>解码器</b> D(k) = 盒子里的平均值。代码就是叶子编号，这就是${term("vector-quantization")}。`,
+            `Above, everything was discrete. For continuous pixel values each leaf is a box: the <b>encoder</b> E(x) = which box x falls in, the <b>decoder</b> D(k) = the mean of that box. The code is the leaf number: ${term("vector-quantization")}.`)}</p>
+          <div class="math"><span class="lbl">${L("蓝 = 代码（码率），米 = 盒子里剩下的误差（失真）", "Blue = the code (rate), sand = the error left inside a box (distortion)")}</span>
+            E(x) = k ${L("当", "if")} x ∈ R<sub>k</sub> &nbsp;·&nbsp; D(k) = 𝔼[x | x ∈ R<sub>k</sub>] &nbsp;·&nbsp; min <span class="d">𝔼‖x − D(E(x))‖²</span> + λ·<span class="r">H(k)</span></div>
           <div class="toy" data-trees-toy>
             ${guide({
               shows: L(
-                "每个点是图像里一对左右相邻的像素 (a, b)。树每多切一刀就多一个叶子（方盒）；编码器只发“落在哪个盒子”，解码器用盒子的平均值（菱形）重建。看比特和误差如何此消彼长。",
-                "Each dot is one pair of side-by-side pixels (a, b) from an image. Every cut the tree makes adds a leaf (a box). The encoder sends only which box a pair falls in; the decoder rebuilds it as the box's mean (a diamond). Watch bits and error trade off."),
+                "每个点是一对左右相邻的像素 (a, b)。每多一个叶子（方盒），代码多一点比特，误差少一点。",
+                "Each dot is a pair of side-by-side pixels (a, b). Each extra leaf (box) costs a little more code and removes some error."),
               tries: [
-                {
-                  do: L("叶子数拖到 1。", "Drag the leaves to 1."),
-                  set: { target: "[data-tr-k]", value: "1" },
-                  see: L("只有一个盒子：编码器什么都不用发（0 比特），解码器对每一对都输出同一个平均值，误差很大。", "One box: the encoder sends nothing (0 bits) and the decoder outputs the same average for every pair, so the error is large."),
-                },
-                {
-                  do: L("叶子数拖到 4。", "Drag the leaves to 4."),
-                  set: { target: "[data-tr-k]", value: "4" },
-                  see: L("每一刀都选“让平方误差下降最多”的问题，所以菱形（各盒子的平均值）沿对角线排开（相邻像素很像）。代码 2 比特，误差从 4356 降到约 416。", "Each cut is the question that removes the most squared error, so the diamonds (the boxes' means) line up along the diagonal (neighboring pixels are alike). The code is 2 bits and the error drops from 4356 to about 416."),
-                },
-                {
-                  do: L("点图上任意一个点。", "Click any dot in the plot."),
-                  see: L("下方列出编码器问的每个问题和答案，最后落到的叶子编号就是代码；红线是这一对的重建误差。", "Below the plot you see each question the encoder asked and its answer; the leaf it lands in is the code. The red line is that pair's reconstruction error."),
-                },
-                {
-                  do: L("叶子数拖到 16。", "Drag the leaves to 16."),
-                  set: { target: "[data-tr-k]", value: "16" },
-                  see: L("误差从 1 个叶子时的 4356 降到 31，代码只有 4 比特（原始数据每对 16 比特）。熵编码的 3.70 比特比定长的 4 比特少：有些叶子装的点多，常用的叶子码就短。（这假定解码器已经有这 16 个均值；若要随这 80 对一起发送，每对约多 3.2 比特，而且有几个叶子只装了一个点——又是 MDL 代价。）", "The error falls from 4356 with one leaf to 31, and the code is only 4 bits (raw data is 16 bits per pair). Entropy coding needs 3.70 bits instead of the fixed 4: some leaves hold more points, and busy leaves get shorter codes. (This assumes the decoder already has the 16 means. If they had to be sent with these 80 pairs, they would add about 3.2 bits per pair, and several leaves hold only one point: the MDL cost again.)"),
-                },
+                { do: L("叶子数拖到 1。", "Drag the leaves to 1."), set: { target: "[data-tr-k]", value: "1" },
+                  see: L("0 比特，误差 4356：解码器对每一对都只能输出同一个平均值。", "0 bits, error 4356: the decoder outputs the same average for every pair.") },
+                { do: L("拖到 4，再点任意一个点。", "Drag to 4, then click any dot."), set: { target: "[data-tr-k]", value: "4" },
+                  see: L("2 比特，误差约 416。右侧列出编码器问的问题；落到的叶子编号就是代码 z。", "2 bits, error about 416. On the right are the questions the encoder asked; the leaf it lands in is the code z.") },
+                { do: L("拖到 16。", "Drag to 16."), set: { target: "[data-tr-k]", value: "16" },
+                  see: L("误差降到 31；熵编码只要 3.70 比特（不到定长的 4 比特）。若解码器还没有这 16 个均值，发送它们每对约多 3.2 比特：模型本身也要付账。", "Error falls to 31, and entropy coding needs only 3.70 bits (under the fixed 4). If the decoder didn't already have the 16 means, sending them would add about 3.2 bits per pair: the model has a bill too.") },
               ],
-              reassure: L("不必记住每个数字，只看“比特”和“误差”两格怎么一起变。", "You don't need to track every number: just watch how the Bits and Error boxes move together."),
             })}
             <div class="toy-row">
               <label><span>${L("叶子数 K", "Leaves K")} <output data-tr-k-out></output></span><input type="range" min="1" max="16" value="4" data-tr-k></label>
@@ -254,95 +524,125 @@ defineTerms({
               [data-trees-toy] .tr-path { margin-top: 10px; font-size: .92rem; }
               [data-trees-toy] .tr-path code { font-family: var(--mono); }
             </style>
-            <p class="toy-hint">${L(
-              "比特 = 每对像素的代码长度。“定长”用 ⌈log₂ K⌉（向上取整的整数比特）；“熵编码”用叶子使用频率的熵 H(叶子)，常用的叶子码更短。误差 = 每个像素的均方误差。原始数据每对 16 比特。",
-              "Bits = code length per pixel pair. “Fixed” uses ⌈log₂ K⌉ (rounded up to whole bits); “entropy-coded” uses H(leaf), the entropy of how often each leaf is used, so busy leaves get shorter codes. Error = mean squared error per pixel. Raw data is 16 bits per pair.")}</p>
-          </div>`,
-
-        build: `
-          <p>${L(
-            "上面的树是这样长出来的：每一步试遍所有叶子、两条坐标轴和所有切点，挑出让平方误差下降最多的一刀。这和回归树（CART）的生长方式一样，只是目标是“重建输入本身”，而不是预测另一个标签。",
-            "The tree above grows like this: at each step, try every leaf, both axes and every cut point, and keep the cut that removes the most squared error. It is how a regression tree (CART) grows, except the target is the input itself rather than a separate label.")}</p>
-          ${pseudo([
-            "function GROW(points, K):",
-            "  leaves ← [ all points ]",
-            "  while |leaves| < K:",
-            "    for each leaf, axis, threshold t:            // candidate question: x[axis] < t ?",
-            "      gain ← SSE(leaf) − SSE(left) − SSE(right)    // squared error removed",
-            "    split the (leaf, axis, t) with the largest gain",
-            "  for each leaf k: c[k] ← mean of its points      // the decoder's codebook",
-            "",
-            "function ENCODE(x):   walk from the root; return the leaf number k",
-            "function DECODE(k):   return c[k]",
-          ])}
-          <p>${L(
-            `换成无损的${term("context-model")}版本，只改两处：问题问的是<b>已解码的邻居</b>（解码器也能问），每个叶子存的是一张<b>概率表</b>（像 JPEG XL 那样，还可以存一个预测器，表用来编码它的残差），而不是一个代表点；分裂准则换回信息增益，像素用叶子的表做熵编码。`,
-            `For the lossless ${term("context-model")} version, change two things: the questions ask about <b>already-decoded neighbors</b> (so the decoder can ask them too), and each leaf stores a <b>probability table</b> (and, as in JPEG XL, its own predictor, whose residual the table codes) instead of a representative; the splitting rule goes back to information gain, and pixels are entropy-coded with their leaf's table.`)}</p>
-          ${pseudo([
-            "for each pixel x_i in raster order:",
-            "  k ← WALK(tree, decoded neighbors of x_i)    // same walk on both sides",
-            "  cost += −log2 p_k(x_i − prediction_k)        // leaf k: predictor + table",
-            "total bits = cost + bits(tree)                 // MDL: the tree is paid for too",
-          ], { id: "ctx" })}
+          </div>
           ${note("example", "<p>" + L(
-            `一片森林也可以当自编码器：Feng 与 Zhou（AAAI 2018，eForest）让每棵树各给出一个叶子编号作为代码 z = (k₁ … k_T)；每个叶子对应一个方盒，x 必然落在所有方盒的交集里（仍是一个方盒），解码器就从这个交集中取一点。树越多，交集越小，重建越准。`,
-            `A forest works as an autoencoder too: Feng and Zhou (AAAI 2018, eForest) take one leaf number from each tree as the code z = (k₁ … k_T). Each leaf is a box, x must lie in the intersection of all of them (still a box), and the decoder picks a point inside it. More trees, smaller intersection, better reconstruction.`) + "</p>")}
-          <h3>${L("和神经自编码器比", "Compared with a neural autoencoder")}</h3>
-          <div class="table-wrap"><table class="data compact">
-            <thead><tr><th></th><th>${L("树 / 森林", "Tree / forest")}</th><th>${L("神经自编码器", "Neural autoencoder")}</th></tr></thead>
-            <tbody>
-              <tr><th>${L("代码", "Code")}</th><td>${L("离散的叶子编号（自带量化）", "discrete leaf numbers (quantized by construction)")}</td><td>${L("连续的潜变量 z，之后再量化", "continuous latent z, quantized afterwards")}</td></tr>
-              <tr><th>${L("区域形状", "Region shape")}</th><td>${L("与坐标轴平行的方盒", "axis-aligned boxes")}</td><td>${L("任意弯曲的区域", "arbitrary curved regions")}</td></tr>
-              <tr><th>${L("解码器", "Decoder")}</th><td>${L("查表", "table lookup")}</td><td>${L("一个网络 D(z)", "a network D(z)")}</td></tr>
-              <tr><th>${L("训练", "Training")}</th><td>${L("贪心分裂 + 剪枝", "greedy splits + pruning")}</td><td>${L("梯度下降，端到端", "gradient descent, end to end")}</td></tr>
-              <tr><th>${L("概率", "Probabilities")}</th><td>${L("叶子频率（可直接熵编码）", "leaf frequencies (ready for entropy coding)")}</td><td>${L("要另配先验；VAE 把它写进目标", "needs a separate prior; a VAE builds it into the objective")}</td></tr>
-            </tbody></table></div>
-          <p>${L(
-            `树的弱点在高维：一张 256×256 的图是 65,536 维空间里的一个点，一次只切一个像素的方盒要指数多的叶子才能贴合图像结构，而且学不到“边缘出现在任何位置都一样”这种共享规律。所以树在压缩里主要用在<b>少量特征</b>上（梯度、位置）做上下文选择；从像素里自己学特征，交给变换和神经网络。`,
-            `Trees struggle in high dimensions: a 256×256 image is a point in 65,536-dimensional space, boxes that cut one pixel at a time need exponentially many leaves to follow image structure, and they cannot learn shared rules like “an edge looks the same wherever it is”. So in compression trees mostly choose contexts from a <b>few features</b> (gradients, position); learning features from raw pixels is left to transforms and neural networks.`)}</p>`,
+            `真实例子：JPEG XL 的 MA 树（meta-adaptive，元自适应树）是编码器为每张图学出的决策树，按已解码邻居提问，叶子选预测器和概率表——压缩镜头。Feng 与 Zhou（AAAI 2018）的 eForest 把森林里每棵树的叶子编号拼成代码，解码时取所有叶子方盒的交集——自编码器镜头。`,
+            `Real examples: JPEG XL's MA (meta-adaptive) tree is a decision tree the encoder learns per image; it asks about decoded neighbors and its leaves pick a predictor and a probability table (the compression lens). Feng and Zhou's eForest (AAAI 2018) joins the leaf numbers of every tree in a forest into a code and decodes by intersecting the leaves' boxes (the autoencoder lens).`) + "</p>")}`,
 
         remember: [
-          L("信息增益 H(X) − H(X|C) = I(X;C)：问一个问题省下的平均比特。决策树的分裂、压缩的上下文选择都在最大化它。", "Information gain H(X) − H(X|C) = I(X;C) is the average number of bits a question saves. Tree splitting and context selection in compression both maximize it."),
-          L("无损：树 = 上下文模型，叶子存概率表；代价是 H(X|叶子) + 描述树的比特（MDL，剪枝 = 防止上下文稀释）。", "Lossless: tree = context model, leaves hold probability tables; cost is H(X|leaf) plus the bits to describe the tree (MDL; pruning = avoiding context dilution)."),
-          L("有损：树 = 自编码器 = 矢量量化。E(x) = 叶子编号，D(k) = 叶子均值，代码约 H(叶子) ≤ log₂ K 比特。", "Lossy: tree = autoencoder = vector quantizer. E(x) = leaf number, D(k) = leaf mean, code ≈ H(leaf) ≤ log₂ K bits."),
-          L("方盒一次只切一个坐标：维度一高就需要指数多的叶子。所以树用在少量特征上，从像素学特征交给变换和神经网络。", "Boxes cut one coordinate at a time, so in high dimensions they need exponentially many leaves. Trees work on a few chosen features; learning features from pixels is left to transforms and neural networks."),
+          L("无损时 z 只需带“解码器猜不到的部分”。解码器背下了图，z 就是 0 比特，编码器无事可做；但信息全搬进了解码器权重，而权重也得发送。", "For lossless coding z carries only what the decoder cannot guess. If the decoder memorized the image, z is 0 bits and the encoder has nothing to do; but the information has moved into the decoder's weights, which must be sent too."),
+          L("H(X) = I(X;C) + H(X|C)：问题 C 把不确定性切成“告诉你的”和“还剩的”。", "H(X) = I(X;C) + H(X|C): a question C splits uncertainty into what it tells you and what is left."),
+          L("压缩：C 只能用解码器已有的信息；账单是 H(X|C)。", "Compression: C may use only what the decoder already has; the bill is H(X|C)."),
+          L("决策树：C 只能用特征；每个节点挑 I 最大的问题。", "Decision tree: C may use only the features; each node picks the question with the largest I."),
+          L("自编码器：C = z 由 x 算出并要发送；码率 H(z) = I(X;z)，H(X|z) 是解码器无法确定的部分（以比特衡量失真时即为失真）。", "Autoencoder: C = z is computed from x and must be sent; rate H(z) = I(X;z), and H(X|z) is what the decoder cannot pin down (the distortion, when distortion is measured in bits)."),
         ],
         check: [
           {
-            q: L("一个问题把 H(X) 从 3 比特降到 H(X|C) = 2.2 比特。它的信息增益是多少？", "A question lowers H(X) from 3 bits to H(X|C) = 2.2 bits. What is its information gain?"),
-            options: [L("0.8 比特", "0.8 bits"), L("2.2 比特", "2.2 bits"), L("5.2 比特", "5.2 bits")],
-            answer: 0,
-            why: L("IG = H(X) − H(X|C) = 3 − 2.2 = 0.8：用这个上下文编码，每个符号平均省 0.8 比特。", "IG = H(X) − H(X|C) = 3 − 2.2 = 0.8: coding with this context saves 0.8 bits per symbol on average."),
-          },
-          {
-            q: L("把一棵有 8 个叶子的树当自编码器用，编码器最多要为每个输入发多少比特？", "Used as an autoencoder, a tree with 8 leaves sends at most how many bits per input?"),
-            options: [L("1 比特", "1 bit"), L("3 比特", "3 bits"), L("8 比特", "8 bits")],
+            q: L("H(X) = 2 比特，问了 C 之后 H(X|C) = 0.9 比特。I(X;C) 是多少？", "H(X) = 2 bits, and after asking C, H(X|C) = 0.9 bits. What is I(X;C)?"),
+            options: [L("0.9 比特", "0.9 bits"), L("1.1 比特", "1.1 bits"), L("2.9 比特", "2.9 bits")],
             answer: 1,
-            why: L("代码就是叶子编号，8 个叶子要 log₂ 8 = 3 比特；若叶子使用不均匀，熵编码后会更少。", "The code is the leaf number: 8 leaves need log₂ 8 = 3 bits, and fewer after entropy coding if some leaves are used more often."),
-            hint: L("代码只需要区分 K 个叶子。", "The code only has to tell K leaves apart."),
+            why: L("I = H(X) − H(X|C) = 2 − 0.9 = 1.1 比特。", "I = H(X) − H(X|C) = 2 − 0.9 = 1.1 bits."),
           },
           {
-            q: L("为什么无损上下文树不能一直分裂下去？", "Why can't a lossless context tree keep splitting forever?"),
+            q: L("为什么压缩器不能问“这个像素是几级？”", "Why can't a compressor ask “What level is this pixel?”"),
             options: [
-              L("因为信息增益会变成负数", "Because information gain turns negative"),
-              L("因为叶子的概率表要付比特或缺少样本，总长度（MDL）会变大", "Because leaf tables cost bits or lack samples, so the total length (MDL) grows"),
-              L("因为解码器只能走 3 层", "Because the decoder can only walk 3 levels"),
+              L("因为信息增益为 0", "Because its information gain is 0"),
+              L("因为解码器还没有这个像素，答不出来", "Because the decoder doesn't have the pixel yet, so it can't answer"),
+              L("因为它会让文件变大", "Because it makes the file bigger"),
             ],
             answer: 1,
-            why: L("信息增益总是 ≥ 0，但模型本身也要描述；叶子太多就是上下文稀释。", "Information gain is never negative, but the model must be described too; too many leaves is context dilution."),
+            why: L("压缩里 C 必须是解码器也能算的；自编码器可以问，但答案 z 要发送，代价是 H(z)。", "In compression C must be computable by the decoder; an autoencoder may ask it, but the answer z must then be sent, costing H(z)."),
+          },
+          {
+            q: L("自编码器的 1 比特代码 z（确定性编码器）最多能带走多少关于 x 的信息？", "A deterministic autoencoder's 1-bit code z can carry at most how much information about x?"),
+            options: [L("1 比特", "1 bit"), L("2 比特", "2 bits"), L("H(X) 比特", "H(X) bits")],
+            answer: 0,
+            why: L("I(X;z) = H(z) ≤ 1 比特。其余 H(X) − 1 比特至少有这么多丢在 H(X|z) 里。", "I(X;z) = H(z) ≤ 1 bit, so at least H(X) − 1 bits are left in H(X|z)."),
           },
         ],
       };
     },
 
     mount(root) {
+      // Equation bar with three lenses.
+      const eq = root.querySelector("[data-eq-toy]");
+      let lensKey = "code", qId = "none";
+      const drawEq = () => {
+        const lens = lenses[lensKey];
+        const q = questions.find(item => item.id === qId);
+        eq.querySelectorAll("[data-eq-lens]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.eqLens === lensKey)));
+        eq.querySelectorAll("[data-eq-q]").forEach(b => {
+          const item = questions.find(x => x.id === b.dataset.eqQ);
+          b.classList.toggle("locked", !lens.allowed(item.kind));
+          b.setAttribute("aria-pressed", String(item.id === qId));
+        });
+        const m = measure(q);
+        eq.querySelector("[data-eq-strip]").innerHTML = `<div class="eq-strip">${samples.map(s => {
+          const g = LEVEL_GRAY[s.x];
+          return `<span><i style="background:rgb(${g},${g},${g});color:${g < 140 ? "#fff" : "#182530"}">${s.x}</i>${q.f(s)}</span>`;
+        }).join("")}</div>`;
+        eq.querySelector("[data-eq-bar]").innerHTML = bar(m, lens);
+        eq.querySelector("[data-eq-verdict]").textContent = L("用在：", "Used in: ") + pick(lens.part) + L("。", ". ") + lens.verdict(m);
+        eq.querySelector("[data-eq-table]").innerHTML = table(
+          [L("答案", "Answer"), L("像素数", "Pixels"), L("0·1·2·3 级各几个", "Count at levels 0·1·2·3"), "H(X | C = c)"],
+          m.rows.map(r => [esc(r.answer), r.n, r.counts.join("·"), fmt(r.h, 2)]), { compact: true });
+      };
+      eq.addEventListener("click", event => {
+        const lensButton = event.target.closest("[data-eq-lens]");
+        const qButton = event.target.closest("[data-eq-q]");
+        const lockBox = eq.querySelector("[data-eq-lock]");
+        if (lensButton) {
+          lensKey = lensButton.dataset.eqLens;
+          const current = questions.find(item => item.id === qId);
+          if (!lenses[lensKey].allowed(current.kind)) { qId = "none"; lockBox.textContent = "🔒 " + pick(lenses[lensKey].lock); }
+          else lockBox.textContent = "";
+        } else if (qButton) {
+          const item = questions.find(x => x.id === qButton.dataset.eqQ);
+          if (!lenses[lensKey].allowed(item.kind)) { lockBox.textContent = "🔒 " + pick(lenses[lensKey].lock); return; }
+          qId = item.id;
+          lockBox.textContent = "";
+        } else return;
+        drawEq();
+      });
+      drawEq();
+
+      // Lossless + overfitting.
+      const od = root.querySelector("[data-od-toy]");
+      let decKey = "one", targetIndex = 0;
+      const strip = img => `<span class="od-img">${img.map(v => { const g = LEVEL_GRAY[v]; return `<i style="background:rgb(${g},${g},${g})"></i>`; }).join("")}</span>`;
+      const drawOd = () => {
+        const dec = decoders[decKey], target = TARGETS[targetIndex];
+        od.querySelectorAll("[data-od-dec]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.odDec === decKey)));
+        od.querySelectorAll("[data-od-target]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.odTarget) === targetIndex)));
+        const zBits = dec.z(target.img);
+        const known = decKey === "one" ? [GALLERY[0]] : decKey === "eight" ? GALLERY : [];
+        const zBar = zBits == null ? "" : `<span class="od-bar"><span style="width:${Math.min(100, zBits / 10 * 100).toFixed(1)}%"></span></span>`;
+        od.querySelector("[data-od-view]").innerHTML = `
+          <div class="od-grid">
+            <div><b>${L("要发送", "To send")}</b><br>${strip(target.img)}</div>
+            <div><b>${L("解码器存着", "Decoder stores")}</b><br>${known.length ? known.map(strip).join(" ") : `<span class="od-note">${pick(dec.stores)}</span>`}</div>
+          </div>
+          <div class="stat-row">
+            <div class="stat"><span>${L("代码 z（无损）", "Code z (lossless)")}</span><b>${zBits == null ? L("做不到", "impossible") : fmt(zBits, 2) + L(" 比特", " bits")}</b>${zBar}</div>
+            <div class="stat"><span>${L("解码器本身", "The decoder itself")}</span><b>${pick(dec.stores)}</b></div>
+            <div class="stat"><span>${L("原始", "Raw")}</span><b>8 ${L("比特", "bits")}</b></div>
+          </div>
+          <p class="eq-verdict">${zBits == null ? L("无损做不到：这个解码器只能输出它背过的图，换一张图就得在自编码器之外把 8 比特原样发出去。", "Lossless is impossible: this decoder can only output the images it memorized, so any other image must be sent as its raw 8 bits outside the autoencoder.") : L("编码器的工作：", "The encoder's job: ") + pick(dec.job)}</p>`;
+      };
+      od.addEventListener("click", event => {
+        const d = event.target.closest("[data-od-dec]"), t = event.target.closest("[data-od-target]");
+        if (d) decKey = d.dataset.odDec; else if (t) targetIndex = Number(t.dataset.odTarget); else return;
+        drawOd();
+      });
+      drawOd();
+
+      // Tree as autoencoder (continuous version).
       const toy = root.querySelector("[data-trees-toy]");
       const slider = toy.querySelector("[data-tr-k]");
       const space = "pixel";
       let selected = null;
       const draw = () => {
-        const K = Number(slider.value);
-        const model = grow(space, K);
+        const model = grow(space, Number(slider.value));
         const sp = spaces[space];
         toy.querySelector("[data-tr-k-out]").textContent = model.leaves.length;
         toy.querySelector("[data-tr-plot]").innerHTML = plot(model, space, selected);
@@ -355,14 +655,13 @@ defineTerms({
         if (selected == null) {
           pathBox.innerHTML = `<p class="toy-hint">${L("点图上的一个点，看编码器问了哪些问题。", "Click a dot to see the questions the encoder asks.")}</p>`;
         } else {
-          const p = model.pts[selected];
-          const { leaf, path } = model.encode(p);
+          const { leaf, path } = model.encode(model.pts[selected]);
           const back = sp.from(leaf.center).map(v => Math.round(v));
           const orig = pairs[selected];
           pathBox.innerHTML = `<p><b>${L("输入", "Input")}</b> a = ${orig[0]}, b = ${orig[1]}</p>` +
             (path.length ? `<ol>${path.map(q => `<li><code>${sp.short[q.axis]} &lt; ${fmt(q.t, 1)} ?</code> → ${q.yes ? L("是", "yes") : L("否", "no")}</li>`).join("")}</ol>`
               : `<p>${L("没有问题可问：只有一个叶子。", "No questions to ask: there is only one leaf.")}</p>`) +
-            `<p><b>${L("代码", "Code")}</b> ${L("叶子", "leaf")} ${leaf.k + 1} / ${model.leaves.length} · <b>${L("解码", "Decoded")}</b> a ≈ ${back[0]}, b ≈ ${back[1]}</p>`;
+            `<p><b>${L("代码 z", "Code z")}</b> ${L("叶子", "leaf")} ${leaf.k + 1} / ${model.leaves.length} · <b>${L("解码", "Decoded")}</b> a ≈ ${back[0]}, b ≈ ${back[1]}</p>`;
         }
       };
       slider.addEventListener("input", draw);
