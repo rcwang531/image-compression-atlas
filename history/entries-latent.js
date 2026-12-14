@@ -17,6 +17,7 @@ defineTerms({
 defineEntry("hyperprior", {
   short: ["超先验", "Hyperprior"],
   parentNotes: {
+    "balle-2017": ["沿用 Ballé 等 2017 年的整套做法：分析与合成变换、训练时用均匀噪声代替取整、按“码率 + λ × 失真”端到端训练。新增的是那条传尺度的边码流，它让概率模型能随图像的每个位置变化。", "It keeps the whole recipe of Ballé et al. (2017): analysis and synthesis transforms, uniform noise in place of rounding during training, and end-to-end training on rate + λ × distortion. What it adds is the side stream of scales, which lets the probability model change from place to place in each image."],
     jpeg: ["沿用 JPEG 的“变换 → 量化 → 熵编码”三段式，只是变换和概率模型都换成了训练出来的神经网络。", "It keeps JPEG's transform → quantize → entropy-code pipeline, but the transform and the probability model are both trained neural networks."],
     vae: [`整套方法写成一个 VAE：分析变换是编码网络，合成变换是解码网络，训练目标就是一个 −ELBO（码率加失真）。`, `The whole method is written as a VAE: the analysis transform is the encoder network, the synthesis transform the decoder network, and the training objective is a −ELBO (rate plus distortion).`],
     arithmetic: ["算术编码（实际用的是区间编码器）能按任意小数概率编码，所以网络给出的每个位置不同的概率可以直接用上。", "Arithmetic coding (in practice a range coder) can code with any fractional probability, so the per-position probabilities the network produces can be used directly."],

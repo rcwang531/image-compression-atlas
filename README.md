@@ -19,7 +19,7 @@ or tap them for a one-sentence definition. The glossary page (`#glossary`,
 or `#glossary/<term>` for one entry) lists every term and the modules that
 use it.
 
-The **history map** sorts 32 milestones into an area tree (entropy coding,
+The **history map** sorts 37 milestones into an area tree (entropy coding,
 prediction, transform coding, error-bounded coding, learned compression).
 Hovering a milestone draws what it built on and what it led to; a second view
 lays the same family tree out over time. Each milestone page explains the

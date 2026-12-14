@@ -3,7 +3,7 @@
 /*
  * History framework: the area tree (taxonomy) and rich milestone entries.
  *
- * The 30 milestones themselves (id, year, name, track, lab, papers) live in content.js.
+ * The milestones themselves (id, year, name, track, lab, papers) live in content.js.
  * history/entries-*.js add the explanatory content with defineEntry(id, {...}).
  * history/views.js draws the area map, the family tree over time, and entry pages.
  */
@@ -62,7 +62,8 @@ const historyAreas = [
       { key: "autoregressive", name: ["逐像素预测", "Pixel-by-pixel models"], gist: ["按顺序预测每个像素的概率分布。", "Predict a probability distribution for each pixel in turn."] },
       { key: "multiscale", name: ["多尺度模型", "Multiscale models"], gist: ["先传粗略版本，再以它为条件预测细节，可以并行。", "Send a coarse version first, then predict details from it, in parallel."] },
       { key: "vae", name: ["潜变量模型的理论", "Latent-variable theory"], gist: ["用潜变量 z 解释图像的模型（VAE），以及它的训练目标的两种读法：无损码长与码率加失真。", "Models that explain images through a latent variable z (the VAE), and the two readings of their objective: a lossless code length, and rate plus distortion."] },
-      { key: "latent", name: ["潜变量与辅助信息", "Latent variables and side information"], gist: ["引入额外的“描述变量”帮助建模，并设法降低它的开销。", "Add extra descriptive variables that help modeling, and keep their cost down."] },
+      { key: "lossy", name: ["学习型有损编码器", "Learned lossy codecs"], gist: ["把整条“变换 → 量化 → 熵编码”流水线换成训练出来的网络，直接优化“比特数 + 误差”，一直走到 JPEG AI 标准。", "Replace the whole transform → quantize → entropy-code pipeline with trained networks that directly optimize bits plus error, all the way to the JPEG AI standard."] },
+      { key: "latent", name: ["潜变量的比特开销", "Paying for latent variables"], gist: ["潜变量也要传给接收方；bits-back 设法把为它付的比特要回来。", "Latent variables must reach the receiver too; bits-back gets most of the bits paid for them refunded."] },
       { key: "learned-transform", name: ["可学习的可逆变换", "Learned reversible transforms"], gist: ["学习一个能精确逆转的变换。", "Learn a transform that can be undone exactly."] },
       { key: "fitting", name: ["按图适配", "Fitting to one image"], gist: ["为单张图调整模型，权衡更好预测与模型本身的开销。", "Tune the model to a single image, trading better predictions against the cost of the model itself."] },
     ],

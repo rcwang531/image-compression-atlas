@@ -134,6 +134,36 @@ const englishChapters = {
     "L3C learns the multiscale features used for prediction. The decoder recovers coarse features first and uses them to decode finer features and pixels. Many positions can run probability prediction in parallel.",
     ["Send the coarsest scale", "Estimate fine-scale probabilities", "Decode actual values"],
   ],
+  "toderici-rnn": [
+    "Google's RNN image codecs",
+    "A recurrent network codes “what is still wrong” round after round, so one model can stop at any bit rate.",
+    "Toderici and colleagues at Google let a recurrent encoder emit a small block of bits per round; the decoder rebuilds the image from them, and the remaining error goes to the next round. The stream can be cut after any round: more rounds, sharper image. The full-resolution version beat JPEG on the Kodak test images at most bit rates, measured by perceptual metrics such as MS-SSIM.",
+    ["Code the residual as bits", "Decode and compute the new residual", "Cut the stream where needed"],
+  ],
+  "balle-2017": [
+    "End-to-end optimized image compression",
+    "Train the transform, quantizer and probability model together to minimize bits + λ × error.",
+    "Ballé, Laparra and Simoncelli replaced JPEG's whole transform → quantize → entropy-code pipeline with trainable convolutional networks. During training, rounding is replaced by adding uniform noise so gradients can pass through quantization, and the loss is rate plus λ times distortion. With MSE as the distortion, this loss is the same as a VAE's objective.",
+    ["Analysis transform to latents", "Round and entropy-code", "Synthesis transform to rebuild"],
+  ],
+  "minnen-2018": [
+    "Joint autoregressive and hierarchical priors",
+    "Predict each latent's distribution from the hyperprior (a global hint) and already-decoded neighbors (a local hint).",
+    "Minnen, Ballé and Toderici added a PixelCNN-like context model to the hyperprior; the two hints together predict each latent's mean and scale. The paper reports bitstreams 8.4% smaller than BPG, at the cost of decoding the positions one after another.",
+    ["Send the hyperprior first", "Predict from decoded neighbors", "Entropy-decode one by one"],
+  ],
+  hific: [
+    "HiFiC: high-fidelity generative compression",
+    "Add a discriminator so that low-bit-rate reconstructions look sharp and real instead of like a blurry average.",
+    "Mentzer and colleagues added an adversarial (GAN) loss to rate plus distortion: a discriminator tries to tell real images from decoded ones, so the decoder has to draw natural texture. In the user study, HiFiC at 0.237 bpp was preferred to BPG using more than twice the bits. The price is that some detail is made up and may not match the original.",
+    ["Encode and quantize latents", "Decode with a generator", "Discriminator checks realism"],
+  ],
+  "jpeg-ai": [
+    "JPEG AI",
+    "The first international image coding standard based on end-to-end learning: the transform and probability model are trained networks.",
+    "JPEG AI (ISO/IEC 6048 | ITU-T T.840) fixes the bitstream format and the decoding process, including the trained network weights, so codecs from different vendors interoperate. It offers several decoder complexity levels. The committee's reported savings are measured against VVC intra coding, mostly with perceptual metrics.",
+    ["Analysis network to latents", "Hyperprior entropy coding + staged context reconstruction", "Decode at a chosen complexity level"],
+  ],
   idf: [
     "Integer discrete flows",
     "Learn an exactly invertible integer representation.",
@@ -216,6 +246,16 @@ const englishPaperTitles = {
   "Alemi 等 · Fixing a Broken ELBO": "Alemi et al. · Fixing a Broken ELBO",
   "Higgins 等 · β-VAE": "Higgins et al. · β-VAE",
   "Ballé 等 · End-to-end Optimized Image Compression": "Ballé et al. · End-to-end Optimized Image Compression",
+  "Toderici 等 · Variable Rate Image Compression with Recurrent Neural Networks": "Toderici et al. · Variable Rate Image Compression with Recurrent Neural Networks",
+  "Toderici 等 · Full Resolution Image Compression with Recurrent Neural Networks": "Toderici et al. · Full Resolution Image Compression with Recurrent Neural Networks",
+  "Google Research 博客 · Image Compression with Neural Networks": "Google Research blog · Image Compression with Neural Networks",
+  "Minnen 等 · Joint Autoregressive and Hierarchical Priors for Learned Image Compression": "Minnen et al. · Joint Autoregressive and Hierarchical Priors for Learned Image Compression",
+  "Mentzer 等 · High-Fidelity Generative Image Compression": "Mentzer et al. · High-Fidelity Generative Image Compression",
+  "Blau 与 Michaeli · Rethinking Lossy Compression: The Rate-Distortion-Perception Tradeoff": "Blau and Michaeli · Rethinking Lossy Compression: The Rate-Distortion-Perception Tradeoff",
+  "JPEG 委员会 · JPEG AI 项目主页": "JPEG Committee · JPEG AI project page",
+  "ITU-T T.840.1 · JPEG AI 核心编码系统": "ITU-T T.840.1 · JPEG AI core coding system",
+  "Esenlik 等 · An Overview of the JPEG AI Learning-Based Image Coding Standard": "Esenlik et al. · An Overview of the JPEG AI Learning-Based Image Coding Standard",
+  "Jia 等 · Overview of Variable Rate Coding in JPEG AI": "Jia et al. · Overview of Variable Rate Coding in JPEG AI",
 };
 
 const englishReferenceNotes = [

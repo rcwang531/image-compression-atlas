@@ -286,7 +286,7 @@ defineTerms({
       "In compression, a neural network is mainly a better probability model: its training loss, the negative log-likelihood in bits, is the file size.",
     ],
     needs: ["entropy", "context", "arithmetic"],
-    milestones: ["vae", "pixelcnn", "elbo-rd", "hyperprior", "l3c", "idf", "bits-back", "srec", "mentzer", "fitted"],
+    milestones: ["vae", "pixelcnn", "toderici-rnn", "balle-2017", "elbo-rd", "hyperprior", "minnen-2018", "hific", "jpeg-ai", "l3c", "idf", "bits-back", "srec", "mentzer", "fitted"],
 
     render() {
       return {

@@ -119,8 +119,8 @@ function historySectionMarkup() {
       </div>
     </div>
     <p class="section-lead">${L(
-      "30 个里程碑分在 5 个领域里。每张卡片都通向一页讲解。两种视图显示的是同一份家族关系：一种按领域排，一种按时间排。",
-      "30 milestones, sorted into 5 areas. Every card leads to a page that explains it. Both views show the same family links: one sorted by area, one by time.")}</p>
+      `${chapters.length} 个里程碑分在 ${historyAreas.length} 个领域里。每张卡片都通向一页讲解。两种视图显示的是同一份家族关系：一种按领域排，一种按时间排。`,
+      `${chapters.length} milestones, sorted into ${historyAreas.length} areas. Every card leads to a page that explains it. Both views show the same family links: one sorted by area, one by time.`)}</p>
     <div data-history-guide>${historyGuide()}</div>
     <div class="hist-tools">${historyPicker()}<div data-history-legend></div></div>
     <div data-history-view></div>`;
