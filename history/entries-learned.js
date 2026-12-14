@@ -228,6 +228,8 @@ defineEntry("srec", {
 defineEntry("fitted", {
   short: ["FNLIC", "FNLIC"],
   parentNotes: {
+    "cool-chic-2023": ["“为每张图现场训练、把模型写进文件”这个做法来自有损的 COOL-CHIC：潜变量网格和超小网络都按单张图优化。FNLIC 把它用到无损压缩上，并加了一个不占比特的预训练模型打底。", "The practice of training on each image and putting the model in the file comes from the lossy COOL-CHIC: latent grids and tiny networks optimized for one image. FNLIC applies it to lossless compression and adds a pre-trained model, which costs no bits, as a starting point."],
+    "c3-2024": ["C3 表明按图过拟合的编码器在有损方向能追上 VVC，同时解码很便宜；FNLIC 在无损方向沿用同样的权衡：更好的拟合与模型本身的比特开销、编码时间之间的取舍（这是本站的概括：FNLIC 并未直接沿用 C3 的具体技术，二者同属按图拟合路线）。", "C3 showed that per-image fitted codecs can match VVC in lossy coding while staying cheap to decode; FNLIC carries the same trade-off into lossless coding: better fitting against the bits of the model itself and the encoding time (the site's framing: FNLIC does not reuse a specific C3 technique; both belong to the per-image fitting line)."],
     l3c: [
       "沿用 L3C 一类“潜变量 + 网络给像素分布”的结构，预拟合模型的训练数据也照 L3C 的方式挑选；不同的是潜变量不再由编码网络算出，而是为每张图直接优化。",
       "Uses the same kind of structure as L3C (latents plus a network that outputs pixel distributions), and picks its pre-fitting training data the way L3C did; the difference is that the latents are no longer computed by an encoder network but optimized directly for each image.",

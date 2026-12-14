@@ -405,8 +405,8 @@ defineEntry("jpeg-xl", {
     "Flexibility brings complexity: the standard is large and a complete decoder takes real effort; the encoder must search tree structures and transform combinations, so the top effort levels are very slow, and fast levels use simple trees and compress less. Per-pixel prediction is still sequential. The biggest obstacle was adoption: Chrome removed its experimental support in 2023 and only shipped decoding in 2026 (Chrome 155), so for years it was far less usable on the web than PNG or WebP.",
   ],
   legacy: [
-    "JPEG XL 在 2022 年成为 ISO/IEC 18181 标准，Safari、苹果系统、许多图像软件以及 2026 年起的 Chrome 已经支持，DNG 1.7 也可以用它压缩相机原始数据。“由编码器学出上下文规则、随文件一起传”这一思路，介于手工规则（CALIC、JPEG-LS）和神经网络概率模型（PixelCNN 之后的学习型压缩）之间。",
-    "JPEG XL became the ISO/IEC 18181 standard in 2022 and is supported by Safari, Apple's systems, many imaging tools, and, since 2026, Chrome; DNG 1.7 can also use it for camera raw data. Its approach — the encoder learns the context rules and ships them with the file — sits between hand-written rules (CALIC, JPEG-LS) and neural probability models (learned compression from PixelCNN on).",
+    "JPEG XL 在 2022 年成为 ISO/IEC 18181 标准，Safari（自 2023 年的 Safari 17）、苹果系统和许多图像软件已经支持；2026 年 10 月，Chrome 155 用纯 Rust 写的解码器 jxl-rs 提供了解码支持，Firefox 158 也默认开启，三大浏览器引擎从此都能解码 JPEG XL。DNG 1.7 也可以用它压缩相机原始数据。“由编码器学出上下文规则、随文件一起传”这一思路，介于手工规则（CALIC、JPEG-LS）和神经网络概率模型（PixelCNN 之后的学习型压缩）之间。",
+    "JPEG XL became the ISO/IEC 18181 standard in 2022 and is supported by Safari (since Safari 17 in 2023), Apple's systems and many imaging tools; in October 2026 Chrome 155 shipped decoding support using jxl-rs, a decoder written in pure Rust, and Firefox 158 turned it on by default, so all three major browser engines can now decode JPEG XL. DNG 1.7 can also use it for camera raw data. Its approach — the encoder learns the context rules and ships them with the file — sits between hand-written rules (CALIC, JPEG-LS) and neural probability models (learned compression from PixelCNN on).",
   ],
   modules: ["prediction", "context", "ans", "lz77"],
 });

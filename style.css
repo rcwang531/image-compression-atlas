@@ -79,6 +79,7 @@ html[lang="en"] .hero h1 { font-size: clamp(2.35rem, 5.5vw, 4.6rem); letter-spac
 .entry h3 { font-size: 1.18rem; line-height: 1.45; letter-spacing: -.015em; }
 .entry p { margin-top: 2px; color: var(--muted); }
 .chip { justify-self: end; padding: 2px 8px; background: var(--wash); color: var(--label); border-radius: 4px; font-size: .82rem; white-space: nowrap; }
+.chapter-meta .chip { white-space: normal; max-width: 100%; }
 [data-track="entropy"] { --dot: #4670a7; --wash: #e9eff7; --label: #294d77; }
 [data-track="prediction"] { --dot: #408363; --wash: #e8f3e9; --label: #275b43; }
 [data-track="transform"] { --dot: #7762ad; --wash: #f0ebf7; --label: #58447f; }
