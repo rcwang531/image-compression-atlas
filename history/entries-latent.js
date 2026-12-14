@@ -4,13 +4,9 @@
    and learned reversible transforms (integer discrete flows, iWave++). */
 
 defineTerms({
-  posterior: {
-    zh: ["后验分布", "看到数据 x 之后，对隐藏变量 z 可能取什么值的概率分布，记作 q(z|x)。它往往不止一个可能值，而是一片“都说得通”的范围。"],
-    en: ["Posterior", "After seeing the data x, the probability distribution over what the hidden variable z could be, written q(z|x). Usually it is not one value but a range of values that all explain x reasonably well.", "posterior"],
-  },
   "bits-back-coding": {
-    zh: ["bits-back 编码", "用已有的比特“抽签”选出隐藏变量，解码时再把这些比特原样还回来。隐藏变量的实际开销因此减去了抽签用掉的那部分。"],
-    en: ["Bits-back coding", "Choose the hidden variable by “drawing lots” with bits that are already there, and hand those bits back at decoding time. The real cost of the hidden variable drops by the bits used for the draw.", "bits-back coding"],
+    zh: ["bits-back 编码", "用已有的比特“抽签”选出潜变量，解码时再把这些比特原样还回来。潜变量的实际开销因此减去了抽签用掉的那部分。"],
+    en: ["Bits-back coding", "Choose the latent variable by “drawing lots” with bits that are already there, and hand those bits back at decoding time. The real cost of the latent variable drops by the bits used for the draw.", "bits-back coding"],
   },
   "coupling-layer": {
     zh: ["耦合层", "把数据分成两半：一半原样通过，另一半根据前一半算出的量做修改。因为前一半没变，逆过程总能重算同一个量把修改撤销。"],
@@ -22,6 +18,7 @@ defineEntry("hyperprior", {
   short: ["超先验", "Hyperprior"],
   parentNotes: {
     jpeg: ["沿用 JPEG 的“变换 → 量化 → 熵编码”三段式，只是变换和概率模型都换成了训练出来的神经网络。", "It keeps JPEG's transform → quantize → entropy-code pipeline, but the transform and the probability model are both trained neural networks."],
+    vae: [`整套方法写成一个 VAE：分析变换是编码网络，合成变换是解码网络，训练目标就是一个 −ELBO（码率加失真）。`, `The whole method is written as a VAE: the analysis transform is the encoder network, the synthesis transform the decoder network, and the training objective is a −ELBO (rate plus distortion).`],
     arithmetic: ["算术编码（实际用的是区间编码器）能按任意小数概率编码，所以网络给出的每个位置不同的概率可以直接用上。", "Arithmetic coding (in practice a range coder) can code with any fractional probability, so the per-position probabilities the network produces can be used directly."],
   },
   hook: [
@@ -96,148 +93,72 @@ defineEntry("hyperprior", {
 defineEntry("bits-back", {
   short: ["Bits-back", "Bits-back"],
   parentNotes: {
-    ans: () => [`ANS 是一摞${term("lifo", "后进先出")}的比特：可以先“取”再“放”，并且解码顺序正好相反。这让抽签借来的比特在解码末尾自然还回去。`, `ANS is a ${term("lifo", "last-in-first-out")} stack of bits: you can pop before you push, and decoding runs in exactly the reverse order. That lets bits borrowed for the draw be returned naturally at the end of decoding.`],
+    ans: () => [`ANS 是一摞${term("lifo", "后进先出")}的比特：可以先解码（从栈里拿走比特）再编码（放上比特），而且解码顺序正好和编码相反。这让抽签借走的比特在解码的最后一步自然还回去。`, `ANS is a ${term("lifo", "last-in-first-out")} stack of bits: you can decode (take bits off) before you encode (put bits on), and decoding runs in exactly the reverse order of encoding. That lets the bits borrowed for the draw be returned naturally at the very end of decoding.`],
+    vae: () => [`VAE 提供了要用的三个概率分布：先验 p(z)、解码网络 p(x|z) 和编码网络的猜测 q(z|x)（下面的例子会把这三样都讲清楚）。它的训练目标 −ELBO（除了一点取整带来的小开销）就是 BB-ANS 的平均文件大小（见例子之后的“平均下来”一节）。`, `The VAE supplies the three probability distributions needed: the prior p(z), the decoder network's p(x|z), and the encoder network's guess q(z|x) (the example below explains all three). Its training objective, the −ELBO, is (up to small rounding overheads) BB-ANS's average file size (see “On average” after the example).`],
   },
   hook: [
-    "用已有的比特“抽签”选出隐藏变量，解码时再把这些比特还回来，于是隐藏变量几乎是“借”来的。",
-    "Pick the hidden variable by “drawing lots” with bits already in the stream, and give those bits back at decoding: the hidden variable is mostly borrowed.",
+    "发送方用 ANS 里已有的比特来选出潜变量 z（相当于先借走这些比特），接收方解码时再原样还回去，所以 z 只需付净代价。",
+    "The sender picks the latent variable z using bits already in the ANS coder (in effect, borrowing them), and the receiver gives those exact bits back while decoding, so z costs only its net price.",
   ],
   problem: () => [
-    `${term("latent", "潜变量")}模型（如 VAE）用一个隐藏变量 z 描述图像，再在 z 条件下预测像素，常常比直接预测像素准。但要做${term("lossless")}压缩，解码器得先知道 z，于是 z 也要传，而且一张图对应的合理 z 往往很多，任选一个再付全价就是浪费。bits-back 的想法 1990 年代就有（Wallace；Hinton 与 van Camp），Frey 与 Hinton（1996）和 Frey（1997）用算术编码实现过，但算术编码先进先出，“先借后还”的顺序很别扭，只在很小的二值图像上演示过。`,
-    `${term("latent", "Latent")}-variable models such as VAEs describe an image with a hidden z and predict pixels given z, often better than predicting pixels directly. But for ${term("lossless")} compression the decoder needs z first, so z must be sent too, and many different z explain the same image reasonably well; picking one and paying full price for it is wasteful. The bits-back idea dates from the 1990s (Wallace; Hinton and van Camp), and Frey and Hinton (1996) and Frey (1997) implemented it with arithmetic coding, but arithmetic coding is first-in-first-out, which makes borrow-then-return awkward; it was only demonstrated on tiny binary images.`,
+    `${term("latent", "潜变量")}模型（如<a class="text-link" href="#method/vae">变分自编码器 VAE</a>）用一个潜变量 z（数据里没有、由模型自己设想的“原因”，如风格、光照）描述图像，再在 z 条件下预测像素，常常比直接预测像素准。但要做${term("lossless")}，接收方得先知道 z，于是 z 也要传；而一张图对应的合理 z 往往很多，任选一个，再按${term("prior", "先验")} p(z)（模型在看到图之前给 z 各取值的概率）付全部比特 −log₂ p(z)，就是浪费，因为“选了哪一个”本身不是数据。把这部分比特要回来的想法叫 bits-back（下一节讲），1990 年代就有（Wallace；Hinton 与 van Camp）。Frey 与 Hinton（1996）和 Frey（1997）用算术编码实现过，但算术编码先进先出，和 bits-back 需要的顺序（下文解释）相反，只在很小的二值图像上演示过。（ANS，非对称数制，是另一种熵编码器，压缩结果是一个整数；它像一摞盘子，最后放上的比特最先被取出，即后进先出。）`,
+    `${term("latent", "Latent")}-variable models such as <a class="text-link" href="#method/vae">VAEs (variational autoencoders)</a> describe an image with a latent variable z (a hidden “cause” such as style or lighting that the model makes up; it is not in the data) and predict pixels given z, often better than predicting pixels directly. But for ${term("lossless")} the receiver needs z first, so z must be sent too; and many different z explain the same image reasonably well, so picking one and paying its full price under the ${term("prior")} p(z) (the probabilities the model gives each value of z before seeing the image), −log₂ p(z) bits, is wasteful, because which one was picked is not part of the data. The idea of getting those bits back is called bits-back (explained in the next section) and dates from the 1990s (Wallace; Hinton and van Camp). Frey and Hinton (1996) and Frey (1997) implemented it with arithmetic coding, but arithmetic coding is first-in-first-out, the opposite of the order bits-back needs (explained below), and it was only demonstrated on tiny binary images. (ANS, asymmetric numeral systems, is another entropy coder; it stores the compressed result as one integer and behaves like a stack of plates: the last bits put on are the first taken off.)`,
   ],
   idea: () => [
-    `既然很多 z 都说得通，“选哪一个”本身就能携带信息。编码器不是自己挑 z，而是<b>用码流里已有的比特，按${term("posterior")} q(z|x) 去“解码”出一个 z</b>——这一步把那些比特取了出来。解码器最后能重算 q(z|x)，再把 z 按它“编码”回去，那些比特就原样恢复。所以 z 的净开销少了 −log₂q(z|x) 比特，平均下来正好是 VAE 的训练目标（负 ELBO）。下面三节依次讲：为什么 VAE 能做无损压缩、ELBO 和率失真理论的数学联系、以及 Bit-Swap 怎样处理多层潜变量。ANS 后进先出的特点让这个“先借后还”的顺序天然成立：这就是 BB-ANS。`,
-    `Since many z fit, the choice of which one can itself carry information. The encoder does not pick z on its own; it <b>“decodes” a z from bits already in the stream, using the ${term("posterior")} q(z|x)</b>, which takes those bits out. At the end the decoder can recompute q(z|x) and “encode” z back with it, restoring those bits exactly. The net cost of z drops by −log₂ q(z|x) bits, and on average the total equals the VAE's training objective (the negative ELBO). The three sections below cover why a VAE can compress losslessly at all, the mathematical link between the ELBO and rate–distortion theory, and how Bit-Swap handles several layers of latents. ANS's last-in-first-out order makes this borrow-then-return sequence work naturally: that is BB-ANS.`,
+    `既然很多 z 都说得通，“选哪一个”本身就能携带信息。ANS 的栈里通常已经有更早压缩的数据。发送方<b>不自己挑 z</b>，而是拿栈里这些已有的比特做一次 <b>ANS 解码</b>，用的表是 q(z|x)：已知 x 时 z 取各个值的概率，也就是${term("posterior", "后验")}（下面的例子会把它数出来）。ANS 解码对任何整数都有结果，所以这一步总能得到一个 z，同时从栈里拿走一些比特：这些比特是“借”来的。接着发送方按抽到的 z 对应的表 p(x|z) 编码 x（下面的例子里 z 是一种“风格”，每种风格有自己的表），再按${term("prior", "先验")} p(z) 编码 z。接收方按相反顺序撤销这几步；拿到 x 之后，它能算出同一张 q(z|x)，把 z <b>编码</b>回去，借走的比特就原样回到栈里。所以 z 只付净代价。之所以行得通，是因为 ANS ${term("lifo", "后进先出")}：发送方最先做的“借”，正好是接收方最后做的“还”。这就是 BB-ANS（bits-back with ANS，Townsend、Bird 与 Barber，2019）。下面的例子把每个数都算出来；平均要花多少比特、它和 VAE 的 −ELBO 是什么关系，放在例子之后讲。`,
+    `Since many z fit, which one gets used can itself carry information. The ANS stack usually already holds bits from earlier data. The sender <b>does not pick z itself</b>: it runs one <b>ANS decode</b> on those existing bits, using as its table q(z|x), the probabilities of each value of z given x, that is, the ${term("posterior")} (the example below counts it out). An ANS decode gives an answer for any number, so this always produces a z, and it takes some bits off the stack: they are borrowed. The sender then encodes x with the table p(x|z) for the z it got (in the example below z is a “style”, and each style has its own table), and then z with the ${term("prior")} p(z). The receiver undoes these steps in reverse order; once it has x, it can build the same q(z|x) and <b>encode</b> z back, which puts the borrowed bits back exactly. So z costs only its net price. This works because ANS is ${term("lifo", "last-in-first-out")}: the sender's first step (borrow) is the receiver's last step (give back). That is BB-ANS (bits-back with ANS; Townsend, Bird and Barber, 2019). The example below makes every number concrete; the average cost and how it relates to a VAE's −ELBO come right after it.`,
   ],
   figure: () => {
-    const states = [2071, 1553, 2070, 4142, 2070, 1553, 2071];
-    const bits = [0, -0.42, 0, 1, 0, -0.42, 0];
+    const states = [2071, 1551, 4140, 8284, 4140, 1551, 2071];
+    const bits = states.map(v => Math.log2(v / 2071));
     const ops = [
       [L("开始", "start"), L("旧数据的比特", "earlier bits")],
-      [L("① 取 z（借）", "① pop z (borrow)"), L("用 q(z|x)", "with q(z|x)")],
-      [L("② 放 x", "② push x"), L("用 p(x|z)", "with p(x|z)")],
-      [L("③ 放 z", "③ push z"), L("用 p(z)", "with p(z)")],
-      [L("④ 取 z", "④ pop z"), L("用 p(z)", "with p(z)")],
-      [L("⑤ 取 x", "⑤ pop x"), L("用 p(x|z)", "with p(x|z)")],
-      [L("⑥ 放回 z（还）", "⑥ push z (repay)"), L("用 q(z|x)", "with q(z|x)")],
+      [L("① 借 z", "① borrow z"), L("用 q(z|B) 解码", "decode with q(z|B)")],
+      [L("② 编码 x", "② encode x"), L("用 p(x|z=1)", "with p(x|z=1)")],
+      [L("③ 编码 z", "③ encode z"), L("用 p(z)", "with p(z)")],
+      [L("④ 解码 z", "④ decode z"), L("用 p(z)", "with p(z)")],
+      [L("⑤ 解码 x", "⑤ decode x"), L("用 p(x|z=1)", "with p(x|z=1)")],
+      [L("⑥ 还 z", "⑥ give z back"), L("用 q(z|B) 编码", "encode with q(z|B)")],
     ];
-    const cx = i => 58 + i * 88, base = 162, unit = 60;
-    let body = fig.text(8, 16, L("ANS 状态（一个整数）在每一步的值；柱 = 相对开始多出的比特", "The ANS state (one integer) after each step; bars = bits relative to the start"), "fig-small fig-muted-text", "start") +
-      fig.text(cx(1.5), 38, L("编码器", "Encoder"), "fig-strong") + fig.text(cx(5), 38, L("解码器", "Decoder"), "fig-strong") +
+    const cx = i => 58 + i * 88, base = 172, unit = 38;
+    let body = fig.text(8, 16, L("方框 = 每一步之后的 ANS 状态（一个整数）；柱高 = log₂(状态 / 2071)，即比开始多出（或少了）的比特", "Box = the ANS state (one integer) after each step; bar = log₂(state / 2071), the bits gained (or lost) since the start"), "fig-small fig-muted-text", "start") +
+      fig.text(cx(1.5), 38, L("发送方（编码）", "Sender (encodes)"), "fig-strong") + fig.text(cx(5), 38, L("接收方（解码）", "Receiver (decodes)"), "fig-strong") +
       fig.line(cx(3.5), 28, cx(3.5), 236, "fig-dashed") + fig.line(16, base, 630, base);
     states.forEach((v, i) => {
       const b = bits[i], x = cx(i);
       body += fig.box(x - 34, 50, 68, 26, String(v), i === 3 ? "fig-box-accent" : i === 0 || i === 6 ? "fig-box-blue" : "");
-      if (b > 0) body += fig.box(x - 16, base - b * unit, 32, b * unit, "", "fig-box-accent") + fig.text(x, base - b * unit - 6, "+1.00", "fig-small fig-accent-text");
-      if (b < 0) body += fig.box(x - 16, base, 32, -b * unit, "", "fig-box-warn") + fig.text(x + 20, base + 17, "−0.42", "fig-small", "start");
-      if (b === 0) body += fig.text(x, base - 6, "0", "fig-small fig-muted-text");
+      if (b > 0.005) body += fig.box(x - 16, base - b * unit, 32, b * unit, "", "fig-box-accent") + fig.text(x, base - b * unit - 6, "+" + b.toFixed(2), "fig-small fig-accent-text");
+      if (b < -0.005) body += fig.box(x - 16, base, 32, -b * unit, "", "fig-box-warn") + fig.text(x + 20, base + 17, "−" + (-b).toFixed(2), "fig-small", "start");
+      if (Math.abs(b) <= 0.005) body += fig.text(x, base - 6, "0", "fig-small fig-muted-text");
       body += fig.text(x, 218, ops[i][0], "fig-small fig-strong") + fig.text(x, 232, ops[i][1], "fig-small fig-muted-text");
     });
-    body += fig.text(cx(1), 105, L("借走 0.42", "0.42 borrowed"), "fig-small") +
-      fig.text(cx(6), 105, L("原样还回", "returned exactly"), "fig-small") +
-      fig.text(cx(0) - 34, 258, L("发出 4142 = 2 × 2071：多 1 比特 = −log₂ p(x)", "sends 4142 = 2 × 2071: +1 bit = −log₂ p(x)"), "fig-small fig-accent-text", "start") +
+    body += fig.text(cx(1), 150, L("借走 0.42", "0.42 borrowed"), "fig-small") +
+      fig.text(cx(6), 150, L("原样还回", "returned exactly"), "fig-small") +
+      fig.text(cx(0) - 34, 258, L("发出 8284：约多 2 比特 = −log₂ p(B)（普通 ANS：8286）", "sends 8284: about +2 bits = −log₂ p(B) (plain ANS: 8286)"), "fig-small fig-accent-text", "start") +
       fig.text(cx(4) - 34, 258, L("回到 2071：借的比特还上了", "back at 2071: borrowed bits repaid"), "fig-small fig-accent-text", "start");
     return figSvg(640, 268, body, L("BB-ANS 编码和解码一个符号时 ANS 状态的变化（真实整数）", "The ANS state while BB-ANS encodes and decodes one symbol (real integers)"));
   },
+  example: () => bbwSetupHtml("figure"),
   caption: [
-    "真实的 rANS 整数（每行 8 格，规则同 ANS 一节）。栈里原有 2071（更早数据的编码），要发送 x = B；z 有两个取值，q(z|B) 给 z=1 的概率是 6/8。① 编码器用 q(z|x) 对状态做一次<b>解码</b>：2071 落在属于 z=1 的列里，于是“抽”出 z=1，状态降到 1553，借走 0.42 比特。②③ 照常编码 x 和 z，得到 4142，正好比开始多 1 比特 = −log₂ p(B)；不借的话要多 1.42 比特。解码器按相反顺序 ④⑤ 取出 z 和 x；⑥ 此时它已知道 x，就能用同一张 q(z|x) 把 z 编码回去，状态恢复成 2071，旧数据可以接着解码。下方“动手试试”可以逐步走一遍并换不同的起始比特。",
-    "Real rANS integers (rows of 8 cells, the same rule as the ANS lesson). The stack already holds 2071 (the code of earlier data), and we send x = B; z has two values, and q(z|B) gives z=1 probability 6/8. ① The encoder <b>decodes</b> the state with q(z|x): 2071 sits in a column owned by z=1, so it “draws” z=1 and the state drops to 1553, borrowing 0.42 bits. ②③ encode x and z as usual, giving 4142: exactly 1 bit more than the start, = −log₂ p(B); without borrowing it would be 1.42 bits. The decoder runs backwards: ④⑤ pop z and x; ⑥ now that it knows x, it uses the same q(z|x) to encode z back, the state is 2071 again, and the earlier data can be decoded next. The “Try it” section below steps through this and lets you change the starting bits.",
+    `每一步都用 <a class="text-link" href="#learn/ans">ANS 模块</a>的规则，只是每行 16 格：编码让状态变大，解码让状态变小。用哪张表写在方框下面，所有的表都从上面例子里那张“两种风格”的图读出来。<br>① 发送方<b>不自己挑</b> z，而是用表 q(z|B) 对状态 2071 做一次 ANS <b>解码</b>：2071 mod 16 = 7，落在第 7 列；q(z|B) 把第 4–15 列给 z=1、第 0–3 列给 z=0，所以得到 z=1。状态从 2071 变成 1551：约 −0.42 比特（理想值 log₂(12/16) = −0.415）。换一个起始状态，16 次里有 4 次会落在第 0–3 列，得到 z=0。<br>② 用风格 1 的表 p(x|z=1) 编码 B：B 在这一条的 16 格里占 6 格，花 log₂(16/6) ≈ 1.415 比特，状态变成 4140。<br>③ 按 p(z) 编码 z=1（16 格里占 8 格）：花 1 比特，得到 8284，比 2071 约多 2 比特，就是理想值 −log₂ p(B) = 2，也几乎就是普通 ANS 用表 A5 B2 C1 得到的 8286。z 放在最后编码，接收方才能最先解出它。如果不借（发送方自己选 z=1，直接在 2071 上编码 B 和 z），会得到 11066，约 2.42 比特；省下的约 0.42 比特就是第 ① 步借走的。<br>④ ⑤ 接收方按相反顺序先用 p(z) 解出 z，再用 p(x|z=1) 解出 x。<br>⑥ 这时它已经知道 x = B，就能数出同一张 q(z|B)，把 z=1 编码回去，状态恢复成 2071，旧数据 ABAAC 完好。<br>下方“动手试试”的第一部分会一格一格地走一遍。`,
+    `Every step uses the rule of <a class="text-link" href="#learn/ans">the ANS module</a>, only with 16 cells per row: encoding makes the state bigger, decoding makes it smaller. The table used is named under each box; every table is read off the “two styles” picture in the example above.<br>① The sender <b>does not pick</b> z itself: it runs an ANS <b>decode</b> on the state 2071 with the table q(z|B). 2071 mod 16 = 7, so 2071 is in column 7; q(z|B) gives columns 4–15 to z=1 and columns 0–3 to z=0, so the result is z=1. The state drops from 2071 to 1551: about −0.42 bits (ideal log₂(12/16) = −0.415). From other starting states, 4 in 16 would land in columns 0–3 and give z=0.<br>② Encode B with style 1's table p(x|z=1): B owns 6 of that strip's 16 cells, so it costs log₂(16/6) ≈ 1.415 bits, and the state becomes 4140.<br>③ Encode z=1 with p(z) (8 of 16 cells): 1 bit, reaching 8284, about 2 bits above 2071. That is the ideal −log₂ p(B) = 2, and almost the integer plain ANS reaches with the table A5 B2 C1 (8286). z is encoded last so that the receiver gets it out first. Without borrowing (the sender picks z=1 itself and encodes B and z straight on top of 2071) the result would be 11066, about 2.42 bits; the roughly 0.42 bits saved are what step ① borrowed.<br>④ ⑤ The receiver works backwards: first z (with p(z)), then x (with p(x|z=1)).<br>⑥ Now that it knows x = B, it can count out the same table q(z|B) and encode z=1 back, which restores 2071, so the earlier data ABAAC is intact.<br>Part 1 of the “Try it” section below goes through every cell.`,
   ],
   how: [
-    ["训练一个潜变量模型：编码网络给出 q(z|x)，解码网络给出 p(x|z)，再加上 z 的先验 p(z)；z 和 x 都离散化成整数格点。", "Train a latent-variable model: an encoder network gives q(z|x), a decoder network gives p(x|z), plus a prior p(z); z and x are discretized onto integer grids."],
+    ["训练一个潜变量模型（例如 <a class=\"text-link\" href=\"#method/vae\">VAE</a>）：编码网络给出 q(z|x)，解码网络给出 p(x|z)，再加上 z 的先验 p(z)。这两个网络都是模型的一部分，不是发送方和接收方：发送方和接收方各有一份这两个网络。真实 VAE 的 z 是一串实数，ANS 只能数整格，所以要把 z 切成很细的小格（例子里 z 只有 0、1 两个值；细节见 VAE 一页）。", "Train a latent-variable model (for example a <a class=\"text-link\" href=\"#method/vae\">VAE</a>): an encoder network gives q(z|x), a decoder network gives p(x|z), plus a prior p(z). Both networks are part of the model, sender and receiver each have a copy, and they are not the sender and the receiver: the sender and the receiver each hold a copy of both networks. In a real VAE z is a vector of real numbers, but ANS can only count whole cells, so z is cut into fine buckets (the example used just z = 0 or 1; details on the VAE page)."],
     ["编码一张图：用 ANS 按 q(z|x) 从栈顶“解码”出一个 z（借走比特），再按 p(x|z) 编码 x，按 p(z) 编码 z。", "To code an image: use ANS to “decode” a z off the top of the stack with q(z|x) (borrowing bits), then encode x with p(x|z) and z with p(z)."],
-    ["解码时反着来：按 p(z) 取出 z，按 p(x|z) 取出 x，再按 q(z|x) 把 z 编码回去，借的比特就还上了。", "Decoding runs backwards: pop z with p(z), pop x with p(x|z), then encode z back with q(z|x), which returns the borrowed bits."],
-    ["一张接一张地编码：上一张图留下的比特正好给下一张“抽签”用。最开始没东西可借，要先垫一些随机比特。", "Code images one after another: the bits left by the previous image fund the next draw. At the very start there is nothing to borrow, so some random bits must be seeded."],
-    ["Bit-Swap（Kingma 等，2019）用多层潜变量，并把每层的“借”和“还”交错进行：抽一层就立刻放回下面一层。码长不变，但需要预先垫上的比特从“每层之和”降到接近“第一层”（见下文）。", "Bit-Swap (Kingma et al., 2019) uses several layers of latents and interleaves each layer's borrowing and returning: draw a layer, then immediately push the one below. The code length is unchanged, but the bits that must be seeded first drop from the sum over all layers to roughly the first layer's (see below)."],
+    ["解码时反着来：按 p(z) 解码出 z，按 p(x|z) 解码出 x，再按 q(z|x) 把 z 编码回去，借的比特就还上了。", "Decoding runs backwards: decode z with p(z), decode x with p(x|z), then encode z back with q(z|x), which returns the borrowed bits."],
+    ["一张接一张地编码：上一张图留下的比特正好给下一张“抽签”用。最开始栈里什么都没有，要先放一些随机比特，叫作初始比特。", "Code images one after another: the bits left by the previous image fund the next draw. At the very start the stack is empty, so some random bits, called the initial bits, must be put there first."],
+    ["Bit-Swap（Kingma 等，2019）处理多层潜变量（x ← z₁ ← z₂ ← …），把每一层的“借”和“还”交错进行。码长不变，但开头需要的初始比特少得多（见下一节）。", "Bit-Swap (Kingma et al., 2019) handles several layers of latents (x ← z₁ ← z₂ ← …) and interleaves each layer's borrowing and returning. The code length is unchanged, but far fewer initial bits are needed (next section)."],
   ],
   deep: [
     {
-      id: "why-vae",
-      title: ["为什么 VAE 能做无损压缩", "Why a VAE can compress losslessly"],
-      body: () => {
-        const m = (html, lbl) => '<div class="math">' + (lbl ? '<span class="lbl">' + lbl + "</span>" : "") + html + "</div>";
-        return [
-          `<p>无损压缩对模型只有一个要求：对每一张<b>精确的</b>图像 x 给出一个概率 p(x)，并且解码器能算出同一个数。然后 ANS 花约 −log₂ p(x) 比特，解码器逐比特还原 x。“无损”是编码方式的性质，不是模型画得准不准：VAE 的重建图可能是模糊的，但它从来不是输出，它只用来决定概率。</p>
-          <p>VAE 正好有这些零件：隐藏代码 z 的${term("distribution", "先验")} p(z)，以及一个解码网络：给定 z，它对每个像素的 256 种可能值各给一个概率 p(x|z)。所以只要知道 z，x 本身就能被精确编码。模型给这张图的概率要把所有 z 都加起来：</p>
-          ${m("p(x) = Σ<sub>z</sub> p(z) · p(x|z)", "模型对图像 x 的概率")}
-          <p>这个和有天文数字那么多项，没人能算出 p(x) 交给编码器。能算的只是<b>某一个</b> z 的代价。最直接的两段式编码“先发 z，再按 z 发 x”要花 −log₂ p(z) − log₂ p(x|z)，不会少于 −log₂ p(x)，通常还更多：很多个 z 都能解释同一张图，两段式编码却像是必须告诉解码器“是哪一个”，而其实哪个都行。</p>
-          <p>bits-back 把这个被浪费的“选择”变成一条免费的信道：编码器让栈上已有的比特来选 z（按编码网络给出的${term("posterior")} q(z|x) 抽样），解码器最后把这些比特还原。平均下来：</p>
-          ${m('期望码长 = 𝔼<sub>z∼q(z|x)</sub>[ <span class="d">−log₂ p(x|z)</span> + <span class="r">−log₂ p(z)</span> + <span class="k">log₂ q(z|x)</span> ] = −ELBO(x)<br>= −log₂ p(x) + KL( q(z|x) ‖ p(z|x) ) ≥ −log₂ p(x)',
-            '<span class="d">付 x</span> · <span class="r">付 z</span> · <span class="k">退回抽签用的比特</span>')}
-          <p>比理想值多出的，恰好是 VAE 训练本来就在缩小的那个 ${term("kl-divergence", "KL")} 差距：<b>最大化 ELBO 就是最小化文件大小</b>。一个实际细节：z 是连续的，BB-ANS 把它切成很细的小格。先验的编码和后验的退款都会多出同一个“格宽”项，在净码长里互相抵消；格子切得越细，只是开头需要预先垫的比特更多。</p>`,
-          `<p>Lossless compression asks only one thing of a model: a probability p(x) for every <b>exact</b> image x, which the decoder can recompute. Then ANS spends about −log₂ p(x) bits and the decoder rebuilds x bit for bit. “Lossless” is a property of the coding, not of how good the model's pictures look: a VAE's reconstructions may be blurry, but they are never the output. They only shape the probabilities.</p>
-          <p>A VAE has the parts: a prior ${term("distribution")} p(z) over a hidden code z, and a decoder network that, given z, gives a probability p(x|z) to each of the 256 possible values of every pixel. So once z is known, x itself can be coded exactly. The model's probability of the image sums over every possible z:</p>
-          ${m("p(x) = Σ<sub>z</sub> p(z) · p(x|z)", "the model's probability of image x")}
-          <p>That sum has astronomically many terms, so nobody can compute p(x) and hand it to the coder. What we can compute is the cost for <b>one</b> particular z. The obvious two-part code, “send z, then send x given z”, costs −log₂ p(z) − log₂ p(x|z), which is never less than −log₂ p(x) and usually more: many z explain the same image, yet the two-part code pays as if the decoder had to be told which one, when any of them would do.</p>
-          <p>Bits-back turns that wasted choice into a free channel. The encoder lets bits already on the stack choose z, by sampling from the encoder network's ${term("posterior")} q(z|x), and the decoder recovers those bits at the end. On average:</p>
-          ${m('expected length = 𝔼<sub>z∼q(z|x)</sub>[ <span class="d">−log₂ p(x|z)</span> + <span class="r">−log₂ p(z)</span> + <span class="k">log₂ q(z|x)</span> ] = −ELBO(x)<br>= −log₂ p(x) + KL( q(z|x) ‖ p(z|x) ) ≥ −log₂ p(x)',
-            '<span class="d">pay for x</span> · <span class="r">pay for z</span> · <span class="k">get back the bits used to choose z</span>')}
-          <p>The overhead above the ideal is exactly the ${term("kl-divergence", "KL")} gap that VAE training already shrinks: <b>maximizing the ELBO is minimizing the file size</b>. One practical detail: z is continuous, so BB-ANS chops it into fine buckets. The prior code and the posterior refund both pick up the same bucket-width term, which cancels in the net length; finer buckets only raise the bits needed at the very start.</p>`,
-        ];
-      },
-    },
-    {
-      id: "elbo-rd",
-      title: ["数学桥梁：ELBO 与率失真理论", "The math bridge: the ELBO and rate–distortion theory"],
-      body: () => {
-        const m = (html, lbl) => '<div class="math">' + (lbl ? '<span class="lbl">' + lbl + "</span>" : "") + html + "</div>";
-        return [
-          `<p>把同样三项换一种分组：</p>
-          ${m('−ELBO(x) = <span class="d">𝔼<sub>q</sub>[ −log₂ p(x|z) ]</span> + <span class="r">KL( q(z|x) ‖ p(z) )</span> = <span class="d">D</span> + <span class="r">R</span>', '<span class="d">D：失真（以比特计）</span> · <span class="r">R：码率</span>')}
-          <p><b class="r">码率 R</b> 是 z 在退款之后的净价：KL(q‖p) = 𝔼<sub>q</sub>[−log₂ p(z)] − H(q) = “付 z” − “退回的比特”。bits-back 正是让 KL 项<b>真的变成码长</b>的机制。<b class="d">失真 D</b> 是知道 z 以后还要多少比特才能把 x 精确定下来，也就是“x 离 z 预测的样子有多远”，用比特来量。若解码器是均值为 μ(z)、方差为 σ² 的高斯分布：</p>
-          ${m('−log₂ p(x|z) = ‖x − μ(z)‖² / (2σ² ln 2) + 常数', "所以 D 就是换了单位的均方误差（MSE）")}
-          <p>于是两类压缩其实是<b>同一个目标的两种读法</b>：</p>
-          <ul>
-            <li><b>无损（BB-ANS）</b>：R 的比特和 D 的比特都发。解码器得到精确的 x，文件大小 = R + D = −ELBO。</li>
-            <li><b>有损（Ballé 等 2017；超先验 2018）</b>：只发 R 的比特，D 的比特不发，解码器直接输出 μ(z)，接受误差。它们的损失 R + λ·MSE 正是一个 −ELBO（差一个常数）：高斯的方差由 λ 决定（σ² = 1/(2λ)），而量化（训练时用加均匀噪声近似）让 q(z|x) 成为一个宽度为 1 的“方盒”。宽度为 1 的均匀分布（微分）熵为 0，没有可退的比特，码率就只剩 −log₂ p(ỹ)。这就是超先验这类编码器从 bits-back 里拿不到好处的原因。</li>
-          </ul>
-          <div class="table-wrap"><table><thead><tr><th>方法</th><th class="r">码率项</th><th class="d">失真项</th><th>权重</th><th>发什么</th></tr></thead><tbody>
-            <tr><td>VAE 训练（−ELBO）</td><td>KL(q‖p(z))</td><td>𝔼[−log p(x|z)]</td><td>1 : 1</td><td>——（只是训练）</td></tr>
-            <tr><td>β-VAE</td><td>β · KL</td><td>𝔼[−log p(x|z)]</td><td>β : 1</td><td>——</td></tr>
-            <tr><td>Ballé 有损编码器</td><td>𝔼[−log₂ p(ỹ)]（q 为方盒，无退款）</td><td>λ · MSE</td><td>1 : λ</td><td>只发 R</td></tr>
-            <tr><td>BB-ANS 无损</td><td>KL（付 z − 退款）</td><td>𝔼[−log₂ p(x|z)]，真的付出去</td><td>1 : 1</td><td>R 和 D 都发</td></tr>
-          </tbody></table></div>
-          <p>${term("rate-distortion", "率失真理论")}给出极限。Shannon 的 R(D) 是“平均失真不超过 D 时，每张图最少要多少比特”：R(D) = min I(X;Z)，在所有满足 𝔼[d] ≤ D 的编码方式中取最小。对数据取平均后，VAE 的码率项是互信息 I(X;Z) 的上界（先验等于所有后验的平均时取等号）。当 D 按上面那样用比特来量时，Alemi 等（2018）证明：</p>
-          ${m("H − D ≤ I(X;Z) ≤ R", "H：数据本身的熵")}
-          <p>移项得 D + R ≥ H：−ELBO 永远不可能低于数据的真实熵，这正是无损压缩的极限。给两项不同的权重（β-VAE 的 D + β·R，有损编码器的 R + λ·D），模型就沿着一条率失真曲线滑动；β = 1 是唯一一个让目标<b>恰好等于无损文件大小</b>的权重。</p>`,
-          `<p>Group the same three terms differently:</p>
-          ${m('−ELBO(x) = <span class="d">𝔼<sub>q</sub>[ −log₂ p(x|z) ]</span> + <span class="r">KL( q(z|x) ‖ p(z) )</span> = <span class="d">D</span> + <span class="r">R</span>', '<span class="d">D: distortion (in bits)</span> · <span class="r">R: rate</span>')}
-          <p><b class="r">Rate R</b> is what z costs after the refund: KL(q‖p) = 𝔼<sub>q</sub>[−log₂ p(z)] − H(q) = “pay for z” − “bits back”. Bits-back is the mechanism that makes the KL term <b>an actual code length</b>. <b class="d">Distortion D</b> is how many more bits are needed, once z is known, to pin down the exact x: how far x is from what z predicts, measured in bits. If the decoder is a Gaussian with mean μ(z) and variance σ²:</p>
-          ${m('−log₂ p(x|z) = ‖x − μ(z)‖² / (2σ² ln 2) + const', "so D is mean squared error (MSE) in different units")}
-          <p>So the two kinds of compression are <b>one objective read two ways</b>:</p>
-          <ul>
-            <li><b>Lossless (BB-ANS)</b>: send both the R bits and the D bits. The decoder gets x exactly, and the file size is R + D = −ELBO.</li>
-            <li><b>Lossy (Ballé et al. 2017; hyperprior 2018)</b>: send only the R bits and skip the D bits; the decoder outputs μ(z) and accepts the error. Their loss R + λ·MSE is a −ELBO up to a constant: the Gaussian's variance is set by λ (σ² = 1/(2λ)), and quantization (approximated in training by adding uniform noise) makes q(z|x) a box of width 1. A width-1 uniform distribution has zero (differential) entropy, so there are no bits to refund and the rate is just −log₂ p(ỹ). That is why hyperprior-style codecs gain nothing from bits-back.</li>
-          </ul>
-          <div class="table-wrap"><table><thead><tr><th>Method</th><th class="r">Rate term</th><th class="d">Distortion term</th><th>Weights</th><th>What is sent</th></tr></thead><tbody>
-            <tr><td>VAE training (−ELBO)</td><td>KL(q‖p(z))</td><td>𝔼[−log p(x|z)]</td><td>1 : 1</td><td>nothing (training only)</td></tr>
-            <tr><td>β-VAE</td><td>β · KL</td><td>𝔼[−log p(x|z)]</td><td>β : 1</td><td>nothing</td></tr>
-            <tr><td>Ballé lossy codec</td><td>𝔼[−log₂ p(ỹ)] (box-shaped q, no refund)</td><td>λ · MSE</td><td>1 : λ</td><td>R only</td></tr>
-            <tr><td>BB-ANS lossless</td><td>KL (pay for z − refund)</td><td>𝔼[−log₂ p(x|z)], actually paid</td><td>1 : 1</td><td>R and D</td></tr>
-          </tbody></table></div>
-          <p>${term("rate-distortion", "Rate–distortion theory")} supplies the limit. Shannon's R(D) is the fewest bits per image for an average distortion of at most D: R(D) = min I(X;Z), over all encoders with 𝔼[d] ≤ D. Averaged over the data, the VAE's rate term is an upper bound on the mutual information I(X;Z), with equality when the prior equals the average of all the posteriors. With D measured in bits as above, Alemi et al. (2018) show:</p>
-          ${m("H − D ≤ I(X;Z) ≤ R", "H: the entropy of the data itself")}
-          <p>Rearranged, D + R ≥ H: the −ELBO can never go below the true entropy of the data, which is exactly the lossless limit. Weighting the two terms differently (β-VAE's D + β·R, a lossy codec's R + λ·D) slides the model along a rate–distortion curve; β = 1 is the one weighting whose objective <b>equals the lossless file size</b>.</p>`,
-        ];
-      },
-      figure: () => figSvg(640, 232,
-        fig.text(320, 20, L("同一个 −ELBO，两种用法", "One −ELBO, two uses"), "fig-strong") +
-        fig.box(150, 34, 130, 36, "R = KL(q‖p(z))", "fig-box-blue") +
-        fig.box(280, 34, 210, 36, "D = 𝔼[−log₂ p(x|z)]", "fig-box-warn") +
-        fig.text(495, 57, "= −ELBO", "fig-small", "start") +
-        fig.arrow(240, 74, 170, 124) + fig.arrow(400, 74, 470, 124) +
-        fig.box(30, 128, 270, 86, "") + fig.box(340, 128, 270, 86, "", "fig-box-muted") +
-        fig.text(165, 152, L("无损（BB-ANS）", "Lossless (BB-ANS)"), "fig-strong") +
-        fig.text(165, 176, L("发 R + D 比特", "send R + D bits"), "fig-small") +
-        fig.text(165, 198, L("解码器得到精确的 x", "decoder gets exactly x"), "fig-small fig-accent-text") +
-        fig.text(475, 152, L("有损（Ballé 等）", "Lossy (Ballé et al.)"), "fig-strong") +
-        fig.text(475, 176, L("只发 R 比特，D 不发", "send R bits, drop D"), "fig-small") +
-        fig.text(475, 198, L("解码器输出 x̂ ≈ x，λ 调节取舍", "decoder outputs x̂ ≈ x; λ sets the trade-off"), "fig-small fig-muted-text"),
-        L("ELBO 的两项在无损和有损压缩中的角色", "The roles of the ELBO's two terms in lossless and lossy compression")),
-      caption: [
-        "蓝色的 R 是潜变量 z 的净成本，橙色的 D 是“知道 z 以后，精确描述 x 还要多少比特”。无损压缩两部分都付；有损压缩只付 R，把 D 换成看得见的误差。",
-        "Blue R is the net cost of the latent z; orange D is how many more bits it takes to describe x exactly once z is known. Lossless compression pays both; lossy compression pays only R and turns D into visible error.",
+      id: "average",
+      title: ["平均下来：文件大小就是 −ELBO", "On average: the file size is the −ELBO"],
+      body: () => [
+        `<p>上面的例子只看了一次抽签。按 q(z|x) 抽中各个 z 的次数取平均，文件平均增长 𝔼<sub>q</sub>[ −log₂ p(x|z) − log₂ p(z) + log₂ q(z|x) ] 比特，其中 𝔼<sub>q</sub> 表示“对按 q(z|x) 抽出的 z 取平均”。换成大白话：付 x 的比特，加上付 z 的比特，减去借走后又还回的比特。例子里：16 次抽签有 4 次得到 z=0、12 次得到 z=1，所以付 x 平均 4/16 × log₂(16/2) + 12/16 × log₂(16/6) = 1.811 比特，付 z log₂(16/8) = 1 比特，退回平均 4/16 × log₂(16/4) + 12/16 × log₂(16/12) = 0.811 比特（这就是 q 的熵），合计 1.811 + 1 − 0.811 = <b>2 比特</b>。（付 x 和退回正好差 1 比特，只是因为这个例子里先验各 8/16、p(B) = 2/8。）</p>
+        <p>这个平均值叫 −ELBO，正是 VAE 训练时要尽量压小的量（见 <a class="text-link" href="#method/vae">VAE 与 ELBO</a>）。它总是等于 −log₂ p(x) + ${term("kl-divergence", "KL")}(q(z|x) ‖ p(z|x))，其中 KL(a‖b) = Σ a·log₂(a/b) ≥ 0，是真实分布为 a、却按 b 来做时平均多付的比特。所以文件比理想的 −log₂ p(x) 多出的部分，正好是猜测 q 离精确后验有多远。例子里 q 就是精确后验，KL 为 0，文件正好是理想的 2 比特；如果猜测总说 z = 1，就一个比特也退不回来，要付 2.415 比特。下面“动手试试”的第二部分可以拖动 q 亲眼看这一点。同一个 −ELBO 怎样读成“码率 + 失真”，见 <a class="text-link" href="#method/elbo-rd">ELBO 与率失真理论</a>。</p>`,
+        `<p>The example followed a single draw. Averaged over how often q(z|x) draws each z, the file grows by 𝔼<sub>q</sub>[ −log₂ p(x|z) − log₂ p(z) + log₂ q(z|x) ] bits, where 𝔼<sub>q</sub> means “average over the z drawn with q(z|x)”. In plain words: pay for x, plus pay for z, minus the bits borrowed and given back. In the example, 4 draws in 16 give z=0 and 12 give z=1, so x costs 4/16 × log₂(16/2) + 12/16 × log₂(16/6) = 1.811 bits on average, z costs log₂(16/8) = 1 bit, and the average refund is 4/16 × log₂(16/4) + 12/16 × log₂(16/12) = 0.811 bits (the entropy of q): 1.811 + 1 − 0.811 = <b>2 bits</b> in all. (x and the refund differ by exactly 1 bit only because, in this example, the prior is 8/16 each and p(B) = 2/8.)</p>
+        <p>This average is called the −ELBO, the very quantity a VAE is trained to make small (see <a class="text-link" href="#method/vae">VAE and the ELBO</a>). It always equals −log₂ p(x) + ${term("kl-divergence", "KL")}(q(z|x) ‖ p(z|x)), where KL(a‖b) = Σ a·log₂(a/b) ≥ 0 is the extra bits paid on average for working with b when the truth is a. So the file exceeds the ideal −log₂ p(x) by exactly how far the guess q is from the exact posterior. In the example q is the exact posterior, the KL is 0 and the file is the ideal 2 bits; a guess that always says z = 1 gets no refund and pays 2.415 bits. Part 2 of the “Try it” section below lets you drag q and watch this happen. How the same −ELBO reads as “rate + distortion” is on <a class="text-link" href="#method/elbo-rd">The ELBO and rate–distortion theory</a>.</p>`,
       ],
     },
     {
@@ -246,27 +167,27 @@ defineEntry("bits-back", {
       body: () => {
         const m = (html, lbl) => '<div class="math">' + (lbl ? '<span class="lbl">' + lbl + "</span>" : "") + html + "</div>";
         return [
-          `<p>能把图像建模得好的 VAE 通常有好几层潜变量：x ← z₁ ← z₂ ← … ← z<sub>L</sub>，每一层只由上面一层生成（马尔可夫链）。BB-ANS 把它们当成一个大 z：先把所有层都按后验抽出来，再依次放回 x 和各层。每次抽都从栈上拿走比特，所以在放回任何东西之前，栈上必须已经有：</p>
-          ${m("N<sub>init</sub>(BB-ANS) = Σ<sub>i</sub> −log₂ q(z<sub>i+1</sub> | z<sub>i</sub>)，其中 z₀ = x", "每一层抽签的比特都要预先垫上")}
-          <p>Bit-Swap（Kingma、Abbeel 与 Ho，2019）注意到：因为是链式结构，只要 z<sub>i+1</sub> 抽出来了，z<sub>i</sub> 就可以立刻放回。顺序变成：按 q(z₁|x) 抽 z₁，按 p(x|z₁) 放 x；按 q(z₂|z₁) 抽 z₂，按 p(z₁|z₂) 放 z₁；……最后按 p(z<sub>L</sub>) 放 z<sub>L</sub>。每次“放”都在下一次“抽”之前把栈补上。论文证明它需要的初始比特<b>永远不超过 BB-ANS</b>，上界是第一层抽签的比特，再加上那些“抽的比特多于前一步刚放入的比特”的层的差额；在实际模型里，这接近只有第一层。</p>
-          <p>净码长不变（仍是 −ELBO），省下的只是开头那笔“押金”。压一长串图像时押金只付一次，影响不大；压单张图时它就是纯开销，层数越多 Bit-Swap 省得越多。下面的“动手试试”可以直接看栈的高度怎么变化。</p>`,
-          `<p>VAEs that model images well usually stack several layers of latents: x ← z₁ ← z₂ ← … ← z<sub>L</sub>, each layer generated only from the one above (a Markov chain). BB-ANS treats them as one big z: it draws every layer from the posterior first, and only then pushes x and the layers back. Every draw takes bits off the stack, so before anything is pushed the stack must already hold</p>
-          ${m("N<sub>init</sub>(BB-ANS) = Σ<sub>i</sub> −log₂ q(z<sub>i+1</sub> | z<sub>i</sub>),  with z₀ = x", "every layer's draw has to be covered up front")}
-          <p>Bit-Swap (Kingma, Abbeel and Ho, 2019) notices that, thanks to the chain structure, z<sub>i</sub> can be pushed as soon as z<sub>i+1</sub> has been drawn. The order becomes: draw z₁ with q(z₁|x), push x with p(x|z₁); draw z₂ with q(z₂|z₁), push z₁ with p(z₁|z₂); …; finally push z<sub>L</sub> with p(z<sub>L</sub>). Each push refills the stack before the next draw empties it. The paper proves the initial bits are <b>never more than BB-ANS's</b>, bounded by the first layer's draw plus, for any later layer, how much its draw exceeds what was pushed just before it; in practical models that is close to the first layer alone.</p>
-          <p>The net length is unchanged (still the −ELBO); what shrinks is the up-front “deposit”. For a long sequence of images the deposit is paid once and hardly matters; for a single image it is pure overhead, and the more layers, the more Bit-Swap saves. The “Try it” section below shows the stack height directly.</p>`,
+          `<p>能把图像建模得好的 VAE 通常有好几层潜变量：x ← z₁ ← z₂ ← … ← z<sub>L</sub>，每一层只由上面一层生成（马尔可夫链）。BB-ANS 把它们当成一个大 z：先把所有层都按猜测 q 抽出来，再依次放回 x 和各层。这里“抽”就是用 q 做一次 ANS 解码（从栈上拿走比特），“放”就是做一次 ANS 编码（放上比特）。每次抽都从栈上拿走比特，所以在放回任何东西之前，栈上必须已经有这么多初始比特：</p>
+          ${m("N<sub>init</sub>(BB-ANS) = Σ<sub>i=0</sub><sup>L−1</sup> −log₂ q(z<sub>i+1</sub> | z<sub>i</sub>)，其中 z₀ = x，L 是潜变量的层数", "每一层抽签的比特都要事先放好")}
+          <p>Bit-Swap（Kingma、Abbeel 与 Ho，2019）注意到：因为是链式结构，只要 z<sub>i+1</sub> 抽出来了，z<sub>i</sub> 就可以立刻放回。顺序变成：按 q(z₁|x) 抽 z₁，按 p(x|z₁) 放 x；按 q(z₂|z₁) 抽 z₂，按 p(z₁|z₂) 放 z₁；……最后按 p(z<sub>L</sub>) 放 z<sub>L</sub>。每次“放”都在下一次“抽”之前把栈补上。论文证明它需要的初始比特<b>永远不超过 BB-ANS</b>。它的上界是：第一层抽 z₁ 用的比特，加上各层的差额。差额的算法是：如果某一层抽走的比特比上一步刚放进去的多，多出来的部分就要事先放好。在实际模型里，这接近只有第一层。</p>
+          <p>净码长不变（仍是 −ELBO），省下的只是开头要放好的初始比特。压一长串图像时初始比特只需要一次，影响不大；压单张图时它们就是纯开销：接收方最后虽然能拿回这些比特，但它们只是随机填充，不携带任何数据；层数越多 Bit-Swap 省得越多。下面的“动手试试”可以直接看栈的高度怎么变化。</p>`,
+          `<p>VAEs that model images well usually stack several layers of latents: x ← z₁ ← z₂ ← … ← z<sub>L</sub>, each layer generated only from the one above (a Markov chain). BB-ANS treats them as one big z: it first draws every layer with the guesses q, and only then pushes x and the layers back. Here a “draw” is an ANS decode with q (it takes bits off the stack) and a “push” is an ANS encode (it puts bits on). Every draw takes bits off the stack, so before anything is pushed the stack must already hold this many initial bits:</p>
+          ${m("N<sub>init</sub>(BB-ANS) = Σ<sub>i=0</sub><sup>L−1</sup> −log₂ q(z<sub>i+1</sub> | z<sub>i</sub>),  with z₀ = x and L = the number of latent layers", "every layer's draw has to be covered up front")}
+          <p>Bit-Swap (Kingma, Abbeel and Ho, 2019) notices that, thanks to the chain structure, z<sub>i</sub> can be pushed as soon as z<sub>i+1</sub> has been drawn. The order becomes: draw z₁ with q(z₁|x), push x with p(x|z₁); draw z₂ with q(z₂|z₁), push z₁ with p(z₁|z₂); …; finally push z<sub>L</sub> with p(z<sub>L</sub>). Each push refills the stack before the next draw empties it. The paper proves the initial bits are <b>never more than BB-ANS's</b>. They are at most: the bits for drawing z₁, plus, for each later layer, any amount by which that layer's draw takes more bits than the push just before it put on. In practical models that is close to the first layer alone.</p>
+          <p>The net length is unchanged (still the −ELBO); what shrinks is the number of initial bits needed up front. For a long sequence of images they are needed only once and hardly matter; for a single image they are pure overhead: the receiver does get them back at the end, but they are only random filler and carry no data; and the more layers, the more Bit-Swap saves. The “Try it” section below shows the stack height directly.</p>`,
         ];
       },
     },
   ],
   tradeoff: [
-    "只有压一串数据时才划算：第一张图没有“存款”可借，需要额外的初始比特，单独压一张小图时这笔开销很明显。平均退回的比特等于 q(z|x) 的不确定性（熵），若 z 由 x 唯一决定（比如超先验里的 z），就退不回任何比特。BB-ANS 只在 28×28 的 MNIST 手写数字上做了实验；Bit-Swap 扩展到 CIFAR-10 和 32×32 的 ImageNet，全尺寸图像要切成 32×32 的小块来压；直到 HiLLoC（2020，BB-ANS 的全卷积扩展）才直接处理任意尺寸的图像；每张图还要跑多次神经网络，速度远慢于 PNG 这类编码器。",
-    "It only pays off when compressing a sequence: the first image has nothing to borrow from, so extra initial bits are needed, which hurts when compressing a single small image. On average the refund equals the uncertainty (entropy) of q(z|x); if z is fully determined by x (like the hyperprior's z), nothing comes back. BB-ANS was only tested on 28×28 MNIST digits; Bit-Swap reached CIFAR-10 and 32×32 ImageNet and coded full-size images by cutting them into 32×32 blocks; only HiLLoC (2020, a fully convolutional extension of BB-ANS) coded images of any size directly; each image needs several neural-network passes, far slower than coders like PNG.",
+    "只有压一串数据时才划算：第一张图之前栈里没有比特可借，需要额外的初始比特，单独压一张小图时这笔开销很明显。平均还回来的比特等于 q(z|x) 的不确定性（熵）；若 z 由 x 唯一决定（比如 Ballé 等的超先验编码器：它的 z 由图像直接算出并取整），就一个比特也还不回来。BB-ANS 只在 28×28 的 MNIST 手写数字上做了实验。Bit-Swap 扩展到 CIFAR-10 和 32×32 的 ImageNet，全尺寸图像要切成 32×32 的小块来压。直到 HiLLoC（2020，BB-ANS 的全卷积扩展）才直接处理任意尺寸的图像。这些方法每张图都要跑多次神经网络，速度远慢于 PNG 这类编码器。",
+    "It only pays off when compressing a sequence: before the first image there are no bits on the stack to borrow, so extra initial bits are needed, which hurts when compressing a single small image. On average the bits given back equal the uncertainty (entropy) of q(z|x); if z is fully determined by x (as in Ballé et al.'s hyperprior codec, whose z is computed from the image and rounded), nothing comes back. BB-ANS was only tested on 28×28 MNIST digits. Bit-Swap reached CIFAR-10 and 32×32 ImageNet, and coded full-size images by cutting them into 32×32 blocks. Only HiLLoC (2020, a fully convolutional extension of BB-ANS) coded images of any size directly. All of these need several neural-network passes per image, far slower than coders like PNG.",
   ],
   legacy: [
-    "BB-ANS 把一个近 30 年前的理论变成了能跑的无损编码器，从此“任何 VAE 类模型都能拿来做无损压缩”成为现实。后续有 Bit-Swap、HiLLoC（全尺寸图像）以及把扩散模型用于无损压缩的工作，它们都依赖 ANS 的后进先出特性。另一条路线（L3C 等）选择让辅助变量确定、直接付费，换取简单和速度。",
-    "BB-ANS turned a nearly 30-year-old theory into a working lossless coder, making “any VAE-style model can be used for lossless compression” a reality. Follow-ups include Bit-Swap, HiLLoC (full-size images), and work using diffusion models for lossless compression, all relying on ANS's last-in-first-out order. Another line (L3C and others) keeps auxiliary variables deterministic and simply pays for them, trading compression for simplicity and speed.",
+    "BB-ANS 把一个近 30 年前的理论变成了能跑的无损编码器，从此“任何 VAE 类模型都能拿来做无损压缩”成为现实。后续有 Bit-Swap、HiLLoC（全尺寸图像）以及把扩散模型用于无损压缩的工作，它们都依赖 ANS 的后进先出特性。另一条路线（L3C 等）让额外的潜变量由图像直接算出、直接为它们付费，换取简单和速度。",
+    "BB-ANS turned a nearly 30-year-old theory into a working lossless coder, making “any VAE-style model can be used for lossless compression” a reality. Follow-ups include Bit-Swap, HiLLoC (full-size images), and work using diffusion models for lossless compression, all relying on ANS's last-in-first-out order. Another line (L3C and others) computes its extra latent variables deterministically from the image and simply pays for them, trading compression for simplicity and speed.",
   ],
-  modules: ["ans", "learned", "entropy"],
+  modules: ["ans", "bayes", "learned", "entropy"],
 });
 
 defineEntry("idf", {

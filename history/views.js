@@ -519,8 +519,7 @@ function showEntry(chapter) {
   const family = `
     <section class="family" aria-label="${L("家族关系", "Family")}">
       <p class="family-help">${L("“借用了”列出它借用过的更早里程碑，“被借用于”列出后来借用它的里程碑，都按年份排列；每张卡片写着借用了什么，左边的颜色表示它属于哪个领域（和历史图谱的颜色相同）。点卡片可以跳过去。",
-        "“Built on” lists earlier milestones it borrowed from; “Led to” lists later ones that borrowed from it, both in year order. Each card says what was borrowed, and its left colour shows its area (the same colours as the history map). Click a card to go there.")}
-        <a class="text-link family-tree-link" href="#timeline">${L("在家族树上看它 →", "See it in the family tree →")}</a></p>
+        "“Built on” lists earlier milestones it borrowed from; “Led to” lists later ones that borrowed from it, both in year order. Each card says what was borrowed, and its left colour shows its area (the same colours as the history map). Click a card to go there.")}${L("", " ")}<a class="text-link family-tree-link" href="#timeline">${L("在家族树上看它 →", "See it in the family tree →")}</a></p>
       <div><h3>${L("借用了", "Built on")}</h3>${parents.length ? '<ul>' + parents.map(p => famCard(p, "up")).join("") + "</ul>"
         : '<p class="muted">' + L("起点：不依赖更早的里程碑。", "A starting point: it builds on no earlier milestone.") + "</p>"}</div>
       <div class="family-self" data-track="${chapter.track}"><time>${chapter.year}</time><b>${item.name}</b></div>
@@ -534,7 +533,7 @@ function showEntry(chapter) {
 
   const rich = entry ? `
       ${section(L("要解决的问题", "The problem"), "<p>" + say(entry.problem) + "</p>")}
-      ${section(L("关键想法", "The key idea"), "<p>" + say(entry.idea) + "</p>" +
+      ${section(L("关键想法", "The key idea"), "<p>" + say(entry.idea) + "</p>" + (entry.example ? entry.example() : "") +
         (entry.figure ? '<figure class="diagram entry-figure">' + entry.figure() + (entry.caption ? "<figcaption>" + say(entry.caption) + "</figcaption>" : "") + "</figure>" : ""))}
       ${section(L("它怎么工作", "How it works"), entry.how?.length ? '<ol class="how-steps">' + entry.how.map(step => "<li>" + say(step) + "</li>").join("") + "</ol>" : "")}
       ${(entry.deep ?? []).map(d => '<section class="entry-deep" id="' + d.id + '"><h2>' + say(d.title) + "</h2>" + say(d.body) +

@@ -286,7 +286,7 @@ defineTerms({
       "In compression, a neural network is mainly a better probability model: its training loss, the negative log-likelihood in bits, is the file size.",
     ],
     needs: ["entropy", "context", "arithmetic"],
-    milestones: ["pixelcnn", "hyperprior", "l3c", "idf", "bits-back", "srec", "mentzer", "fitted"],
+    milestones: ["vae", "pixelcnn", "elbo-rd", "hyperprior", "l3c", "idf", "bits-back", "srec", "mentzer", "fitted"],
 
     render() {
       return {
@@ -487,8 +487,8 @@ defineTerms({
             "  ans.ENCODE(z, PRIOR)                // pay −log2 p(z); net for z = R",
           ])}
           <p>${L(
-            `想看 bits-back 怎样把 KL 项真正变成码长、以及 Bit-Swap 怎样处理多层潜变量，见历史图谱里的 <a class="text-link" href="#method/bits-back">BB-ANS 与 Bit-Swap</a>；有损这一支见 <a class="text-link" href="#method/hyperprior">超先验</a>。`,
-            `To see how bits-back turns the KL term into an actual code length, and how Bit-Swap handles several latent layers, open <a class="text-link" href="#method/bits-back">BB-ANS and Bit-Swap</a> in the history map; for the lossy branch, see <a class="text-link" href="#method/hyperprior">the hyperprior</a>.`)}</p>
+            `历史图谱里有三页分别展开：<a class="text-link" href="#method/vae">VAE 与 ELBO</a>（VAE 是什么、为什么能做无损压缩），<a class="text-link" href="#method/elbo-rd">ELBO 与率失真理论</a>（D + R ≥ H(X) 和有损编码器的权重），<a class="text-link" href="#method/bits-back">BB-ANS 与 Bit-Swap</a>（bits-back 怎样把 KL 项真正变成码长）；有损这一支见 <a class="text-link" href="#method/hyperprior">超先验</a>。`,
+            `Three pages in the history map expand on this: <a class="text-link" href="#method/vae">VAE and the ELBO</a> (what a VAE is and why it can compress losslessly), <a class="text-link" href="#method/elbo-rd">The ELBO and rate–distortion theory</a> (D + R ≥ H(X) and the weights of lossy codecs), and <a class="text-link" href="#method/bits-back">BB-ANS and Bit-Swap</a> (how bits-back turns the KL term into an actual code length); for the lossy branch, see <a class="text-link" href="#method/hyperprior">the hyperprior</a>.`)}</p>
 `,
 
         remember: [

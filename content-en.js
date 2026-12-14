@@ -140,6 +140,18 @@ const englishChapters = {
     "An integer discrete flow changes the image representation with a reversible map, making subsequent probability modeling easier. An integer-to-integer bijection lets the decoder recover the original pixels precisely.",
     ["Transform reversibly", "Model probabilities", "Entropy code", "Invert exactly"],
   ],
+  vae: [
+    "Variational autoencoders (VAE) and the ELBO",
+    "Describe an image through a hidden code z, and train by maximizing the ELBO, a computable lower bound on log p(x).",
+    "A VAE trains an encoder network q(z|x) and a decoder network p(x|z) together. The ELBO falls short of log p(x) by exactly how far q is from the exact posterior, so the −ELBO can be used directly as a code length: losslessly through bits-back, or read as rate plus distortion for lossy coding.",
+    ["Encoder network guesses z", "Decoder network gives p(x|z)", "Maximize the ELBO"],
+  ],
+  "elbo-rd": [
+    "The ELBO and rate–distortion theory",
+    "Read the −ELBO as rate plus distortion: lossless compression pays both, lossy pays only the rate.",
+    "Alemi and colleagues split the VAE's −ELBO into a distortion D and a rate R, and showed that D + R can never fall below the data's entropy. Weighting the two terms picks a point on a rate–distortion curve, putting β-VAE, learned lossy codecs and bits-back lossless coding in one framework.",
+    ["Split into D and R", "D + R ≥ H(X)", "Weight to pick a point"],
+  ],
   "bits-back": [
     "BB-ANS and Bit-Swap",
     "Use ANS to recover some latent-variable coding bits while preserving exact reconstruction.",
@@ -199,6 +211,11 @@ const englishPaperTitles = {
   "JPEG 委员会 · JPEG XR 技术概览": "JPEG Committee · JPEG XR Technical Overview",
   "Google · WebP 无损码流规范": "Google · WebP Lossless Bitstream Specification",
   "JPEG 委员会 · JPEG XL 白皮书": "JPEG Committee · JPEG XL White Paper",
+  "Kingma 与 Welling · Auto-Encoding Variational Bayes": "Kingma and Welling · Auto-Encoding Variational Bayes",
+  "Rezende、Mohamed 与 Wierstra · Stochastic Backpropagation and Approximate Inference in Deep Generative Models": "Rezende, Mohamed and Wierstra · Stochastic Backpropagation and Approximate Inference in Deep Generative Models",
+  "Alemi 等 · Fixing a Broken ELBO": "Alemi et al. · Fixing a Broken ELBO",
+  "Higgins 等 · β-VAE": "Higgins et al. · β-VAE",
+  "Ballé 等 · End-to-end Optimized Image Compression": "Ballé et al. · End-to-end Optimized Image Compression",
 };
 
 const englishReferenceNotes = [
