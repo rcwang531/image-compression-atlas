@@ -32,31 +32,151 @@ function maxError(original, decoded) {
   return Math.max(...original.flatMap((row, y) => row.map((value, x) => Math.abs(value - decoded[y][x]))));
 }
 
-function jpegBlock(original, quality) {
+// Every intermediate number of one JPEG block, so the walkthrough can show each line of code.
+function jpegBlockDetail(original, quality) {
+  // The quality number is used exactly once: it sets a percentage that scales the base table.
   const scale = quality < 50 ? 5000 / quality : 200 - 2 * quality;
   const steps = jpegLuma.map(row => row.map(value => Math.min(255, Math.max(1, Math.floor((value * scale + 50) / 100)))));
-  const coefficients = emptyBlock();
+  const centered = original.map(row => row.map(value => value - 128));
+  const transformed = emptyBlock();
   for (let v = 0; v < side; v++) {
     for (let u = 0; u < side; u++) {
       let sum = 0;
       for (let y = 0; y < side; y++) {
         for (let x = 0; x < side; x++) {
-          sum += (original[y][x] - 128) * basis[v][y] * basis[u][x];
+          sum += centered[y][x] * basis[v][y] * basis[u][x];
         }
       }
-      coefficients[v][u] = Math.round(sum / steps[v][u]);
+      transformed[v][u] = sum;
     }
   }
+  const coefficients = transformed.map((row, v) => row.map((value, u) => Math.round(value / steps[v][u]) + 0));
+  const restored = coefficients.map((row, v) => row.map((value, u) => value * steps[v][u]));
   const decoded = emptyBlock().map((row, y) => row.map((_, x) => {
     let sum = 128;
     for (let v = 0; v < side; v++) {
       for (let u = 0; u < side; u++) {
-        sum += coefficients[v][u] * steps[v][u] * basis[v][y] * basis[u][x];
+        sum += restored[v][u] * basis[v][y] * basis[u][x];
       }
     }
     return clampPixel(sum);
   }));
+  return { scale, steps, centered, transformed, coefficients, restored, decoded };
+}
+
+function jpegBlock(original, quality) {
+  const { coefficients, decoded } = jpegBlockDetail(original, quality);
   return { coefficients, decoded };
+}
+
+// An 8×8 grid of numbers. mark(v, row, col) may return a class: "zero", "hit" or "".
+function numberGrid(block, { title, format = v => String(v), mark } = {}) {
+  const rows = block.map((row, r) => "<tr>" + row.map((v, c) => {
+    const cls = mark?.(v, r, c) ?? "";
+    return "<td" + (cls ? ' class="' + cls + '"' : "") + ">" + format(v).replace("-", "−") + "</td>";
+  }).join("") + "</tr>").join("");
+  return '<div class="num-grid-wrap">' + (title ? '<span class="cells-title">' + title + "</span>" : "") +
+    '<table class="num-grid"><tbody>' + rows + "</tbody></table></div>";
+}
+
+// Step-through of one block, with the line of code being run highlighted. `getState` returns
+// { pixels, quality, kind } for what the lab above currently shows.
+function jpegWalkHtml() {
+  return '<div class="lab-walk" data-jpeg-walk><h3>' + localized("一步一步：质量这个数在代码里做了什么", "Step by step: what the quality number does in the code") + "</h3>" +
+    '<p class="lab-intro">' + localized("上面的图是结果。这里把同一个图块、同一个质量背后的计算一行一行走一遍；拖动上面的质量滑块，当前这一步的数字会跟着变。",
+      "The pictures above are the result. Here is the work behind them, for the same block and quality, one line of code at a time. Drag the quality slider above and the numbers in the current step change with it.") + "</p>" +
+    stepperControls("jpeg-walk") +
+    '<div class="walk"><div class="walk-state"><div data-jw-body></div><p class="explain" data-jw-explain aria-live="polite"></p></div>' +
+    pseudo([
+      "function JPEG_BLOCK(pixels, quality):",
+      "  if quality < 50: scale ← 5000 / quality",
+      "  else:            scale ← 200 − 2·quality",
+      "  step ← ⌊(base · scale + 50) / 100⌋",
+      "  x ← pixels − 128",
+      "  X ← DCT_2D(x)           // nothing lost yet",
+      "  q ← round(X / step)     // the lossy line",
+      "  store q                 // zeros are cheap",
+      "// decoder",
+      "  X̂ ← q · step",
+      "  pixels′ ← IDCT_2D(X̂) + 128",
+    ], { id: "jpeg-walk" }) + "</div></div>";
+}
+
+function mountJpegWalk(root, getState) {
+  const body = root.querySelector("[data-jw-body]");
+  const explain = root.querySelector("[data-jw-explain]");
+  const L2 = (zh, en) => localized(zh, en);
+  const n1 = v => (Math.round(v * 10) / 10).toFixed(1).replace("-", "−");
+  const n0 = v => String(v).replace("-", "−");
+  let current = 0;
+  const kinds = ["scale", "steps", "center", "dct", "round", "restore", "idct"];
+  const draw = (kind, index) => {
+    current = index;
+    const { pixels, quality } = getState();
+    const d = jpegBlockDetail(pixels, quality);
+    const nonzero = d.coefficients.flat().filter(Boolean).length;
+    // Two example coefficients: the largest one, and the largest one that rounds to 0.
+    let big = [0, 0], lost = null;
+    d.transformed.forEach((row, v) => row.forEach((value, u) => {
+      if (Math.abs(value) > Math.abs(d.transformed[big[0]][big[1]])) big = [v, u];
+      if (d.coefficients[v][u] === 0 && (!lost || Math.abs(value) > Math.abs(d.transformed[lost[0]][lost[1]]))) lost = [v, u];
+    }));
+    const [bv, bu] = big;
+    const isEx = (r, c) => (r === bv && c === bu) || (lost && r === lost[0] && c === lost[1]);
+    const exMark = (v, r, c) => isEx(r, c) ? "hit" : "";
+    let html = "", text = "", lines = [];
+    if (kind === "scale") {
+      lines = [0, 1, 2];
+      html = '<p class="jw-formula">quality = <b>' + quality + "</b><br>" +
+        (quality < 50 ? "scale = 5000 / " + quality + " = <b>" + n1(d.scale) + "%</b>" : "scale = 200 − 2 × " + quality + " = <b>" + n1(d.scale) + "%</b>") + "</p>" +
+        '<p class="muted" style="font-size:.88rem">' + L2("例如：质量 10 → 500%，50 → 100%，90 → 20%，100 → 0%（步长最小只能是 1）。", "For example: quality 10 → 500%, 50 → 100%, 90 → 20%, 100 → 0% (a step can't go below 1).") + "</p>";
+      text = L2("质量这个数只在这里用到一次：把它换成一个百分比 scale，下一步用它把一张标准步长表整体放大或缩小。质量越低，scale 越大，步长越大。",
+        "The quality number is used only here: it becomes a percentage, scale, which the next line uses to stretch or shrink a standard table of step sizes. Lower quality means a bigger scale and bigger steps.");
+    } else if (kind === "steps") {
+      lines = [3];
+      html = numberGrid(d.steps, { title: L2("64 个步长 step（每个系数一个）", "The 64 step sizes (one per coefficient)") });
+      text = L2("每个系数都有自己的步长：JPEG 标准附带一张基础表 base（按人眼的敏感程度定的），乘上 scale% 就是这里的步长。左上角管粗图样（人眼敏感），步长小；右下角管细纹（人眼不敏感），步长大。质量 " + quality + " 时，左上角步长 " + d.steps[0][0] + "，右下角 " + d.steps[7][7] + "。",
+        "Each coefficient gets its own step: the JPEG standard comes with a base table (tuned to what the eye notices), and scale% of it gives the steps here. Top-left handles coarse patterns the eye is sensitive to, so its steps are small; bottom-right handles fine ripples the eye barely sees, so its steps are large. At quality " + quality + " the top-left step is " + d.steps[0][0] + " and the bottom-right one is " + d.steps[7][7] + ".");
+    } else if (kind === "center") {
+      lines = [4];
+      html = numberGrid(d.centered, { title: L2("x = 像素 − 128", "x = pixel − 128") });
+      text = L2("把每个像素减去 128，让数值围绕 0 分布（比中灰暗为负，亮为正）。这一步和质量无关。",
+        "Subtract 128 from every pixel so the values sit around 0 (darker than mid-gray is negative, brighter is positive). This step doesn't depend on quality.");
+    } else if (kind === "dct") {
+      lines = [5];
+      html = numberGrid(d.transformed, { title: L2("DCT 系数 X（取一位小数显示）", "DCT coefficients X (shown to one decimal)"), format: v => n1(v).replace(/\.0$/, ""), mark: exMark });
+      text = L2("对 8×8 块做二维 DCT：先每行、再每列做一次一维 DCT，得到 64 个系数。左上角是平均亮度，往右、往下是越来越细的图样。这一步也和质量无关，而且可以完全逆转，什么都没丢。",
+        "Run the 2-D DCT on the 8×8 block: a 1-D DCT on every row, then on every column, giving 64 coefficients. Top-left is the average brightness; further right and down are finer and finer patterns. This step doesn't depend on quality either, and it can be undone exactly: nothing is lost yet.");
+    } else if (kind === "round") {
+      lines = [6, 7];
+      html = numberGrid(d.coefficients, { title: L2("q = round(X / step)：真正存下来的数", "q = round(X / step): the numbers actually stored"), mark: (v, r, c) => isEx(r, c) ? "hit" : v === 0 ? "zero" : "" });
+      const dc = L2("最大的系数：" + n1(d.transformed[bv][bu]) + " / " + d.steps[bv][bu] + " = " + n1(d.transformed[bv][bu] / d.steps[bv][bu]) + " → " + n0(d.coefficients[bv][bu]) + "。",
+        "The largest coefficient: " + n1(d.transformed[bv][bu]) + " / " + d.steps[bv][bu] + " = " + n1(d.transformed[bv][bu] / d.steps[bv][bu]) + " → " + n0(d.coefficients[bv][bu]) + ".");
+      const lz = lost ? L2("另一个高亮格原来是 " + n1(d.transformed[lost[0]][lost[1]]) + "，但它的步长是 " + d.steps[lost[0]][lost[1]] + "，" + n1(d.transformed[lost[0]][lost[1]]) + " / " + d.steps[lost[0]][lost[1]] + " = " + n1(d.transformed[lost[0]][lost[1]] / d.steps[lost[0]][lost[1]]) + " → 0：这个图样被丢掉了。",
+        "The other highlighted cell was " + n1(d.transformed[lost[0]][lost[1]]) + ", but its step is " + d.steps[lost[0]][lost[1]] + ": " + n1(d.transformed[lost[0]][lost[1]]) + " / " + d.steps[lost[0]][lost[1]] + " = " + n1(d.transformed[lost[0]][lost[1]] / d.steps[lost[0]][lost[1]]) + " → 0, so that pattern is gone.") : "";
+      html += '<p class="jw-formula" style="font-size:.88rem">' + dc + (lz ? "<br>" + lz : "") + "</p>";
+      text = L2("这是唯一丢信息的一行：每个系数除以自己的步长再四舍五入。步长越大，越多系数变成 0。质量 " + quality + " 时，64 个里剩 " + nonzero + " 个非零，" + (64 - nonzero) + " 个是 0。0 排成长串后几乎不占空间（后面的游程和 Huffman 编码负责这件事）。",
+        "This is the only line that loses information: each coefficient is divided by its own step and rounded. The bigger the steps, the more coefficients become 0. At quality " + quality + ", " + nonzero + " of 64 are nonzero and " + (64 - nonzero) + " are 0. Long runs of zeros take almost no space (run-length and Huffman coding take care of that afterwards).");
+    } else if (kind === "restore") {
+      lines = [8, 9];
+      html = numberGrid(d.restored, { title: L2("解码器：X̂ = q × step", "Decoder: X̂ = q × step"), mark: exMark });
+      text = L2("解码器只拿到 q 和步长表，把它们乘回去。最大的系数变回 " + n0(d.restored[bv][bu]) + "（原来是 " + n1(d.transformed[bv][bu]) + "）：差了 " + n1(Math.abs(d.restored[bv][bu] - d.transformed[bv][bu])) + "，这就是取整的误差，最多半个步长。" +
+          (lost ? "被取整成 0 的那个仍是 0（原来是 " + n1(d.transformed[lost[0]][lost[1]]) + "），它的图样回不来了。" : ""),
+        "The decoder only has q and the step table, and multiplies them back. The largest coefficient becomes " + n0(d.restored[bv][bu]) + " (it was " + n1(d.transformed[bv][bu]) + "), off by " + n1(Math.abs(d.restored[bv][bu] - d.transformed[bv][bu])) + ": that is the rounding error, at most half a step. " +
+          (lost ? "The one rounded to 0 stays 0 (it was " + n1(d.transformed[lost[0]][lost[1]]) + "); its pattern can't come back." : ""));
+    } else {
+      lines = [10];
+      const err = maxError(pixels, d.decoded);
+      html = numberGrid(d.decoded, { title: L2("解码出的像素（高亮 = 误差超过 10）", "Decoded pixels (highlighted = off by more than 10)"), mark: (v, r, c) => Math.abs(v - pixels[r][c]) > 10 ? "hit" : "" });
+      text = L2("逆 DCT 把图样按 X̂ 加回去，再加 128，就是上面右边那张重建图块。最大误差 " + err + " / 255。回顾一下：质量只改变了步长，步长决定了多少系数被取整成 0，也就决定了文件大小和误差。",
+        "The inverse DCT adds the patterns back using X̂, then adds 128: that is the Reconstruction picture above. Max error " + err + " of 255. To recap: quality only changes the steps; the steps decide how many coefficients round to 0, and that decides both the file size and the error.");
+    }
+    body.innerHTML = html;
+    explain.innerHTML = text;
+    highlightLines(root, lines, "jpeg-walk");
+  };
+  const controller = stepper(root, { id: "jpeg-walk", steps: kinds, render: draw });
+  return () => controller.go(current);
 }
 
 function paeth(left, up, corner) {
@@ -1057,7 +1177,8 @@ function siteLab(container, type, mini = false) {
         ["<span></span>", localized("把鼠标移到（或点一下）小方格上，可以看到它的数值", "hover over (or tap) a square to see its number")]])) +
       '<div class="sample-grid">' + figures(config.panels) + '</div><p class="result" aria-live="polite"></p>' +
       '<p data-lab-notice hidden style="margin:6px 0 0;padding:6px 10px;background:#eef7e6;border-radius:6px;border-left:3px solid #8fb57d;font-size:.92rem"></p>' +
-      (hostExplain ? "" : '<p class="explain" data-lab-explain aria-live="polite"></p>');
+      (hostExplain ? "" : '<p class="explain" data-lab-explain aria-live="polite"></p>') +
+      (type === "dct" ? jpegWalkHtml() : "");
   }
 
   const canvases = [...container.querySelectorAll("canvas")];
@@ -1068,6 +1189,8 @@ function siteLab(container, type, mini = false) {
   const explain = container.querySelector("[data-lab-explain]");
   const notice = container.querySelector("[data-lab-notice]");
   const initialSetting = control.value;
+  const walkRoot = container.querySelector("[data-jpeg-walk]");
+  let refreshWalk = null;
   const render = () => {
     const kind = sample?.value ?? "edge";
     const pixels = sampleBlock(kind);
@@ -1081,6 +1204,7 @@ function siteLab(container, type, mini = false) {
       ? localized("非零系数 ", "Nonzero ") + result.blocks[1].flat().filter(Boolean).length + " / 64 · " + maximumError + ofScale(maxError(pixels, result.blocks[2]))
       : result.message;
     if (explain) explain.textContent = result.explain;
+    refreshWalk?.();
   };
   // A change made by hand makes the "What to notice" note stale, so hide it.
   const manual = () => { if (notice) notice.hidden = true; render(); };
@@ -1137,5 +1261,6 @@ function siteLab(container, type, mini = false) {
       }
     }, 0);
   }));
+  if (walkRoot) refreshWalk = mountJpegWalk(walkRoot, () => ({ pixels: sampleBlock(sample?.value ?? "edge"), quality: Number(control.value) }));
   render();
 }

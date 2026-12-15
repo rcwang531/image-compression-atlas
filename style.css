@@ -275,6 +275,16 @@ table.data tr.hit td { background: #edf6e5; }
 .walk { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .walk .pseudo-figure { margin: 0; position: sticky; top: 12px; }
 .walk-state { min-width: 0; }
+.lab-walk { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.lab-walk h3 { margin: 0 0 4px; }
+@media (min-width: 761px) { .lab-walk .walk, [data-dct-how] .walk { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); } }
+.lab-walk .pseudo, [data-dct-how] .pseudo { font-size: .78rem; }
+.num-grid-wrap { margin: 6px 0; overflow-x: auto; }
+.num-grid { border-collapse: collapse; font: .8rem/1.2 var(--mono); }
+.num-grid td { border: 1px solid var(--line); padding: 3px 4px; min-width: 2.6em; text-align: right; background: var(--white); }
+.num-grid td.zero { color: #9aa8a3; background: var(--paper); }
+.num-grid td.hit { background: #e3f2d5; box-shadow: inset 0 0 0 2px #8fb57d; font-weight: 700; }
+.jw-formula { font: .95rem/1.6 var(--mono); margin: 6px 0; }
 .explain { margin: 10px 0 0; padding: 10px 14px; border-radius: 7px; background: #fff8e8; border: 1px solid #ecdcb4; font-size: .95rem; min-height: 3.2em; }
 
 /* Stepper */

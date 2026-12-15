@@ -331,8 +331,9 @@ defineTerms({
       slider.addEventListener("input", event => { if (event.isTrusted) stopSweep(); draw(); });
       // "Do it for me" buttons write "mode:Δ" (or "sweep") here, so each try sets both the mode and the step.
       toy.querySelector("[data-preset]").addEventListener("input", event => {
-        stopSweep();
         const [m, d] = event.target.value.split(":");
+        if (m !== "sweep" && !quantizers[m]) return;
+        stopSweep();
         toy.querySelector(".toy-row").scrollIntoView({ block: "nearest", behavior: "smooth" });
         if (m === "sweep") {
           setMode("uniform");

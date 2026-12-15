@@ -62,10 +62,16 @@ function showModule(module) {
     return;
   }
   const content = module.render();
+  // Each section links its own first mention of every other lesson's topic.
+  for (const key of ["idea", "play", "build"]) content[key] = linkLessons(content[key], module.id);
+  if (content.remember) content.remember = content.remember.map(point => linkLessons(point, module.id));
+  if (content.check) content.check = content.check.map(q => ({ ...q, why: linkLessons(q.why, module.id), hint: q.hint && linkLessons(q.hint, module.id) }));
 
   const needs = (module.needs ?? []).map(moduleById).filter(Boolean);
-  const milestones = (module.milestones ?? []).map(id => chapters.find(chapter => chapter.id === id)).filter(Boolean);
-  const section = (n, title, body) => body ? '<section class="lesson-section"><h2><span class="sec-num">' + n + "</span>" + title + "</h2>" + body + "</section>" : "";
+  const milestones = (module.milestones ?? []).filter(id => id !== module.id).map(id => chapters.find(chapter => chapter.id === id)).filter(Boolean);
+  const section = (n, title, body, id) => body ? '<section class="lesson-section"' + (id ? ' id="lesson-' + id + '"' : "") + '><h2><span class="sec-num">' + n + "</span>" + title + "</h2>" + body + "</section>" : "";
+  // A method that is also a milestone keeps its history here, on its one page.
+  const ownChapter = chapters.find(chapter => chapter.id === module.id);
   let n = 0;
   const num = () => ++n;
 
@@ -86,14 +92,15 @@ function showModule(module) {
       <p class="lead">${pick(module.summary)}</p>
       ${needs.length ? '<p class="needs">' + L("建议先读：", "Read first: ") + needs.map(m =>
         '<a class="text-link" href="' + learnLink(m.id) + '">' + String(moduleNumber(m)).padStart(2, "0") + " · " + pick(m.title) + "</a>").join(L("、", ", ")) + "</p>" : ""}
-      ${section(num(), L("直觉", "Intuition"), content.idea)}
-      ${section(content.play ? num() : 0, L("动手试试", "Try it"), content.play)}
-      ${section(content.build ? num() : 0, content.buildTitle ?? L("它是怎么构建的", "How it is built"), content.build)}
-      ${section(num(), L("记住这些", "What to remember"), remember)}
-      ${milestones.length ? section(num(), L("在历史上出现在哪里", "Where it appears in history"),
+      ${section(num(), L("直觉", "Intuition"), content.idea, "idea")}
+      ${section(content.play ? num() : 0, L("动手试试", "Try it"), content.play, "try")}
+      ${section(content.build ? num() : 0, content.buildTitle ?? L("它是怎么构建的", "How it is built"), content.build, "build")}
+      ${section(num(), L("记住这些", "What to remember"), remember, "remember")}
+      ${ownChapter ? section(num(), L("历史", "History"), entryHistoryMarkup(ownChapter), "history") : ""}
+      ${milestones.length ? section(num(), ownChapter ? L("它还出现在哪些里程碑里", "Other milestones that use it") : L("在历史上出现在哪里", "Where it appears in history"),
         '<ul class="module-links">' + milestones.map(item => {
           const chapter = chapterForLanguage(item);
-          return '<li data-track="' + chapter.track + '"><a href="#method/' + chapter.id + '"><time>' + chapter.year + "</time>" + chapter.name + "</a></li>";
+          return '<li data-track="' + chapter.track + '"><a href="' + methodLink(chapter.id) + '"><time>' + chapter.year + "</time>" + chapter.name + "</a></li>";
         }).join("") + "</ul>") : ""}
       <nav class="chapter-nav" aria-label="${L("相邻模块", "Adjacent modules")}">
         ${pager(previous, L("上一个模块", "Previous module"))}
@@ -102,6 +109,7 @@ function showModule(module) {
     </article>`;
   const article = main.querySelector(".lesson");
   if (content.check?.length) mountQuiz(article, content.check);
+  if (ownChapter) mountEntryFamily(article, ownChapter);
   module.mount?.(article);
 }
 

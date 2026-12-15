@@ -104,6 +104,130 @@ defineTerms({
     err: '<svg width="10" height="14" aria-hidden="true"><line x1="5" x2="5" y1="1" y2="13" stroke="' + ERR + '" stroke-width="2" stroke-dasharray="3 2"/></svg>',
   };
 
+  // "How it works" as a step-through: one row of 8 pixels goes through the DCT and back.
+  const dctWalk = (() => {
+    const ROW = [70, 95, 130, 160, 170, 155, 120, 90];
+    const x = ROW.map(v => v - 128);
+    const cosAt = (n, k) => Math.cos(Math.PI * (2 * n + 1) * k / 16);
+    const c = k => k ? 0.5 : 1 / Math.sqrt(8);
+    const X = Array.from({ length: 8 }, (_, k) => c(k) * x.reduce((s, v, n) => s + v * cosAt(n, k), 0));
+    const rebuild = keep => x.map((_, n) => 128 + X.reduce((s, v, k) => k < keep ? s + c(k) * v * cosAt(n, k) : s, 0));
+    const num = (v, d = 1) => (v < -0.05 ? "−" : "") + Math.abs(v).toFixed(d);
+    const steps = [{ kind: "center" }, ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ kind: "fwd", k })), ...[1, 2, 3, 8].map(keep => ({ kind: "inv", keep }))];
+
+    // Stem plot of pattern k: 8 stems at the pixel positions.
+    const stems = k => {
+      const w = 320, h = 74, mid = 34, amp = 26, px = n => 20 + n * 40;
+      let svg = '<line class="baseline" x1="4" x2="' + (w - 4) + '" y1="' + mid + '" y2="' + mid + '"/>';
+      for (let n = 0; n < 8; n++) {
+        const v = cosAt(n, k), y = mid - amp * v;
+        svg += '<line x1="' + px(n) + '" x2="' + px(n) + '" y1="' + mid + '" y2="' + y.toFixed(1) + '" stroke="#265d49" stroke-width="2.5"/>' +
+          '<circle cx="' + px(n) + '" cy="' + y.toFixed(1) + '" r="3" fill="#265d49"/>' +
+          '<text class="muted" x="' + px(n) + '" y="' + (h - 2) + '" text-anchor="middle" font-size="11">' + num(v, 2) + "</text>";
+      }
+      return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' + L("图样 ", "pattern ") + k + '">' + svg + "</svg>";
+    };
+    // Original pixels (dark dots) against the rebuilt ones (green), with red error lines.
+    const fit = rec => {
+      const w = 320, h = 150, py = v => 10 + (255 - v) / 255 * (h - 30), px = n => 20 + n * 40;
+      let svg = [0, 128, 255].map(v => '<line class="grid" x1="4" x2="' + (w - 4) + '" y1="' + py(v) + '" y2="' + py(v) + '"/>').join("");
+      svg += '<polyline fill="none" style="stroke:var(--green)" stroke-width="2" points="' + rec.map((v, n) => px(n) + "," + py(v).toFixed(1)).join(" ") + '"/>';
+      ROW.forEach((v, n) => {
+        svg += '<line x1="' + px(n) + '" x2="' + px(n) + '" y1="' + py(v) + '" y2="' + py(rec[n]).toFixed(1) + '" stroke="#d0473a" stroke-width="2" stroke-dasharray="3 2"/>' +
+          '<circle cx="' + px(n) + '" cy="' + py(v) + '" r="5" fill="#17282d"/>' +
+          '<circle cx="' + px(n) + '" cy="' + py(rec[n]).toFixed(1) + '" r="3.5" style="fill:var(--green)"/>';
+      });
+      return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' + L("原像素与重建", "original and rebuilt pixels") + '">' + svg + "</svg>";
+    };
+    const coefBars = (upto, hit) => barChart(X.map((v, k) => k <= upto ? v : 0), {
+      labels: X.map((_, k) => "X" + k), highlight: hit, min: -100, max: 20, height: 130, width: 320,
+      format: v => v ? num(v) : "", title: L("系数", "coefficients"),
+    });
+
+    return {
+      html: () => `
+        <p>${L("跟着一行 8 个像素走一遍 DCT，再走回来。每按一次“下一步”，右边的伪代码会亮起正在执行的那几行。",
+          "Follow one row of 8 pixels through the DCT and back again. Each time you press “Next step”, the lines of pseudocode being run light up on the right.")}</p>
+        ${stepperControls("dct-how")}
+        <div class="walk">
+          <div class="walk-state"><div data-how-body></div><p class="explain" data-how-explain aria-live="polite"></p></div>
+          ${pseudo([
+            "x[n] ← pixel[n] − 128      // center on 0",
+            "for k ← 0 to 7:",
+            "  pattern[n] ← cos(π(2n+1)k / 16)",
+            "  s ← Σₙ x[n] · pattern[n]  // match",
+            "  X[k] ← c(k) · s           // c(0)=0.354, else 0.5",
+            "// decoder: add the patterns back",
+            "for n ← 0 to 7:",
+            "  x̂[n] ← Σₖ c(k)·X[k]·cos(π(2n+1)k / 16)",
+            "  pixel[n] ← x̂[n] + 128",
+          ], { id: "dct-how" })}
+        </div>`,
+      mount(root) {
+        if (!root) return;
+        const body = root.querySelector("[data-how-body]");
+        const explain = root.querySelector("[data-how-explain]");
+        const pixelRow = cells(ROW, { title: L("一行 8 个像素（0 = 黑，255 = 白）", "A row of 8 pixels (0 = black, 255 = white)"),
+          shade: v => grayShade(v) });
+        stepper(root, {
+          id: "dct-how",
+          steps,
+          render: step => {
+            let html = pixelRow, text, lines;
+            if (step.kind === "center") {
+              html += cells(x, { title: L("x = 像素 − 128", "x = pixel − 128") });
+              lines = [0];
+              text = L("先把每个像素减去 128（中灰），让数值围绕 0 上下分布：比中灰暗的是负数，亮的是正数。JPEG 也这样做。接下来逐个计算 8 个系数。",
+                "First subtract 128 (mid-gray) from every pixel so the values sit around 0: darker than mid-gray becomes negative, brighter becomes positive. JPEG does the same. Next, the 8 coefficients are computed one at a time.");
+            } else if (step.kind === "fwd") {
+              const k = step.k;
+              const prod = x.map((v, n) => v * cosAt(n, k));
+              const sum = prod.reduce((a, b) => a + b, 0);
+              html += cells(x, { title: L("x", "x") }) +
+                '<p class="cells-title" style="margin:8px 0 2px">' + L("图样 " + k + (k === 0 ? "（一条平线）" : "（在 8 个像素里起伏 " + k + " 个半波）"), "Pattern " + k + (k === 0 ? " (a flat line)" : " (" + k + " half-waves across the 8 pixels)")) + "</p>" + stems(k) +
+                cells(prod.map(v => num(v)), { title: L("x × 图样（逐个相乘）", "x × pattern (multiply pixel by pixel)") }) +
+                '<p style="margin:6px 0;font-family:var(--mono);font-size:.9rem">s = ' + num(sum) + " · X" + k + " = " + num(c(k), 3) + " × " + num(sum) + " = <b>" + num(X[k]) + "</b></p>" +
+                coefBars(k, k);
+              lines = [1, 2, 3, 4];
+              const size = Math.abs(X[k]) > 20 ? "big" : Math.abs(X[k]) > 5 ? "small" : "zero";
+              text = L(
+                "第 " + (k + 1) + " 个系数：把 x 和图样 " + k + " 逐个相乘再相加，得到 s = " + num(sum) + "；乘上 c(" + k + ") 就是 X" + k + " = " + num(X[k]) + "。" +
+                  (k === 0 ? "图样 0 是平的，所以 X0 只反映平均亮度：负数表示这一行平均比中灰稍暗。"
+                    : size === "big" ? "绝对值大，说明这一行很像这个图样（负号表示图样上下翻转）。"
+                    : size === "small" ? "比较小：这一行只有一点点像这个图样。" : "几乎是 0：这一行不像这个图样，丢掉它也看不出来。"),
+                "Coefficient " + (k + 1) + " of 8: multiply x by pattern " + k + " pixel by pixel and add up, giving s = " + num(sum) + "; times c(" + k + ") gives X" + k + " = " + num(X[k]) + ". " +
+                  (k === 0 ? "Pattern 0 is flat, so X0 only measures the average brightness: negative means this row is a little darker than mid-gray on average."
+                    : size === "big" ? "A large value: the row looks a lot like this pattern (the minus sign means the pattern is flipped upside down)."
+                    : size === "small" ? "Fairly small: the row looks only a little like this pattern." : "Almost 0: the row does not look like this pattern, so dropping it would hardly show."));
+              if (k === 7) text += L(" <b>8 个系数算完了。</b>最大的是 X2（" + num(X[2]) + "）和 X1（" + num(X[1]) + "），后面 5 个都不到 10。DCT 本身还没丢任何东西：8 个数进，8 个数出。",
+                " <b>All 8 coefficients are done.</b> The big ones are X2 (" + num(X[2]) + ") and X1 (" + num(X[1]) + "); the last five are all under 10. The DCT itself has not lost anything yet: 8 numbers in, 8 numbers out.");
+            } else {
+              const keep = step.keep;
+              const rec = rebuild(keep);
+              const err = Math.max(...rec.map((v, n) => Math.abs(v - ROW[n])));
+              html += coefBars(7, new Set(Array.from({ length: keep }, (_, k) => k))) +
+                '<p class="cells-title" style="margin:8px 0 2px">' + L("黑点 = 原像素，绿 = 用前 " + keep + " 个系数重建，红虚线 = 误差", "dark dots = original pixels, green = rebuilt from the first " + keep + ", red dashes = error") + "</p>" + fit(rec) +
+                cells(rec.map(v => Math.round(v)), { title: L("重建的像素（取整）", "Rebuilt pixels (rounded)"), shade: v => grayShade(v) });
+              lines = [6, 7, 8];
+              text = keep === 1
+                ? L("解码：把图样按系数加回去。只用 X0，得到一条平线（平均亮度），最大误差 " + Math.round(err) + "。", "Decoding: add the patterns back, each scaled by its coefficient. With X0 alone you get a flat line at the average brightness; max error " + Math.round(err) + ".")
+                : keep === 2
+                  ? L("再加上 X1（整体的倾斜）。最大误差 " + Math.round(err) + "。", "Add X1 (the overall tilt). Max error " + Math.round(err) + ".")
+                  : keep === 3
+                    ? L("再加上 X2（中间鼓起）。只用 3 个数，每个像素的误差已经不超过 " + Math.round(err) + "。这就是压缩的来源：后 5 个系数很小，可以粗略地存，甚至不存。",
+                      "Add X2 (the bulge in the middle). With just 3 numbers, every pixel is already within " + Math.round(err) + ". This is where compression comes from: the last 5 coefficients are small, so they can be stored roughly or not at all.")
+                    : L("8 个系数全加回去，每个像素都和原来完全一样（误差 " + num(err, 2) + "，只是计算机的舍入）。DCT 是可以完全逆转的；丢信息的是之后的量化，见上面“动手试试”里的 8×8 例子。",
+                      "With all 8 added back, every pixel matches exactly (error " + num(err, 2) + ", just computer rounding). The DCT can be undone completely; information is lost only by the quantization that comes after it, as the 8×8 example in “Try it” above shows.");
+            }
+            body.innerHTML = html;
+            explain.innerHTML = text;
+            highlightLines(root, lines, "dct-how");
+          },
+        });
+      },
+    };
+  })();
+
   registerModule({
     id: "dct",
     part: "lossy",
@@ -275,27 +399,13 @@ defineTerms({
           </div>`,
 
         build: `
-          <p>${L(
-            "系数 X[k] 就是输入和第 k 个基函数的“相似度”（内积）：逐点相乘再求和。因子 c(k) 让每个基函数的长度为 1，这样逆变换就是同一组图样的加权和。k = 0 时余弦恒为 1，所以 X[0] = √N × 平均值（N = 8 时约为 2.83 × 平均值）。",
-            "Coefficient X[k] is the similarity (inner product) between the input and basis function k: multiply point by point and add up. The factor c(k) gives every basis function length 1, so the inverse is simply the weighted sum of the same patterns. For k = 0 the cosine is always 1, so X[0] = √N × the average (about 2.83 × the average when N = 8).")}</p>
+          <div data-dct-how>${dctWalk.html()}</div>
           ${pseudo([
-            "c(k) = √(1/N) if k = 0 else √(2/N)        // normalization → orthonormal",
-            "",
-            "function DCT(x[0..N−1]):                  // N = 8 in JPEG",
-            "  for k ← 0 to N−1:",
-            "    X[k] ← c(k) · Σₙ x[n] · cos(π·(2n+1)·k / 2N)",
-            "  return X",
-            "",
-            "function IDCT(X[0..N−1]):",
-            "  for n ← 0 to N−1:",
-            "    x[n] ← Σₖ c(k) · X[k] · cos(π·(2n+1)·k / 2N)",
-            "  return x",
-            "",
             "function DCT_2D(block[8][8]):            // separable: rows, then columns",
             "  for each row r: r ← DCT(r)",
             "  for each column col: col ← DCT(col)",
             "  return block",
-          ])}
+          ], { id: "dct-2d" })}
           <p>${L(
             "二维 DCT 是“可分离”的：先对每一行做一维 DCT，再对每一列做一次，就得到 64 个二维系数。直接按二维公式算，每个系数要 N² = 64 次乘法；先行后列只需每个系数约 2N = 16 次。实际编码器还会利用余弦值之间的对称关系，把一次 8 点一维 DCT 的乘法从 64 次降到十来次（快速 DCT）。",
             "The 2-D DCT is separable: a 1-D DCT on every row, then on every column, gives the 64 two-dimensional coefficients. Straight from the 2-D formula each coefficient costs N² = 64 multiplications; rows-then-columns needs only about 2N = 16 per coefficient. Real encoders also exploit symmetries among the cosine values to cut an 8-point 1-D DCT from 64 multiplications to about a dozen (a fast DCT).")}</p>
@@ -334,6 +444,7 @@ defineTerms({
     },
 
     mount(root) {
+      dctWalk.mount(root.querySelector("[data-dct-how]"));
       const toy = root.querySelector("[data-dct-toy]");
       const keepSlider = toy.querySelector("[data-keep]");
       const plot = toy.querySelector("[data-plot]");

@@ -193,7 +193,7 @@ function familyPanel(id, { pinned, touch, lineage }) {
       ? '<span class="fam-note">' + L("图上亮起的是整条家族线：" + up.size + " 个祖先、" + down.size + " 个后代（不只是直接的父母和孩子）。",
         "The picture lights up the whole line: " + up.size + (up.size === 1 ? " ancestor" : " ancestors") + " and " + down.size +
           (down.size === 1 ? " descendant" : " descendants") + ", not only the direct ones listed here.") + "</span>" : "") +
-    '<span class="fam-actions"><a class="fam-open" href="#method/' + id + '">' + L("打开它的页面 →", "Open its page →") + "</a>" +
+    '<span class="fam-actions"><a class="fam-open" href="' + methodLink(id) + '">' + L("打开它的页面 →", "Open its page →") + "</a>" +
       (pinned && touch ? "<small>" + (lineage ? L("（或再点一次这个圆点）", "(or tap the dot again)") : L("（或再点一次这张卡片）", "(or tap the card again)")) + "</small>" : "") +
       (pinned ? '<button type="button" class="fam-clear">' + L("取消选中", "Clear") + "</button>" : "") + "</span>";
 }
@@ -287,7 +287,7 @@ function areaMapMarkup() {
                 <ol class="hmap-leaves">
                   ${byBranch(area.key + "." + branch.key).map(c => {
                     const item = named(c.id);
-                    return `<li><a class="hmap-node" data-id="${c.id}" href="#method/${c.id}">
+                    return `<li><a class="hmap-node" data-id="${c.id}" href="${methodLink(c.id)}">
                       <time>${c.year}</time><b>${item.name}</b><span>${hookOf(c.id)}</span></a></li>`;
                   }).join("")}
                 </ol>
@@ -424,7 +424,7 @@ function lineageMarkup() {
     const item = named(id);
     const short = treeLabel(id);
     const label = esc(short.length > 26 ? short.slice(0, 25) + "…" : short);
-    return '<a href="#method/' + id + '" class="lin-node" data-id="' + id + '" data-track="' + p.track + '" aria-label="' + esc(item.name + " · " + chapterById(id).year) + '">' +
+    return '<a href="' + methodLink(id) + '" class="lin-node" data-id="' + id + '" data-track="' + p.track + '" aria-label="' + esc(item.name + " · " + chapterById(id).year) + '">' +
       '<circle class="lin-hit" cx="' + p.x + '" cy="' + p.y + '" r="19"/>' +
       '<circle class="lin-dot" cx="' + p.x + '" cy="' + p.y + '" r="7"/>' +
       '<text x="' + p.x + '" y="' + (p.above ? p.y - 12 : p.y + 23) + '">' + label + "</text>" +
@@ -495,6 +495,57 @@ const familyPlainWords = {
   }
 };
 
+// "Built on / Led to" cards for a milestone. Used on milestone pages and in a lesson's History section.
+function entryFamilyMarkup(chapter) {
+  const item = chapterForLanguage(chapter);
+  const parents = byYear(parentsOf(chapter.id)), children = byYear(childrenOf(chapter.id));
+  const plain = id => familyPlainWords[chapter.id]?.[id];
+  // The whole card is a link (stretched over the card in CSS); the area name says what its colour means.
+  const famCard = (p, dir) => {
+    const note = dir === "up" ? plain(p.id) ?? p.how : familyPlainWords[p.id]?.[chapter.id] ?? p.how;
+    const area = areaOf(p.id)?.area;
+    return '<li data-track="' + chapterById(p.id).track + '"><a href="' + methodLink(p.id) + '"><time>' + chapterById(p.id).year + "</time><b>" +
+      named(p.id).name + "</b></a>" + (area ? '<small class="fam-area">' + pick(area.name) + "</small>" : "") +
+      (note ? "<span>" + say(note) + "</span>" : "") + "</li>";
+  };
+  return `
+    <section class="family" aria-label="${L("家族关系", "Family")}">
+      <p class="family-help">${L("“借用了”列出它借用过的更早里程碑，“被借用于”列出后来借用它的里程碑，都按年份排列；每张卡片写着借用了什么，左边的颜色表示它属于哪个领域（和历史图谱的颜色相同）。点卡片可以跳过去。",
+        "“Built on” lists earlier milestones it borrowed from; “Led to” lists later ones that borrowed from it, both in year order. Each card says what was borrowed, and its left colour shows its area (the same colours as the history map). Click a card to go there.")}${L("", " ")}<a class="text-link family-tree-link" href="#timeline">${L("在家族树上看它 →", "See it in the family tree →")}</a></p>
+      <div><h3>${L("借用了", "Built on")}</h3>${parents.length ? '<ul>' + parents.map(p => famCard(p, "up")).join("") + "</ul>"
+        : '<p class="muted">' + L("起点：不依赖更早的里程碑。", "A starting point: it builds on no earlier milestone.") + "</p>"}</div>
+      <div class="family-self" data-track="${chapter.track}"><time>${chapter.year}</time><b>${item.name}</b></div>
+      <div><h3>${L("被借用于", "Led to")}</h3>${children.length ? "<ul>" + children.map(c => famCard(c, "down")).join("") + "</ul>"
+        : '<p class="muted">' + L("在本图谱里还没有后续。", "Nothing later in this atlas builds on it.") + "</p>"}</div>
+    </section>`;
+}
+
+// The family-tree link opens the history map with this milestone picked.
+function mountEntryFamily(root, chapter) {
+  root.querySelector(".family-tree-link")?.addEventListener("click", () => {
+    historyView = "lineage";
+    historyPin = chapter.id;
+    historyRevealOnMount = true;
+  });
+}
+
+// A lesson's History section, for a method that is also a milestone: where it came from,
+// its family, its limits, what came next, and the original papers. The method itself is
+// taught by the lesson, so the milestone's own "key idea" and "how it works" are left out.
+function entryHistoryMarkup(chapter) {
+  const item = chapterForLanguage(chapter);
+  const entry = historyEntries[chapter.id];
+  const place = areaOf(chapter.id);
+  const part = (title, body) => body ? "<h3>" + title + "</h3>" + body : "";
+  return '<p class="chapter-meta" data-track="' + chapter.track + '"><time datetime="' + chapter.year + '">' + chapter.year + "</time>" +
+    (place ? '<span class="chip">' + pick(place.area.name) + (place.branch ? " › " + pick(place.branch.name) : "") + "</span>" : "") + "</p>" +
+    part(L("它要解决的问题", "The problem it solved"), entry?.problem ? "<p>" + say(entry.problem) + "</p>" : "") +
+    entryFamilyMarkup(chapter) +
+    part(L("代价与局限", "Trade-offs and limits"), entry?.tradeoff ? "<p>" + say(entry.tradeoff) + "</p>" : "") +
+    part(L("后来怎样", "What happened next"), entry?.legacy ? "<p>" + say(entry.legacy) + "</p>" : "") +
+    part(L("原论文与标准", "Original papers and standards"), listMarkup(item.papers.map(([title, url]) => ({ title, url }))));
+}
+
 function showEntry(chapter) {
   const index = chapters.indexOf(chapter);
   const item = chapterForLanguage(chapter);
@@ -506,26 +557,7 @@ function showEntry(chapter) {
 
   const demo = item.lab ? labForLanguage(item.lab, labs[item.lab]) : null;
   const linkedExample = item.example === undefined ? [] : [referenceEntry(references[item.example], item.example)];
-  const parents = byYear(parentsOf(chapter.id)), children = byYear(childrenOf(chapter.id));
-  const plain = id => familyPlainWords[chapter.id]?.[id];
-  // The whole card is a link (stretched over the card in CSS); the area name says what its colour means.
-  const famCard = (p, dir) => {
-    const note = dir === "up" ? plain(p.id) ?? p.how : familyPlainWords[p.id]?.[chapter.id] ?? p.how;
-    const area = areaOf(p.id)?.area;
-    return '<li data-track="' + chapterById(p.id).track + '"><a href="#method/' + p.id + '"><time>' + chapterById(p.id).year + "</time><b>" +
-      named(p.id).name + "</b></a>" + (area ? '<small class="fam-area">' + pick(area.name) + "</small>" : "") +
-      (note ? "<span>" + say(note) + "</span>" : "") + "</li>";
-  };
-  const family = `
-    <section class="family" aria-label="${L("家族关系", "Family")}">
-      <p class="family-help">${L("“借用了”列出它借用过的更早里程碑，“被借用于”列出后来借用它的里程碑，都按年份排列；每张卡片写着借用了什么，左边的颜色表示它属于哪个领域（和历史图谱的颜色相同）。点卡片可以跳过去。",
-        "“Built on” lists earlier milestones it borrowed from; “Led to” lists later ones that borrowed from it, both in year order. Each card says what was borrowed, and its left colour shows its area (the same colours as the history map). Click a card to go there.")}${L("", " ")}<a class="text-link family-tree-link" href="#timeline">${L("在家族树上看它 →", "See it in the family tree →")}</a></p>
-      <div><h3>${L("借用了", "Built on")}</h3>${parents.length ? '<ul>' + parents.map(p => famCard(p, "up")).join("") + "</ul>"
-        : '<p class="muted">' + L("起点：不依赖更早的里程碑。", "A starting point: it builds on no earlier milestone.") + "</p>"}</div>
-      <div class="family-self" data-track="${chapter.track}"><time>${chapter.year}</time><b>${item.name}</b></div>
-      <div><h3>${L("被借用于", "Led to")}</h3>${children.length ? "<ul>" + children.map(c => famCard(c, "down")).join("") + "</ul>"
-        : '<p class="muted">' + L("在本图谱里还没有后续。", "Nothing later in this atlas builds on it.") + "</p>"}</div>
-    </section>`;
+  const family = entryFamilyMarkup(chapter);
   const section = (title, body) => body ? "<section><h2>" + title + "</h2>" + body + "</section>" : "";
   const pagination = (neighbor, label) => neighbor
     ? '<div><span>' + label + '</span><a class="text-link" href="' + methodLink(neighbor.id) + '">' + neighbor.name + "</a></div>"
@@ -571,10 +603,6 @@ function showEntry(chapter) {
         ${pagination(next, L("更晚", "Later"))}
       </nav>
     </article>`;
-  main.querySelector(".family-tree-link").addEventListener("click", () => {
-    historyView = "lineage";
-    historyPin = chapter.id;
-    historyRevealOnMount = true;
-  });
+  mountEntryFamily(main, chapter);
   if (demo) siteLab(main.querySelector("[data-lab]"), item.lab);
 }

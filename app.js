@@ -4,8 +4,14 @@ const main = document.querySelector("main");
 const timelineSections = new Set(["learn", "timeline", "labs", "references", "main"]);
 let activePage;
 
+// A method that has both a lesson and a milestone has one page: the lesson, whose History
+// section holds the milestone. Other milestones keep their own page.
+function mergedLesson(id) {
+  return chapters.some(chapter => chapter.id === id) && moduleById(id) ? id : null;
+}
+
 function methodLink(id) {
-  return "#method/" + id;
+  return mergedLesson(id) ? "#learn/" + id + "/history" : "#method/" + id;
 }
 
 function brand() {
@@ -66,7 +72,7 @@ function showHome() {
       </div>
       <figure class="hero-figure">
         <figcaption class="hero-caption">
-          <a href="#method/jpeg">${localized("试一下 DCT 量化", "Try DCT quantization")}</a><span>8 × 8</span>
+          <a href="#learn/dct/try">${localized("试一下 DCT 量化", "Try DCT quantization")}</a><span>8 × 8</span>
         </figcaption>
         <div data-hero-lab></div>
       </figure>
@@ -88,7 +94,7 @@ function showHome() {
       <h2 class="section-heading">${localized("交互实验", "Interactive labs")}</h2>
       ${listMarkup(Object.entries(labs).map(([key, lab]) => {
         const { title, method, note } = labForLanguage(key, lab);
-        return { title, url: methodLink(method) + "/lab", note };
+        return { title, url: mergedLesson(method) ? "#learn/" + method + "/try" : methodLink(method) + "/lab", note };
       }))}
     </section>
     <section class="shell resource" id="references">
@@ -102,6 +108,11 @@ function showHome() {
 function route({ preservePosition = false } = {}) {
   const hash = location.hash.slice(1);
   const [section, method, anchor] = hash.split("/");
+  // Old milestone links for a merged method go to its lesson ("…/lab" to its Try it section).
+  if (section === "method" && mergedLesson(method)) {
+    location.replace("#learn/" + method + "/" + (anchor === "lab" ? "try" : "history"));
+    return;
+  }
   const item = section === "method" && chapters.find(chapter => chapter.id === method);
   const lesson = section === "learn" && moduleById(method);
   const glossaryPage = section === "glossary";
@@ -125,7 +136,9 @@ function route({ preservePosition = false } = {}) {
       return;
     }
   }
-  if (lesson || glossaryPage) {
+  if (lesson && anchor && document.getElementById("lesson-" + anchor)) {
+    document.getElementById("lesson-" + anchor).scrollIntoView();
+  } else if (lesson || glossaryPage) {
     window.scrollTo(0, 0);
   } else if (item && anchor === "lab") {
     document.querySelector("#chapter-lab").scrollIntoView();
@@ -141,15 +154,27 @@ document.querySelector(".language-switch").addEventListener("click", event => {
   const button = event.target.closest("[data-lang]");
   if (!button || button.dataset.lang === language) return;
 
-  const labValues = [...main.querySelectorAll("input, select")].map(control => control.value);
+  // Keep what the reader set in the page's controls across the redraw. Only controls
+  // that differ from the freshly drawn page are restored; hidden inputs (which pages
+  // use to receive "Do it for me" presets) are skipped.
+  const controls = () => [...main.querySelectorAll("input, select")];
+  const isToggle = control => control.type === "checkbox" || control.type === "radio";
+  const saved = controls().map(control => isToggle(control) ? control.checked : control.value);
   setLanguagePreference(button.dataset.lang);
   updateNavigation();
   activePage = undefined;
   route({ preservePosition: true });
-  main.querySelectorAll("input, select").forEach((control, index) => {
-    if (labValues[index] === undefined) return;
-    control.value = labValues[index];
-    control.dispatchEvent(new Event("input"));
+  controls().forEach((control, index) => {
+    if (saved[index] === undefined || control.type === "hidden") return;
+    if (isToggle(control)) {
+      if (control.checked === saved[index]) return;
+      control.checked = saved[index];
+      control.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+      if (control.value === saved[index]) return;
+      control.value = saved[index];
+    }
+    control.dispatchEvent(new Event("input", { bubbles: true }));
   });
 });
 

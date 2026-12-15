@@ -458,16 +458,37 @@ defineTerms({
     return scoreCache[kind];
   }
 
+  // Lessons that explain each card's method, keyed by "year title-before-the-colon".
+  // Lessons named in a card's title (e.g. "The DCT") are added automatically.
+  const CARD_LESSONS = {
+    "1988 Choosing the method by eye": ["dct"],
+    "1992 JPEG": ["dct", "quantization", "huffman", "prediction"],
+    "1998 JPEG-LS": ["prediction", "context"],
+    "2000 JPEG 2000": ["wavelet"],
+    "2009 Arithmetic coding becomes usable": ["arithmetic"],
+    "2014 mozjpeg": ["quantization"],
+    "2017 Guetzli": ["quantization"],
+    "2022 JPEG XL": ["dct", "prediction", "context"],
+    "2023 The 1992 lossless mode goes mainstream": ["prediction"],
+    "2024 jpegli": ["quantization"],
+    "2025 JPEG AI": ["learned"],
+  };
   const card = m => {
     const lane = LANES[m.lane === "both" ? "lossy" : m.lane];
     const badges = m.lane === "both"
       ? '<span class="jh-badge" style="--c:' + LANES.lossy.color + '">' + L("有损", "Lossy") + '</span><span class="jh-badge" style="--c:' + LANES.lossless.color + '">' + L("无损", "Lossless") + "</span>"
       : '<span class="jh-badge" style="--c:' + lane.color + '">' + pick(lane.name).split("（")[0].split(" (")[0] + "</span>";
+    // Each card links its own first mention of a topic that has a lesson (the DCT, wavelets, ...),
+    // and ends with the lessons that explain its method: those named in its title plus CARD_LESSONS.
     const row = (label, text) => text ? '<p class="jh-line"><b>' + label + "</b>" + pick(text) + "</p>" : "";
+    const lessons = [...new Set([...Object.keys(lessonTopics).filter(id => lessonTopics[id].en.test(m.name[1])),
+      ...(CARD_LESSONS[m.year + " " + m.name[1].split(/[:：]/)[0]] ?? [])])].map(moduleById).filter(Boolean);
+    const learn = lessons.length ? '<p class="jh-learn"><b>' + L("相关课程", "Learn the method") + "</b>" +
+      lessons.map(x => '<a class="text-link" href="#learn/' + x.id + '">' + pick(x.title) + "</a>").join(L("、", " · ")) + "</p>" : "";
     return '<article class="jh-card' + (m.key ? " key" : "") + '" data-lane="' + m.lane + '" data-year="' + m.year + '" id="jh-' + m.year + "-" + m.name[1].replace(/[^A-Za-z0-9]+/g, "-").toLowerCase() + '">' +
       '<header><span class="jh-year">' + m.year + "</span><h4>" + pick(m.name) + "</h4>" + badges + "</header>" +
-      row(L("之前的难处", "Before"), m.before) + row(L("新在哪里", "What's new"), m.idea) +
-      row(L("结果", "Result"), m.result) + row(L("能无损吗？", "Lossless?"), m.lossless) +
+      linkLessons(row(L("之前的难处", "Before"), m.before) + row(L("新在哪里", "What's new"), m.idea) +
+        row(L("结果", "Result"), m.result) + row(L("能无损吗？", "Lossless?"), m.lossless), "jpeg") + learn +
       '<p class="jh-src"><span>' + m.std + "</span> · " + m.src.map(([t, u]) => '<a href="' + u + '" target="_blank" rel="noopener">' + esc(t) + "</a>").join(" · ") + "</p></article>";
   };
 
@@ -518,6 +539,7 @@ defineTerms({
     .jh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
     .jh-line { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
     .jh-line b { display: block; font-size: 12px; color: var(--muted); }
+    .jh-learn { margin: 8px 0 0; font-size: 14px; } .jh-learn b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
     .jh-numbers { border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 8px; background: var(--white); padding: 10px 14px; margin: 12px 0; font-size: 14px; line-height: 1.5; }
     .jh-numbers h4 { margin: 0 0 4px; font-size: 14px; }
     .jh-numbers p { margin: 4px 0 0; }
@@ -566,7 +588,7 @@ defineTerms({
       "从 1974 年的 DCT 到 2025 年的 JPEG AI：每一代解决了上一代的什么问题，以及 JPEG 家族里哪些成员、用什么办法做到逐像素无损。",
       "From the 1974 DCT to 2025's JPEG AI: what each generation fixed in the one before, and which members of the JPEG family are exactly lossless, and how.",
     ],
-    needs: ["quantization", "prediction", "wavelet", "nearlossless"],
+    needs: ["dct", "quantization", "prediction", "wavelet", "nearlossless"],
     milestones: ["dct", "jpeg", "jpeg-ls", "jpeg-2000", "jpeg-xr", "jpeg-xl", "jpeg-ai"],
 
     render() {

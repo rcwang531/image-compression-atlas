@@ -30,7 +30,9 @@ Hovering a milestone draws what it built on and what it led to; a second view
 lays the same family tree out over time. Each milestone page explains the
 problem it solved, its key idea with a diagram, how it works, its trade-offs,
 what came next, and which learning modules to read. Original papers and
-standards are linked. Five browser-based labs
+standards are linked. A method that is both a milestone and a lesson (Huffman,
+arithmetic coding, ANS, LZ77, the DCT, JPEG) has one page: its lesson, whose
+History section holds the milestone. Five browser-based labs
 cover DCT quantization, PNG prediction filters, integer Haar wavelets, bounded
 reconstruction error, and entropy.
 
@@ -68,7 +70,9 @@ python3 -m http.server 8000
   the "building blocks" box on timeline chapters (from each module's
   `milestones`).
 - `app.js` routes between the home page, `#learn/<id>`, `#glossary`, and
-  `#method/<id>` timeline chapters.
+  `#method/<id>` timeline chapters. When a milestone id is also a module id,
+  `#method/<id>` redirects to `#learn/<id>/history` (and `…/lab` to
+  `#learn/<id>/try`); use `methodLink(id)` for new links.
 - Add `?lang=en` or `?lang=zh` to a URL to open that language.
 
 Check every module renders in both languages, uses only defined terms, and

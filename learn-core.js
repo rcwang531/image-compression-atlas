@@ -43,6 +43,61 @@ function moduleNumber(module) {
   return orderedModules().indexOf(module) + 1;
 }
 
+/* ---------- Links to other lessons ---------- */
+
+// Topics that have their own lesson, and how a page names them. linkLessons() turns
+// the first plain-text mention of each into a link to that lesson, so a page never
+// names the DCT (say) without a way to reach the DCT lesson.
+const lessonTopics = {
+  dct: { en: /\bDCT\b|\bdiscrete cosine transform\b/i, zh: /\bDCT\b|离散余弦变换/ },
+  wavelet: { en: /\bwavelets?\b/i, zh: /小波/ },
+  huffman: { en: /\bHuffman\b/, zh: /\bHuffman\b|霍夫曼|哈夫曼/ },
+  arithmetic: { en: /\barithmetic cod(?:ing|er|ers)\b/i, zh: /算术编码/ },
+  ans: { en: /\bANS\b|\basymmetric numeral systems\b/i, zh: /\bANS\b|非对称数字系统/ },
+  lz77: { en: /\bLZ77\b/, zh: /\bLZ77\b/ },
+  quantization: { en: /\bquantiz(?:ation|ed|er|ing|e)\b/i, zh: /量化/ },
+};
+
+// Text inside these elements is never linked: links, buttons and glossary terms,
+// headings, labels, code and figures.
+const noLinkTags = /^(a|button|h[1-6]|label|code|pre|svg|script|style|select|option|textarea|summary)$/;
+
+// linkLessons(html, currentId): link the first mention of each lesson topic in html,
+// skipping the current lesson. A link html already has to a lesson counts as its first
+// mention, so text after it is left alone.
+function linkLessons(html, currentId) {
+  if (!html) return html;
+  const pending = Object.keys(lessonTopics).filter(id => id !== currentId);
+  const lang = language === "en" ? "en" : "zh";
+  let skip = 0;
+  return html.split(/(<[^>]*>)/).map(piece => {
+    if (piece.startsWith("<")) {
+      const linked = /href="#learn\/([\w-]+)"/.exec(piece)?.[1];
+      if (linked && pending.includes(linked)) pending.splice(pending.indexOf(linked), 1);
+      const tag = /^<\/?([a-zA-Z0-9]+)/.exec(piece)?.[1]?.toLowerCase();
+      if (tag && noLinkTags.test(tag) && !piece.endsWith("/>")) skip += piece[1] === "/" ? -1 : 1;
+      skip = Math.max(0, skip);
+      return piece;
+    }
+    if (skip || !piece.trim() || !pending.length) return piece;
+    // Split this text into plain and linked pieces, one topic at a time.
+    let parts = [{ text: piece }];
+    for (const id of [...pending]) {
+      const re = lessonTopics[id][lang];
+      const at = parts.findIndex(p => !p.link && re.test(p.text));
+      if (at < 0) continue;
+      const part = parts[at];
+      const m = re.exec(part.text);
+      parts.splice(at, 1,
+        { text: part.text.slice(0, m.index) },
+        { text: m[0], link: id },
+        { text: part.text.slice(m.index + m[0].length) });
+      pending.splice(pending.indexOf(id), 1);
+    }
+    return parts.map(p => p.link ? '<a class="text-link lesson-link" href="#learn/' + p.link + '">' + p.text + "</a>" : p.text).join("");
+  }).join("");
+}
+
 /* ---------- Glossary terms ---------- */
 
 function termName(key) {
@@ -100,7 +155,9 @@ function showTerm(button) {
   }
   termAnchor = button;
   termPopover.innerHTML = "<strong>" + termName(key) + "</strong><p>" + termDefinition(key) + "</p>" +
-    '<a href="#glossary/' + key + '">' + L("在术语表中查看", "Open in glossary") + " →</a>";
+    '<a href="#glossary/' + key + '">' + L("在术语表中查看", "Open in glossary") + " →</a>" +
+    // A term that is also a lesson topic (the DCT, wavelets, ...) links to its lesson too.
+    (lessonTopics[key] && moduleById(key) ? '<a href="#learn/' + key + '">' + L("去读这一课", "Open the lesson") + " →</a>" : "");
   termPopover.hidden = false;
   const box = button.getBoundingClientRect();
   const width = Math.min(320, window.innerWidth - 24);

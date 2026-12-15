@@ -19,15 +19,34 @@ for (const file of files) {
   if (!fs.existsSync(path.join(root, file))) { console.log("missing  " + file); continue; }
   try { run(file); } catch (error) { failed = true; console.log("ERROR    " + file + ": " + error.message); }
 }
-vm.runInContext("this.__modules = modules; this.__glossary = glossary; this.__chapters = chapters;", context);
+vm.runInContext("this.__modules = modules; this.__glossary = glossary; this.__chapters = chapters; this.__topics = lessonTopics; this.__noLink = noLinkTags;", context);
 for (const module of context.__modules) {
   for (const lang of ["zh", "en"]) {
     vm.runInContext("language = '" + lang + "'", context);
     try {
-      const html = JSON.stringify(module.render());
+      // Link lessons exactly as learn-pages.js does before showing the page.
+      const content = module.render();
+      for (const key of ["idea", "play", "build"]) content[key] = context.linkLessons(content[key], module.id);
+      if (content.remember) content.remember = content.remember.map(point => context.linkLessons(point, module.id));
+      if (content.check) content.check = content.check.map(q => ({ ...q, why: context.linkLessons(q.why, module.id), hint: q.hint && context.linkLessons(q.hint, module.id) }));
+      const html = JSON.stringify(content);
       const used = [...html.matchAll(/data-term=\\"([\w-]+)/g)].map(m => m[1]);
       const missing = [...new Set(used.filter(key => !context.__glossary[key]))];
       if (missing.length) { failed = true; console.log("TERMS    " + module.id + " (" + lang + ") undefined: " + missing.join(", ")); }
+      // A page that names a topic with its own lesson must link to that lesson, either
+      // directly or through the topic's glossary term (its pop-up links the lesson).
+      // Headings, buttons, labels and code are not linkable, so they are not checked.
+      const page = html.replace(/\\"/g, '"').replace(/\\n/g, " ");
+      let skip = 0;
+      const text = page.split(/(<[^>]*>)/).map(piece => {
+        if (!piece.startsWith("<")) return skip ? "" : piece;
+        const tag = /^<\/?([a-zA-Z0-9]+)/.exec(piece)?.[1]?.toLowerCase();
+        if (tag && context.__noLink.test(tag) && !piece.endsWith("/>")) skip = Math.max(0, skip + (piece[1] === "/" ? -1 : 1));
+        return " ";
+      }).join("");
+      const unlinked = Object.entries(context.__topics).filter(([id, re]) => id !== module.id && re[lang].test(text) &&
+        !page.includes('href="#learn/' + id + '"') && !page.includes('data-term="' + id + '"')).map(([id]) => id);
+      if (unlinked.length) { failed = true; console.log("LINK     " + module.id + " (" + lang + ") names a lesson topic without linking it: " + unlinked.join(", ")); }
       if (/undefined|NaN/.test(html)) { failed = true; console.log("TEXT     " + module.id + " (" + lang + ") contains 'undefined' or 'NaN'"); }
     } catch (error) { failed = true; console.log("RENDER   " + module.id + " (" + lang + "): " + error.message); }
   }

@@ -36,7 +36,7 @@ const references = [
 ];
 
 const labs = {
-  dct: { title: "DCT 与量化", method: "jpeg", note: "比较 8×8 原图块、量化系数和重建图。" },
+  dct: { title: "DCT 与量化", method: "dct", note: "比较 8×8 原图块、量化系数和重建图。" },
   predict: { title: "从邻居预测像素", method: "png", note: "切换 PNG 滤波器，观察残差和精确重建。" },
   wave: { title: "小波分解与逆变换", method: "lifting", note: "保留不同层数的整数 Haar 系数，观察细节怎样回来。" },
   residual: { title: "有界误差实验", method: "bai", note: "调整容差，测量重建中最坏的像素误差。" },
