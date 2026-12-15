@@ -24,10 +24,11 @@ or tap them for a one-sentence definition. The glossary page (`#glossary`,
 or `#glossary/<term>` for one entry) lists every term and the modules that
 use it.
 
-The **history map** sorts 47 milestones into an area tree (entropy coding,
-prediction, transform coding, error-bounded coding, learned compression).
-Hovering a milestone draws what it built on and what it led to; a second view
-lays the same family tree out over time. Each milestone page explains the
+The **history map** lays 47 milestones out over time as a family tree, in bands
+for five areas (entropy coding, prediction, transform coding, error-bounded
+coding, learned compression). Each band says what the area and its branches are
+about and links the lessons. Hovering a milestone draws what it built on and
+what it led to. Each milestone page explains the
 problem it solved, its key idea with a diagram, how it works, its trade-offs,
 what came next, and which learning modules to read. Original papers and
 standards are linked. A method that is both a milestone and a lesson (Huffman,
@@ -63,8 +64,8 @@ python3 -m http.server 8000
 - `history/core.js` defines the area tree and the entry schema;
   `history/placement.js` places each milestone on a branch and lists what it
   builds on; `history/entries-*.js` hold the milestone write-ups
-  (`defineEntry(id, {...})`); `history/views.js` draws the map, the family
-  tree over time, and milestone pages. Check entries with
+  (`defineEntry(id, {...})`); `history/views.js` draws the family tree
+  over time and milestone pages. Check entries with
   `node tools/history-test.js`.
 - `learn-pages.js` renders module pages, the path overview, the glossary, and
   the "building blocks" box on timeline chapters (from each module's
