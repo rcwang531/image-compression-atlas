@@ -56,8 +56,9 @@ python3 -m http.server 8000
   quizzes, and small chart/cell builders.
 - `learn/*.js` holds one module per file. Each calls `defineTerms({...})` and
   `registerModule({ id, part, order, track, title, summary, needs, milestones,
-  render, mount })`. `render()` returns `{ idea, play, build, remember, check }`
-  as HTML strings; `mount(root)` wires up the toys. Add a new file's
+  render, mount })`. `render()` returns `{ tldr, idea, play, build, remember, check }`
+  as HTML strings; the optional `tldr` is one connected paragraph (about a
+  minute to read) that replaces the summary at the top of the page; `mount(root)` wires up the toys. Add a new file's
   `<script>` tag to `index.html` before `learn-pages.js`.
 - Script and style tags in `index.html` carry `?v=<date>`; change it when you
   publish so browsers fetch the new files.

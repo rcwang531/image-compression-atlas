@@ -443,6 +443,97 @@ defineTerms({
     const flat = err.flat();
     return { err, changed: flat.filter(Boolean).length, max: Math.max(...flat), mean: flat.reduce((a, b) => a + b, 0) / flat.length };
   }
+
+  /* ---------- The main line: one picture, described three ways ---------- */
+  // Each way rewrites the image as SIZE × SIZE weights of unit-length patterns, keeps only the
+  // largest few (the same number for all three) and rebuilds the picture from those.
+  const cosTable = n => Array.from({ length: n }, (_, k) => Array.from({ length: n }, (_, t) =>
+    Math.sqrt((k ? 2 : 1) / n) * Math.cos(Math.PI * (2 * t + 1) * k / (2 * n))));
+  const COS_BY_SIZE = Object.fromEntries([4, 8, 16, 32, 64].map(n => [n, cosTable(n)]));
+  // 2-D DCT of the n×n block at (y0, x0), read from src and written to dst; inverse = true undoes it.
+  function blockDct(src, dst, y0, x0, n, inverse) {
+    const C = COS_BY_SIZE[n], tmp = Array.from({ length: n }, () => new Float64Array(n));
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      let s = 0;
+      for (let t = 0; t < n; t++) s += (inverse ? C[t][b] : C[b][t]) * src[y0 + a][x0 + t];
+      tmp[a][b] = s;
+    }
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      let s = 0;
+      for (let t = 0; t < n; t++) s += (inverse ? C[t][a] : C[a][t]) * tmp[t][b];
+      dst[y0 + a][x0 + b] = s;
+    }
+  }
+  const plane = () => Array.from({ length: SIZE }, () => new Float64Array(SIZE));
+  // JPEG 2000's lossy wavelet (called 9/7), one row or column: four lifting steps, then scaling.
+  const LIFT = [-1.586134342, -0.05298011854, 0.8829110762, 0.4435068522], LIFT_K = 1.149604398;
+  function wave1(v, inverse) {
+    const n = v.length, h = n / 2, x = new Float64Array(n);
+    const at = i => x[i < 0 ? -i : i >= n ? 2 * n - 2 - i : i]; // mirror at the edges
+    const step = (odd, c) => { for (let i = odd; i < n; i += 2) x[i] += c * (at(i - 1) + at(i + 1)); };
+    if (inverse) {
+      for (let i = 0; i < h; i++) { x[2 * i] = v[i] / LIFT_K; x[2 * i + 1] = v[h + i] * LIFT_K; }
+      for (let s = 3; s >= 0; s--) step(1 - s % 2, -LIFT[s]);
+      return x;
+    }
+    x.set(v);
+    for (let s = 0; s < 4; s++) step(1 - s % 2, LIFT[s]);
+    const out = new Float64Array(n);
+    for (let i = 0; i < h; i++) { out[i] = x[2 * i] * LIFT_K; out[h + i] = x[2 * i + 1] / LIFT_K; }
+    return out;
+  }
+  function wave2(p, inverse) {
+    const q = p.map(r => Float64Array.from(r)), sizes = [128, 64, 32, 16];
+    const rows = n => { for (let y = 0; y < n; y++) q[y].set(wave1(q[y].slice(0, n), inverse)); };
+    const cols = n => { for (let x = 0; x < n; x++) wave1(Float64Array.from({ length: n }, (_, y) => q[y][x]), inverse).forEach((v, y) => (q[y][x] = v)); };
+    (inverse ? sizes.reverse() : sizes).forEach(n => inverse ? (cols(n), rows(n)) : (rows(n), cols(n)));
+    return q;
+  }
+  // Keep the `count` largest weights, set the rest to 0.
+  function keepLargest(w, count) {
+    const out = plane();
+    w.flatMap((r, y) => Array.from(r, (v, x) => [Math.abs(v), y, x])).sort((a, b) => b[0] - a[0]).slice(0, count)
+      .forEach(([, y, x]) => (out[y][x] = w[y][x]));
+    return out;
+  }
+  function threeWays(img, count) {
+    const src = img.map(r => Float64Array.from(r, v => v - 128));
+    const finish = (w, undo, blocks) => {
+      const back = undo(keepLargest(w, count)).map(r => Array.from(r, v => clamp8(v + 128)));
+      const error = back.reduce((s, r, y) => s + r.reduce((t, v, x) => t + (v - img[y][x]) ** 2, 0), 0) / SIZE ** 2;
+      return { back, error: Math.sqrt(error), blocks };
+    };
+    const tiles = n => Array.from({ length: (SIZE / n) ** 2 }, (_, i) => [Math.floor(i / (SIZE / n)) * n, i % (SIZE / n) * n, n]);
+    const forward = blocks => { const w = plane(); blocks.forEach(([y, x, n]) => blockDct(src, w, y, x, n)); return w; };
+    const undoBlocks = blocks => w => { const p = plane(); blocks.forEach(([y, x, n]) => blockDct(w, p, y, x, n, true)); return p; };
+
+    // Variable blocks: split a block in four whenever that describes it better for the same budget.
+    // A weight costs min(v², t²): either its own loss if dropped, or a fixed price t² if kept.
+    const bySize = Object.fromEntries([4, 8, 16, 32, 64].map(n => [n, forward(tiles(n))]));
+    const choose = t2 => {
+      const split = (y, x, n) => {
+        let own = t2, kept = 0;
+        for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const e = bySize[n][y + a][x + b] ** 2; if (e > t2) { own += t2; kept++; } else own += e; }
+        if (n === 4) return { cost: own, kept, blocks: [[y, x, n]] };
+        const h = n / 2, parts = [[0, 0], [0, h], [h, 0], [h, h]].map(([a, b]) => split(y + a, x + b, h));
+        const cost = parts.reduce((s, p) => s + p.cost, 0);
+        return cost < own ? { cost, kept: parts.reduce((s, p) => s + p.kept, 0), blocks: parts.flatMap(p => p.blocks) } : { cost: own, kept, blocks: [[y, x, n]] };
+      };
+      const all = tiles(64).map(([y, x, n]) => split(y, x, n));
+      return { kept: all.reduce((s, p) => s + p.kept, 0), blocks: all.flatMap(p => p.blocks) };
+    };
+    let low = 0.1, high = 4000, best = null;
+    for (let i = 0; i < 18; i++) {
+      const t = Math.sqrt(low * high), got = choose(t * t);
+      if (got.kept > count) low = t; else { high = t; best = got; }
+    }
+    const fixed = tiles(8), fit = (best ?? choose(high ** 2)).blocks;
+    return {
+      jpeg: finish(forward(fixed), undoBlocks(fixed), fixed),
+      j2k: finish(wave2(src), w => wave2(w, true), []),
+      xl: finish(forward(fit), undoBlocks(fit), fit),
+    };
+  }
   // </core>
 
   const IMAGES = { photo: makeImage("photo"), graphic: makeImage("graphic"), noisy: makeImage("noisy") };
@@ -492,6 +583,44 @@ defineTerms({
       '<p class="jh-src"><span>' + m.std + "</span> · " + m.src.map(([t, u]) => '<a href="' + u + '" target="_blank" rel="noopener">' + esc(t) + "</a>").join(" · ") + "</p></article>";
   };
 
+  /* ---------- The main line and the side branches ---------- */
+  // A hill under a sun, cut up the way each standard does it.
+  function storyPicture(kind) {
+    const hill = "M0 74 Q30 56 60 68 T120 62 V120 H0 Z";
+    const scene = '<rect width="120" height="120" fill="#d5e6f3"/><circle cx="84" cy="34" r="15" fill="#f3cf63"/><path d="' + hill + '" fill="#7fa98c"/>';
+    const squares = list => list.map(([x, y, n]) => '<rect x="' + x + '" y="' + y + '" width="' + n + '" height="' + n + '" fill="none" stroke="#17282d" stroke-width=".9" opacity=".75"/>').join("");
+    const edges = (x, y, n) => '<g transform="translate(' + x + " " + y + ") scale(" + n / 120 + ')"><rect width="120" height="120" fill="#17282d"/><circle cx="84" cy="34" r="15" fill="none" stroke="#d3efa8" stroke-width="' + 180 / n + '"/><path d="M0 74 Q30 56 60 68 T120 62" fill="none" stroke="#d3efa8" stroke-width="' + 180 / n + '"/></g>';
+    let body = scene;
+    if (kind === "jpeg") body += squares(Array.from({ length: 64 }, (_, i) => [i % 8 * 15, Math.floor(i / 8) * 15, 15]));
+    if (kind === "j2k") body = '<g transform="scale(.25)">' + scene + "</g>" + [[30, 0, 30], [0, 30, 30], [30, 30, 30], [60, 0, 60], [0, 60, 60], [60, 60, 60]].map(a => edges(...a)).join("") +
+      squares([[0, 0, 30], [30, 0, 30], [0, 30, 30], [30, 30, 30], [60, 0, 60], [0, 60, 60], [60, 60, 60]]).replace(/#17282d/g, "#fcfdfb");
+    if (kind === "xl") body += squares([[0, 0, 60], [60, 0, 15], [75, 0, 15], [90, 0, 15], [105, 0, 15], [60, 15, 15], [75, 15, 15], [90, 15, 15], [105, 15, 15], [60, 30, 15], [75, 30, 15], [90, 30, 15], [105, 30, 15], [60, 45, 15], [75, 45, 15], [90, 45, 15], [105, 45, 15],
+      ...[0, 15, 30, 45, 60, 75, 90, 105].map(x => [x, 60, 15]), [0, 75, 15], [15, 75, 15], [30, 75, 15], [45, 75, 15], [60, 75, 15], [75, 75, 15], [90, 75, 15], [105, 75, 15], [0, 90, 30], [30, 90, 30], [60, 90, 30], [90, 90, 30]]);
+    return '<svg viewBox="0 0 120 120" aria-hidden="true">' + body + "</svg>";
+  }
+  const STORY = [
+    { kind: "jpeg", year: 1992, name: "JPEG", how: ["固定的小方块", "Fixed small squares"], lesson: "dct",
+      text: ["人眼不容易看出细小的波纹，所以波纹越细，取整越粗；颜色也只保留亮度四分之一的细节。", "Eyes miss faint, fine ripples, so the finer the wave, the more coarsely its weight is rounded. Color keeps only a quarter of the detail of brightness."],
+      more: ["大多数权重变成 0，一长串 0 几乎不占空间。一张 36 MB 的照片变成 2–3 MB，通常看不出差别。", "Most weights become 0, and a long run of zeros takes almost no space. A 36 MB photo becomes 2–3 MB and usually looks the same."] },
+    { kind: "j2k", year: 2000, name: "JPEG 2000", how: ["整张图，一层层拆", "The whole picture, layer by layer"], lesson: "wavelet",
+      text: ["小波把图拆成一张模糊的小图，加上几层细节。文件里先写最重要的部分，所以只读开头就是预览，一个文件能满足各种大小和质量。", "Wavelets split the picture into a small blurry copy plus layers of detail. The most important parts are written first, so the start of the file is already a preview, and one file serves every size and quality."],
+      more: ["另有一种只用整数的小波，可以做到无损。它主要用在数字影院和医学影像里。", "A second wavelet uses only whole numbers, which makes it lossless. The format is used mainly in digital cinema and medical imaging."] },
+    { kind: "xl", year: 2022, name: "JPEG XL", how: ["大小合适的方块 + 预测", "Squares that fit, plus prediction"], lesson: "prediction",
+      text: ["平坦的天空用大块（最大 256×256），边缘用小块。预测用在两处：方块的平均亮度，以及无损模式下的每个像素；猜的规则是针对每张图学出来的。", "Flat sky gets large squares (up to 256×256), edges get small ones. Prediction is used in two places: for the average brightness of the squares, and for every pixel in lossless mode, with guessing rules learned for each picture."],
+      more: ["它还能把旧 .jpg 重写得小约 20%，并能原样还原。小波只是其中一个可选工具（叫 Squeeze），主要用来做预览。", "It can also rewrite an old .jpg about 20% smaller and restore it exactly. Wavelets remain only as an optional tool (called Squeeze), mainly for previews."] },
+  ];
+  const storyCards = () => '<ol class="jh-story">' + STORY.map(m => '<li>' + storyPicture(m.kind) +
+    '<div><p class="jh-year">' + m.year + "</p><h3>" + m.name + '</h3><p class="jh-how">' + pick(m.how) + "</p><p>" + pick(m.text) + "</p><p>" + pick(m.more) + "</p>" +
+    '<a class="text-link" href="#learn/' + m.lesson + '">' + pick(moduleById(m.lesson).title) + " →</a></div></li>").join("") + "</ol>";
+  const BRANCHES = [
+    [["一个像素都不能变，还要快", "Never change a pixel, and be fast"], "JPEG-LS · 1998", ["不做变换，直接用邻居猜每个像素", "No transform: guess each pixel from its neighbors"]],
+    [["保留强光和暗部的细节，计算又要轻", "Keep detail in bright light and deep shadow, cheaply"], "JPEG XR · 2009", ["小方块变换，每个像素可以存更多级亮度", "A small-block transform that stores many more brightness levels"]],
+    [["加新功能，旧软件照样能打开", "Add features, yet still open in old software"], "JPEG XT · 2016", ["在普通 JPEG 里藏一层额外数据", "Hide an extra layer inside a normal JPEG"]],
+    [["直播视频，几乎零延迟", "Live video with almost no delay"], "JPEG XS · 2019", ["很简单的小波，每次只处理几行", "A very simple wavelet, a few lines at a time"]],
+    [["让 .jpg 更小，但格式不变", "Smaller .jpg files, same format"], "mozjpeg · Guetzli · jpegli", ["只让编码器更聪明，解码器不用改", "Only the encoder gets smarter; decoders stay the same"]],
+    [["不再靠人来设计图样", "Stop designing the patterns by hand"], "JPEG AI · 2025", ["神经网络从大量照片里学出变换", "Neural networks learn the transform from many photos"]],
+  ];
+
   // Overview strip: one row per lane, dots placed by year (1974 sits before an axis break).
   function strip() {
     const W = 760, left = 150, right = 14, x0 = left + 34, laneH = 30, top = 22;
@@ -528,6 +657,19 @@ defineTerms({
   }
 
   const STYLE = `<style>
+    .jh-story { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
+    .jh-branches td { font-family: inherit; font-size: 14.5px; }
+    .lesson .jh-story li, .lesson .jh-story li + li { margin: 0; }
+    .jh-story li { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--white); padding: 12px; font-size: 14.5px; line-height: 1.5; }
+    .jh-story li + li::before { content: "→"; position: absolute; left: -22px; top: 80px; font-size: 18px; color: var(--muted); }
+    .jh-story svg { display: block; width: 100%; max-width: 190px; margin: 0 auto 10px; border-radius: 6px; }
+    .jh-story h3 { margin: 0; font-size: 18px; }
+    .jh-story p { margin: 6px 0 0; } .jh-story .jh-year { margin: 0; }
+    .jh-story .jh-how { font-weight: 700; color: var(--green); margin-top: 2px; }
+    .jh-story li > div > .text-link { display: inline-block; margin-top: 8px; }
+    .jh-more { margin: 14px 0; border: 1px solid var(--line); border-radius: 9px; background: var(--white); padding: 0 14px; }
+    .jh-more > summary { cursor: pointer; padding: 11px 0; font-weight: 700; color: var(--green); }
+    .jh-more[open] { padding-bottom: 14px; }
     .jh-strip { width: 100%; height: auto; display: block; margin: 6px 0 4px; }
     .jh-lane-label, .jh-tick { font-size: 11px; fill: var(--muted); }
     .jh-dot { cursor: pointer; }
@@ -557,7 +699,10 @@ defineTerms({
     .jh-canvases { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
     .jh-canvases figure { margin: 0; }
     .jh-canvases canvas { image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; display: block; width: 160px; height: 160px; }
-    .jh-canvases figcaption { font-size: 12px; color: var(--muted); margin-top: 3px; max-width: 160px; }
+        .jh-canvases figcaption { font-size: 12px; color: var(--muted); margin-top: 3px; max-width: 160px; }
+    .jh-canvases.jh-wide { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .jh-canvases.jh-wide canvas { width: 100%; height: auto; }
+    .jh-canvases.jh-wide figcaption { font-size: 13px; color: var(--ink); max-width: none; }
     .jh-board { margin: 8px 0; font-size: 14px; }
     .jh-board .jh-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 76px; gap: 10px; align-items: center; margin: 6px 0; }
     .jh-board .jh-track { min-width: 0; }
@@ -567,12 +712,18 @@ defineTerms({
     .jh-board small { display: block; color: var(--muted); font-size: 12px; }
     .jh-switches { display: flex; flex-wrap: wrap; gap: 6px 14px; }
     .jh-switches label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+    @media (max-width: 760px) {
+      .jh-story { grid-template-columns: 1fr; }
+      .jh-story li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
+      .jh-story li + li::before { content: "↓"; left: 50%; top: -24px; }
+    }
     @media (max-width: 560px) {
       .jh-cards { grid-template-columns: 1fr; }
       .jh-canvases canvas { width: 140px; height: 140px; }
       .jh-board .jh-row { grid-template-columns: 116px minmax(0, 1fr) 64px; gap: 6px; }
       .jh-canvases canvas { width: 120px; height: 120px; }
       .jh-canvases figcaption { max-width: 120px; }
+      .jh-canvases.jh-wide { grid-template-columns: 1fr 1fr; }
     }
   </style>`;
 
@@ -583,10 +734,10 @@ defineTerms({
     part: "lossy",
     order: 5,
     track: "transform",
-    title: ["JPEG 的历史，以及它何时能无损", "JPEG through history, and when it can be lossless"],
+    title: ["JPEG 家族：一条主线和几条支线", "The JPEG family: one main line and its branches"],
     summary: [
-      "从 1974 年的 DCT 到 2025 年的 JPEG AI：每一代解决了上一代的什么问题，以及 JPEG 家族里哪些成员、用什么办法做到逐像素无损。",
-      "From the 1974 DCT to 2025's JPEG AI: what each generation fixed in the one before, and which members of the JPEG family are exactly lossless, and how.",
+      "JPEG → JPEG 2000 → JPEG XL：三种描述画面空间结构的办法。其他成员目标不同，所以走了别的路。",
+      "JPEG → JPEG 2000 → JPEG XL: three ways to describe the structure of a picture. The other members had different goals, so they took different routes.",
     ],
     needs: ["dct", "quantization", "prediction", "wavelet", "nearlossless"],
     milestones: ["dct", "jpeg", "jpeg-ls", "jpeg-2000", "jpeg-xr", "jpeg-xl", "jpeg-ai"],
@@ -597,10 +748,39 @@ defineTerms({
         ["lossy", L("有损标准", "Lossy standards")], ["encoder", L("更好的编码器", "Better encoders")], ["org", L("人与软件", "People and software")],
       ];
       return {
+        tldr: L(
+          "照片大部分是平滑的区域，加上少量边缘，所以只要图样选得合适，大多数数字都会接近 0，可以丢掉。图样越贴合画面，文件就越小；JPEG 家族的主线，就是在找更贴合的图样。<b>JPEG</b>（1992）把图切成固定的 8×8 方块，每块写成几种波纹的混合（DCT），速度快；但每块只管自己，压得狠时方块的边界就会露出来。<b>JPEG 2000</b> 因此把 DCT 换成小波（DWT），一次描述整张图，从大的形状到细小的边缘；但它计算更重，没能在网页上取代 JPEG。<b>JPEG XL</b>（2022）又回到 DCT，这次让方块大小跟着内容变化，并先用邻居猜一部分数值，只存猜错的部分。其余成员目标不同，所以走了别的路：JPEG-LS 保证一个像素都不变，JPEG XS 让直播视频几乎没有延迟，JPEG AI 从大量照片里学出图样。",
+          "A photo is mostly smooth areas with a few edges, so if you describe it with the right patterns, most of the numbers come out near 0 and can be dropped. The better the patterns fit, the smaller the file, and the main line of the JPEG family is a search for a better fit. <b>JPEG</b> (1992) cuts the picture into fixed 8×8 squares and writes each one as a mix of waves (the DCT). This is fast, but each square stands alone, so the borders show when you compress hard. <b>JPEG 2000</b> therefore replaces the DCT with wavelets (the DWT), which describe the whole picture at once, from large shapes to fine edges, but it was heavier to compute and never replaced JPEG on the web. <b>JPEG XL</b> (2022) returns to the DCT, now with squares that change size to fit the content, and guesses some values from their neighbors so that only the misses are stored. The other members had different goals, so they took different routes: JPEG-LS keeps every pixel exact, JPEG XS adds almost no delay to live video, and JPEG AI learns its patterns from photos."),
+
         idea: `${STYLE}
+          <p>${L("主线的三步。绿字是关键变化，下面是必要的细节。", "The three steps on the main line. The green line is the key change; the details follow.")}</p>
+          ${storyCards()}
+
+          <h3>${L("支线：目标不同，做法就不同", "Side branches: different goals, different methods")}</h3>
+          <div class="jh-branches">${table([L("想做到什么", "The goal"), L("标准", "Standard"), L("做法", "The approach")], BRANCHES.map(([goal, name, how]) => [pick(goal), "<b>" + name + "</b>", pick(how)]))}</div>
+
+          <h3>${L("JPEG 什么时候能无损？", "When can JPEG be lossless?")}</h3>
           <p>${L(
-            "“JPEG”是一个委员会的名字：联合图像专家组。平时用的 .jpg 是它 1992 年的第一个标准。之后的每个标准，都是为了做到前面做不到的事。",
-            "“JPEG” is the name of a committee, the Joint Photographic Experts Group. The everyday .jpg is its first standard, from 1992. Each later standard set out to do something the earlier ones couldn't.")}</p>
+            `${term("lossless", "无损")}指每个像素都原样还原。简短回答：<b>平时的 .jpg 从来不是无损的，质量 100 也不是</b>，因为过程中有取整。但从 1992 年起，标准里一直另有一条无损的路。`,
+            `${term("lossless", "Lossless")} means every pixel comes back exactly. Short answer: <b>the everyday .jpg never is, not even at quality 100</b>, because the process rounds numbers. But since 1992 there has always been a separate lossless route.`)}</p>
+          ${note("key", "<p>" + L(
+            "无损的条件只有一个：<b>每一步都能精确撤销</b>。用邻居猜像素（1992、1998）可以：解码器做同样的猜测，再加回存下的误差。变换只用整数运算时也可以（2000、2009）。或者先发有损图，再补上精确差值（1992 分层、2016）。",
+            "Lossless needs just one thing: <b>every step can be undone exactly</b>. Guessing pixels from neighbors (1992, 1998) qualifies: the decoder makes the same guess and adds back the stored error. So do transforms built from whole-number steps (2000, 2009). Or send a lossy image plus the exact difference (1992 hierarchical, 2016).") + "</p>")}
+          <details class="jh-more"><summary>${L("细节：每个标准能不能无损", "Details: which standards can be lossless")}</summary>
+          ${table([L("年份", "Year"), L("标准 / 模式", "Standard / mode"), L("无损？", "Lossless?"), L("怎么做到（或为什么不行）", "How (or why not)")], [
+            ["1992", L("JPEG 常规模式（平时的 .jpg）", "JPEG, normal mode (the everyday .jpg)"), no(L("否", "No")), L("颜色换算、波纹权重、还原像素都要取整，取整无法撤销", "colors, wave weights and pixels all get rounded, and rounding can't be undone")],
+            ["1992", L("JPEG 无损模式", "JPEG lossless mode"), yes(L("是", "Yes")), L("用邻居猜每个像素，存下精确的猜错量", "guess each pixel from its neighbors, store the exact error")],
+            ["1992", L("JPEG 分层模式", "JPEG hierarchical mode"), yes(L("可选", "Optional")), L("先发有损的图，最后补上和原图的精确差值", "send a lossy image, then the exact difference")],
+            ["1998", "JPEG-LS", yes(L("是", "Yes")), L("更会猜：看边缘，并按邻域类型分别统计", "better guesses: edge-aware, with statistics per kind of neighborhood")],
+            ["2000", "JPEG 2000", yes(L("是", "Yes")), L("只用整数运算的小波，每一步都能精确撤销", "a wavelet built from whole-number steps that undo exactly")],
+            ["2009", "JPEG XR", yes(L("是", "Yes")), L("只用整数运算的块变换", "a block transform built from whole-number steps")],
+            ["2016", "JPEG XT", yes(L("是", "Yes")), L("普通 JPEG + 藏起来的精确差值", "normal JPEG + a hidden exact difference")],
+            ["2019 / 2022", "JPEG XS", L("2019 版否，2022 版起" + yes("是"), "2019: no; from 2022: " + yes("yes")), L("新版加入无损设置", "later editions added a lossless setting")],
+            ["2022", "JPEG XL", yes(L("是", "Yes")), L("按图学出的猜法；还能把旧 JPEG 无损重写", "guesses learned for each image; can also repack old JPEGs exactly")],
+            ["2025", "JPEG AI", no(L("否", "No")), L("神经网络只做有损", "neural networks, lossy only")],
+          ])}
+          </details>
+          <details class="jh-more"><summary>${L(`细节：完整时间线，${MILESTONES.length} 个里程碑`, `Details: the full timeline, ${MILESTONES.length} milestones`)}</summary>
           <div class="jh-numbers"><h4>${L("怎么读这些数字", "How to read the numbers")}</h4>
             <p>${L(
             "<b>每像素比特数</b> = 文件大小 ÷ 像素个数。不压缩的彩色照片是 24，一张 1200 万像素的照片就是 36 MB；压到每像素 2 比特，就只有 3 MB。",
@@ -619,30 +799,41 @@ defineTerms({
             ${filters.map(([k, label], i) => '<button type="button" data-jh-filter="' + k + '" aria-pressed="' + (i === 0) + '">' + label + "</button>").join("")}
           </div>
           <div class="jh-cards">${MILESTONES.map(card).join("")}</div>
-
-          <h3>${L("JPEG 什么时候能无损？", "When can JPEG be lossless?")}</h3>
-          <p>${L(
-            `${term("lossless", "无损")}指每个像素都原样还原。简短回答：<b>平时的 .jpg 从来不是无损的，质量 100 也不是</b>，因为过程中有取整。但从 1992 年起，标准里一直另有一条无损的路。`,
-            `${term("lossless", "Lossless")} means every pixel comes back exactly. Short answer: <b>the everyday .jpg never is, not even at quality 100</b>, because the process rounds numbers. But since 1992 there has always been a separate lossless route.`)}</p>
-          ${table([L("年份", "Year"), L("标准 / 模式", "Standard / mode"), L("无损？", "Lossless?"), L("怎么做到（或为什么不行）", "How (or why not)")], [
-            ["1992", L("JPEG 常规模式（平时的 .jpg）", "JPEG, normal mode (the everyday .jpg)"), no(L("否", "No")), L("颜色换算、波纹权重、还原像素都要取整，取整无法撤销", "colors, wave weights and pixels all get rounded, and rounding can't be undone")],
-            ["1992", L("JPEG 无损模式", "JPEG lossless mode"), yes(L("是", "Yes")), L("用邻居猜每个像素，存下精确的猜错量", "guess each pixel from its neighbors, store the exact error")],
-            ["1992", L("JPEG 分层模式", "JPEG hierarchical mode"), yes(L("可选", "Optional")), L("先发有损的图，最后补上和原图的精确差值", "send a lossy image, then the exact difference")],
-            ["1998", "JPEG-LS", yes(L("是", "Yes")), L("更会猜：看边缘，并按邻域类型分别统计", "better guesses: edge-aware, with statistics per kind of neighborhood")],
-            ["2000", "JPEG 2000", yes(L("是", "Yes")), L("只用整数运算的小波，每一步都能精确撤销", "a wavelet built from whole-number steps that undo exactly")],
-            ["2009", "JPEG XR", yes(L("是", "Yes")), L("只用整数运算的块变换", "a block transform built from whole-number steps")],
-            ["2016", "JPEG XT", yes(L("是", "Yes")), L("普通 JPEG + 藏起来的精确差值", "normal JPEG + a hidden exact difference")],
-            ["2019 / 2022", "JPEG XS", L("2019 版否，2022 版起" + yes("是"), "2019: no; from 2022: " + yes("yes")), L("新版加入无损设置", "later editions added a lossless setting")],
-            ["2022", "JPEG XL", yes(L("是", "Yes")), L("按图学出的猜法；还能把旧 JPEG 无损重写", "guesses learned for each image; can also repack old JPEGs exactly")],
-            ["2025", "JPEG AI", no(L("否", "No")), L("神经网络只做有损", "neural networks, lossy only")],
-          ])}
-          ${note("key", "<p>" + L(
-            "无损的条件只有一个：<b>每一步都能精确撤销</b>。用邻居猜像素（1992、1998）可以：解码器做同样的猜测，再加回存下的误差。变换只用整数运算时也可以（2000、2009）。或者先发有损图，再补上精确差值（1992 分层、2016）。",
-            "Lossless needs just one thing: <b>every step can be undone exactly</b>. Guessing pixels from neighbors (1992, 1998) qualifies: the decoder makes the same guess and adds back the stored error. So do transforms built from whole-number steps (2000, 2009). Or send a lossy image plus the exact difference (1992 hierarchical, 2016).") + "</p>")}`,
+          </details>`,
 
         play: `
+          <div class="toy" data-jh-main>
+            <h3>${L("实验 1：同样的预算，三种描述", "Experiment 1: same budget, three descriptions")}</h3>
+            ${guide({
+              shows: L("同一张图用三代各自的变换改写，只留下最大的那几个数字（三种方法留的一样多），再画回来。细线是方块的边界。",
+                "One picture is rewritten with each generation's transform. Only the largest few numbers are kept, equally many for all three, and the picture is rebuilt from them. Thin lines show the squares."),
+              tries: [
+                { do: L("先看默认：只留 2% 的数字。", "Start with the default: keep only 2% of the numbers."),
+                  see: L("JPEG 露出方块，平均误差 5.0。JPEG 2000 没有方块，误差 2.8。JPEG XL 在天空用大块、在边缘用小块，误差 2.9：方块大小合适，就能追上小波。",
+                    "JPEG shows its squares, with a typical error of 5.0. JPEG 2000 has no squares: 2.8. JPEG XL uses large squares in the sky and small ones at edges: 2.9. Once the squares fit, they catch up with wavelets.") },
+                { do: L("换成“图形”。", "Switch to “Graphic”."), set: { target: "[data-jh-main-img]", value: "graphic" },
+                  see: L("锐利的边缘对谁都难，但 JPEG XL 领先最多：它把小方块都放到了文字和边框上。", "Sharp edges are hard for everyone, but JPEG XL is clearly ahead: it puts its small squares right on the text and borders.") },
+                { do: L("把数字加到 10%。", "Raise the budget to 10%."), set: { target: "[data-jh-main-keep]", value: "10" },
+                  see: L("现在小波反而最差：8.5，JPEG 是 6.9，JPEG XL 是 2.7。小波适合平滑的照片，不适合文字和图形。没有哪种变换永远最好。",
+                    "Now wavelets do worst: 8.5, against 6.9 for JPEG and 2.7 for JPEG XL. Wavelets suit smooth photos, not text and graphics. No transform is always best.") },
+              ],
+              reassure: L("这里只比较变换，是为本页写的简化版，没有包括预测和最后的写文件步骤。", "This compares only the transforms, in simplified versions written for this page. Prediction and the final file-writing steps are left out."),
+            })}
+            <div class="toy-row">
+              <label><span>${L("测试图", "Test image")}</span><select data-jh-main-img>
+                <option value="photo">${L("照片", "Photo")}</option><option value="graphic">${L("图形", "Graphic")}</option></select></label>
+              <label><span>${L("保留多少数字", "Numbers kept")} <output></output></span><input type="range" min="1" max="10" value="2" data-jh-main-keep></label>
+              <label><input type="checkbox" checked data-jh-main-grid> ${L("显示方块", "Show the squares")}</label>
+            </div>
+            <div class="jh-canvases jh-wide" data-jh-main-out>
+              <figure><canvas width="128" height="128"></canvas><figcaption>${L("原图", "Original")}</figcaption></figure>
+              ${STORY.map(m => '<figure><canvas width="384" height="384" data-way="' + m.kind + '"></canvas><figcaption></figcaption></figure>').join("")}
+            </div>
+            <p class="explain" data-jh-main-explain aria-live="polite"></p>
+          </div>
+
           <div class="toy" data-jh-q100>
-            <h3>${L("实验 1：质量 100 是无损吗？", "Experiment 1: is quality 100 lossless?")}</h3>
+            <h3>${L("实验 2：质量 100 是无损吗？", "Experiment 2: is quality 100 lossless?")}</h3>
             ${guide({
               shows: L(
             "一小块彩色图（蓝天前的红球）走一遍 JPEG 再解码回来。滑块控制取整有多粗（100 最细）；三个开关分别控制三个会丢信息的步骤。误差图里只要有一格不是黑的，就不是无损。",
@@ -682,8 +873,9 @@ defineTerms({
             <p class="explain" data-jh-q100-explain></p>
           </div>
 
+          <details class="jh-more"><summary>${L("细节：四代无损方法的比较和代码", "Details: four generations of lossless coding, compared, with code")}</summary>
           <div class="toy" data-jh-board>
-            <h3>${L("实验 2：同一张图，四代无损方法", "Experiment 2: one image, four generations of lossless coding")}</h3>
+            <h3>${L("同一张图，四代无损方法", "One image, four generations of lossless coding")}</h3>
             ${guide({
               shows: L(
             "同一张 128×128 灰度图，用每一代无损方法的核心想法来压。柱子越短越省（原图每像素 8 比特）。这些是本页写的简化版，只看趋势。",
@@ -727,10 +919,7 @@ defineTerms({
             ${note("example", "<p>" + L(
             "真实成绩（JPEG-LS 设计者 2000 年的论文，17 张标准测试图，原图每个值 8 比特）：1992 无损模式 4.08 比特，JPEG-LS 3.19 比特。和这里的趋势一样：最大的一跳在最前面。",
             "Real results (the JPEG-LS designers' 2000 paper, 17 standard test images, raw = 8 bits per value): 1992 lossless mode 4.08 bits, JPEG-LS 3.19. Same trend as here: the biggest jump came first.") + "</p>")}
-          </div>`,
-
-        buildTitle: L("代码：两代无损 JPEG 的核心循环", "Code: the core loops of two generations of lossless JPEG"),
-        build: `
+          </div>
           <p>${L(
             "1992 无损模式：用邻居猜每个像素，只存猜错量。小的猜错量最常见，所以给它们最短的码。",
             "The 1992 lossless mode: guess each pixel from its neighbors and store only the error. Small errors are the most common, so they get the shortest codes.")}</p>
@@ -756,20 +945,21 @@ defineTerms({
           ], { title: L("1998 · JPEG-LS（核心）", "1998 · JPEG-LS (core)") })}
           <p>${L(
             "JPEG XL 重写旧 JPEG 时不碰画面：把文件里存的数字原样取出，换更紧凑的写法，小约 20%，还能还原出原文件。",
-            "JPEG XL's repacking of old JPEGs never touches the picture: it takes the stored numbers as they are and writes them more compactly, about 20% smaller, and can rebuild the original file.")}</p>`,
+            "JPEG XL's repacking of old JPEGs never touches the picture: it takes the stored numbers as they are and writes them more compactly, about 20% smaller, and can rebuild the original file.")}</p>
+          </details>`,
 
         remember: [
-          L("JPEG 是委员会；1992 年的 .jpg 只是第一个标准。", "JPEG is a committee; the 1992 .jpg is only its first standard."),
-          L("常规 JPEG 即使质量 100 也不是无损：颜色、波纹权重、还原的像素都要取整，通常颜色还只存四分之一。", "Normal JPEG is not lossless even at quality 100: colors, wave weights and rebuilt pixels are all rounded, and color is usually kept at a quarter of the detail."),
-          L("无损需要整数上可精确撤销的步骤：预测（1992、1998）、整数小波 / 整数块变换（2000、2009）、或底图 + 残差（1992 分层、2016 XT）。", "Lossless needs steps that undo exactly on integers: prediction (1992, 1998), integer wavelets or block transforms (2000, 2009), or base image + residual (1992 hierarchical, 2016 XT)."),
-          L(
-            "无损上最大的一跳是 1992 → 1998（小约 22%）；之后的进步主要是新功能：截短即预览、更高精度、兼容旧软件、重写旧 JPEG。",
-            "The biggest lossless jump was 1992 → 1998 (about 22% smaller); later progress was mostly new abilities: previews from the same file, higher precision, compatibility with old software, repacking old JPEGs."),
-          L(
-            "标准只规定怎么读文件，所以更聪明的编码器（mozjpeg、Guetzli、jpegli）能让 .jpg 更小，而所有看图软件照样能打开。",
-            "A standard only fixes how to read a file, so smarter encoders (mozjpeg, Guetzli, jpegli) made .jpg files smaller without breaking any viewer."),
+          L("主线看最上面那一段就够了：固定的方块 → 整张图 → 大小合适的方块，再加预测。", "For the main line, reread the TL;DR at the top: fixed squares → the whole picture → squares that fit, plus prediction."),
+          L("没有哪种变换永远最好：小波适合平滑的照片，大小合适的 DCT 方块更适合文字和图形。", "No transform is always best: wavelets suit smooth photos, while DCT squares that fit do better on text and graphics."),
+          L("平时的 .jpg 即使质量 100 也不是无损：过程中有取整。无损需要每一步都能精确撤销。", "The everyday .jpg is not lossless even at quality 100, because numbers get rounded on the way. Lossless needs every step to undo exactly."),
         ],
         check: [
+          {
+            q: L("JPEG XL 的有损模式主要用哪种变换？", "Which transform does JPEG XL's lossy mode mainly use?"),
+            options: [L("和 JPEG 2000 一样的小波", "Wavelets, like JPEG 2000"), L("DCT，但方块大小可变", "The DCT, with squares of varying size"), L("固定 8×8 的 DCT", "The DCT on fixed 8×8 squares")],
+            answer: 1,
+            why: L("它回到了 DCT，方块跟着内容变大变小。小波在它里面只是可选工具。", "It went back to the DCT, with squares that grow or shrink to fit the content. Wavelets are only an optional tool in it."),
+          },
           {
             q: L("用看图软件把照片存成质量 100 的 JPEG，它是无损的吗？", "You save a photo as a quality-100 JPEG in an image editor. Is it lossless?"),
             options: [L("是，质量 100 就是无损", "Yes, quality 100 means lossless"), L("否，取整和色度抽样仍会改变像素", "No, rounding and chroma subsampling still change pixels"), L("取决于图片大小", "It depends on the image size")],
@@ -793,12 +983,6 @@ defineTerms({
             options: [L("相机拍下的原始像素", "The camera's original pixels"), L("和原来那个 .jpg 一字节不差的文件", "A file identical, byte for byte, to the original .jpg"), L("一张质量略低的 JPEG", "A slightly lower-quality JPEG")],
             answer: 1,
             why: L("转码保留的是旧 JPEG 的整数系数，所以能还原那个文件；当初 JPEG 有损压缩丢掉的信息早就没了。", "Transcoding keeps the old JPEG's integer coefficients, so it can rebuild that file; whatever the original lossy JPEG threw away is long gone."),
-          },
-          {
-            q: L("实验 2 里，为什么“噪声”图上四代方法几乎一样？", "In Experiment 2, why do all four generations score about the same on the “Noisy” image?"),
-            options: [L("代码有错", "A bug"), L("噪声无法从邻居猜出，它的熵是谁都省不掉的底线", "Noise cannot be guessed from neighbors; its entropy is a floor no method can get under"), L("噪声图更小", "The noisy image is smaller")],
-            answer: 1,
-            why: L("预测和上下文只能去掉可预测的部分；随机噪声的信息量必须原样付费。", "Prediction and contexts can only remove what is predictable; the information in random noise has to be paid for in full."),
           },
         ],
       };
@@ -833,7 +1017,33 @@ defineTerms({
       };
       const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
 
-      // Experiment 1.
+      // The main line: same budget, three transforms.
+      const main3 = root.querySelector("[data-jh-main]");
+      const img3 = main3.querySelector("[data-jh-main-img]"), keep3 = main3.querySelector("[data-jh-main-keep]"), grid3 = main3.querySelector("[data-jh-main-grid]");
+      const drawMain = () => {
+        const img = IMAGES[img3.value], percent = Number(keep3.value), count = Math.round(SIZE * SIZE * percent / 100);
+        const ways = threeWays(img, count);
+        keep3.closest("label").querySelector("output").textContent = percent + "%";
+        paint(main3.querySelector("canvas"), SIZE, SIZE, (y, x) => [img[y][x], img[y][x], img[y][x]]);
+        STORY.forEach(m => {
+          const canvas = main3.querySelector('[data-way="' + m.kind + '"]'), way = ways[m.kind];
+          paint(canvas, SIZE * 3, SIZE * 3, (y, x) => { const v = way.back[Math.floor(y / 3)][Math.floor(x / 3)]; return [v, v, v]; });
+          if (grid3.checked) {
+            const context = canvas.getContext("2d");
+            context.strokeStyle = "rgba(70,190,120,.55)";
+            way.blocks.forEach(([y, x, n]) => context.strokeRect(x * 3 + .5, y * 3 + .5, n * 3, n * 3));
+          }
+          canvas.nextElementSibling.innerHTML = "<b>" + m.name + "</b><br>" + pick(m.how).split(/ \+|, plus/)[0] + "<br>" + L("平均误差 ", "typical error ") + way.error.toFixed(1);
+        });
+        main3.querySelector("[data-jh-main-explain]").textContent = L(
+          "每种方法都只留 " + SIZE * SIZE + " 个数字里的 " + count + " 个。平均误差按 0–255 的亮度算，越小越像原图。",
+          "Each method keeps " + count + " of " + (SIZE * SIZE).toLocaleString("en") + " numbers. The typical error is on the 0–255 brightness scale; smaller means closer to the original.");
+      };
+      [img3, keep3, grid3].forEach(el => el.addEventListener("input", drawMain));
+      img3.addEventListener("change", drawMain);
+      drawMain();
+
+      // Is quality 100 lossless?
       const q = root.querySelector("[data-jh-q100]");
       const quality = q.querySelector("[data-jh-quality]");
       const color = q.querySelector("[data-jh-color]"), sub = q.querySelector("[data-jh-sub]"), dctBox = q.querySelector("[data-jh-dct]");
@@ -866,7 +1076,7 @@ defineTerms({
       [color, sub, dctBox].forEach(el => el.addEventListener("change", drawQ));
       drawQ();
 
-      // Experiment 2.
+      // Four generations of lossless coding.
       const b = root.querySelector("[data-jh-board]");
       const imgSel = b.querySelector("[data-jh-img]"), pred = b.querySelector("[data-jh-pred]");
       const NAMES92 = ["", "A", "B", "C", "A+B−C", "A+(B−C)/2", "B+(A−C)/2", "(A+B)/2"];

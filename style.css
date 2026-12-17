@@ -166,6 +166,9 @@ html[lang="zh-CN"] .path-part h3 { letter-spacing: .02em; }
 .lesson { width: min(calc(100% - 64px), 880px); margin: auto; padding-block: 30px 56px; }
 .lesson h1 { margin-top: 6px; font-size: clamp(2.1rem, 5.4vw, 3.8rem); line-height: 1.1; letter-spacing: -.05em; }
 .lesson .lead { margin-top: 14px; color: var(--muted); font-size: 1.17rem; max-width: 44rem; }
+.tldr { margin: 16px 0 0; padding: 14px 18px 16px; max-width: 46rem; border-radius: 10px; background: var(--white); border: 1px solid var(--line); border-top: 4px solid var(--green); }
+.tldr > strong { font-size: .8rem; letter-spacing: .05em; color: var(--green); }
+.tldr > p { margin-top: 4px; font-size: 1.06rem; line-height: 1.7; }
 .needs { margin-top: 12px; font-size: .94rem; color: var(--muted); }
 .lesson-section { margin-top: 42px; }
 .lesson-section > h2 { display: flex; align-items: baseline; gap: 11px; font-size: 1.5rem; letter-spacing: -.025em; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }

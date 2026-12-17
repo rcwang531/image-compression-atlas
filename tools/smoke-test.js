@@ -26,7 +26,7 @@ for (const module of context.__modules) {
     try {
       // Link lessons exactly as learn-pages.js does before showing the page.
       const content = module.render();
-      for (const key of ["idea", "play", "build"]) content[key] = context.linkLessons(content[key], module.id);
+      for (const key of ["tldr", "idea", "play", "build"]) content[key] = context.linkLessons(content[key], module.id);
       if (content.remember) content.remember = content.remember.map(point => context.linkLessons(point, module.id));
       if (content.check) content.check = content.check.map(q => ({ ...q, why: context.linkLessons(q.why, module.id), hint: q.hint && context.linkLessons(q.hint, module.id) }));
       const html = JSON.stringify(content);

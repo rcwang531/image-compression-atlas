@@ -63,7 +63,7 @@ function showModule(module) {
   }
   const content = module.render();
   // Each section links its own first mention of every other lesson's topic.
-  for (const key of ["idea", "play", "build"]) content[key] = linkLessons(content[key], module.id);
+  for (const key of ["tldr", "idea", "play", "build"]) content[key] = linkLessons(content[key], module.id);
   if (content.remember) content.remember = content.remember.map(point => linkLessons(point, module.id));
   if (content.check) content.check = content.check.map(q => ({ ...q, why: linkLessons(q.why, module.id), hint: q.hint && linkLessons(q.hint, module.id) }));
 
@@ -89,7 +89,9 @@ function showModule(module) {
         <span class="chip">${pick(parts[module.part])}</span>
       </div>
       <h1>${pick(module.title)}</h1>
-      <p class="lead">${pick(module.summary)}</p>
+      ${content.tldr
+        ? '<section class="tldr" aria-label="' + L("一分钟读完", "One-minute summary") + '"><strong>' + L("一分钟读完", "TL;DR") + "</strong><p>" + content.tldr + "</p></section>"
+        : '<p class="lead">' + pick(module.summary) + "</p>"}
       ${needs.length ? '<p class="needs">' + L("建议先读：", "Read first: ") + needs.map(m =>
         '<a class="text-link" href="' + learnLink(m.id) + '">' + String(moduleNumber(m)).padStart(2, "0") + " · " + pick(m.title) + "</a>").join(L("、", ", ")) + "</p>" : ""}
       ${section(num(), L("直觉", "Intuition"), content.idea, "idea")}
