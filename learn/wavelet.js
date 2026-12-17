@@ -241,6 +241,10 @@ defineTerms({
       "反复把信号拆成“平均”和“细节”，得到从粗到细的层级；用 lifting 实现时，整数也能精确还原。",
       "Repeatedly split a signal into averages and details to get a coarse-to-fine hierarchy; built with lifting, it maps integers to integers and inverts exactly.",
     ],
+    tldr: [
+      "一幅画面里既有大的形状，也有小的细节，小波把两者分开。把相邻的像素两两配对，每一对换成它们的平均和差：所有的平均合起来是一张一半大小的图，差就是还原时需要的细节。相邻像素很像，所以差很小，存起来便宜。对平均再做同样的事，一遍又一遍，最后得到一张很小的图，加上从粗到细的几层细节，于是文件可以先显示模糊的预览，再随着数据到来逐渐变清晰。在 DCT 里，一条边缘会影响整个方块；在这里，它只改变旁边的几个细节。如果用一种叫 lifting 的小步骤来计算，每一步只加上解码器也能算出来的数，反过来减掉就行，所以全程只用整数，并且能精确还原。因此同一个想法既能做有损，也能做无损，JPEG 2000 就是这样。",
+      "A picture has large shapes and small details, and wavelets separate the two. Take neighboring pixels in pairs and replace each pair with its average and its difference. The averages together form a half-size copy of the picture, and the differences are the details needed to get the original back. Neighbors are alike, so the differences are small and cheap to store. Do the same to the averages, again and again, and you end up with a tiny picture plus layers of detail from coarse to fine, so a file can show a blurry preview first and sharpen it as more data arrives. In the DCT an edge affects a whole block; here it changes only the few details next to it. When the work is done in small steps called lifting, each step adds something the decoder can also compute and subtract again, so it needs only whole numbers and can be undone exactly. The same idea therefore serves both lossy and lossless coding, as in JPEG 2000.",
+    ],
     needs: ["dct", "prediction"],
     milestones: ["mallat", "ezw", "lifting", "jpeg-2000", "idf", "iwave"],
 

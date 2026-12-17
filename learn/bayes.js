@@ -68,6 +68,10 @@ defineTerms({
       "对一个看不见的量 z，看到数据之前它取各个值的概率叫先验，看到之后叫后验；从先验到后验只需要“数票”：先验乘似然，再归一化。",
       "For a hidden quantity z, how probable each of its values is before seeing the data is the prior; after seeing it, the posterior. Getting from one to the other is just counting tickets: prior times likelihood, then normalize.",
     ],
+    tldr: [
+      "有些压缩模型用一个看不见的东西来解释图像，比如它是用两种画风中的哪一种画的。我们看不到画风，但可以判断每种画风有多大可能。看图之前的判断叫先验，看图之后的判断叫后验，连接两者的是似然：如果是某种画风，画出这张图的可能性有多大。更新判断就像数彩票：先按先验给每种画风发彩票，再按似然在彩票上写图像，然后把和眼前这张图不符的彩票全部扔掉，剩下的彩票里每种画风占的比例就是后验。剩下的彩票占全部彩票的比例也有用，它就是这张图本身的概率，决定了存它要花多少比特。真实图像背后的可能性多得数不完，所以 VAE 这类神经网络模型会学着去猜后验，猜得越不准，多花的比特就越多。",
+      "Some compression models explain an image through something hidden, such as which of two styles it was drawn in. You cannot see the style, but you can judge how probable each one is. The judgement before you look at the image is called the prior and the one after is called the posterior. What connects them is the likelihood: how probable this image would be if the style were known. Updating works like counting lottery tickets. Give each style tickets according to its prior, write images on them according to its likelihood, and throw away every ticket that does not match the image in front of you; each style's share of what is left is its posterior. The share of all tickets that survive is useful as well, because it is the probability of the image itself, which decides how many bits it takes to store. Real images have far too many hidden possibilities to count, so neural models such as VAEs learn to guess the posterior, and the worse the guess, the more bits are wasted.",
+    ],
     needs: ["entropy"],
     milestones: ["vae", "elbo-rd", "bits-back"],
 

@@ -133,6 +133,10 @@ defineTerms({
       "几乎所有图像压缩器都是同一条流水线：去相关、（可选的）量化、建模、熵编码。",
       "Almost every image codec is the same pipeline: decorrelate, quantize (optionally), model, and entropy-code.",
     ],
+    tldr: [
+      "相邻的像素很像，有些数值又比别的常见得多，所以一张图里有很大一部分本来就猜得到。压缩就是不为猜得到的部分付费，而几乎所有编码器都用同样的四步来做。第一步用预测或变换改写像素，让大多数数字接近 0；这时还没有省下什么。第二步，如果允许有一点误差，就把这些数字取整（量化）；这是唯一会丢信息的一步，跳过它就是无损压缩。第三步估计每个数值出现的可能性；第四步给常见的数值写短码、给罕见的写长码，比特就是在这里省下来的。因为解码器只看得到文件，所以编码器的每个决定，要么写进文件，要么能让解码器根据已经解出的内容自己推算出来。",
+      "Neighboring pixels look alike, and some values are far more common than others, so much of an image could have been guessed. Compressing means not paying for what can be guessed, and almost every codec does it in the same four steps. First it rewrites the pixels, by prediction or a transform, so that most numbers are close to 0; nothing is saved yet. Then, if a little error is acceptable, it rounds those numbers (quantization); this is the only step that loses information, and skipping it is what makes a codec lossless. Next it estimates how likely each value is, and finally it writes likely values with short codes and unlikely ones with long codes, which is where the bits are saved. Because the decoder sees only the file, every choice the encoder makes must either be written there or be something the decoder can work out from what it has already decoded.",
+    ],
     milestones: ["jpeg", "png", "jpeg-ls"],
 
     render() {

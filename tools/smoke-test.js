@@ -26,9 +26,15 @@ for (const module of context.__modules) {
     try {
       // Link lessons exactly as learn-pages.js does before showing the page.
       const content = module.render();
-      for (const key of ["tldr", "idea", "play", "build"]) content[key] = context.linkLessons(content[key], module.id);
+      for (const key of ["idea", "play", "build"]) content[key] = context.linkLessons(content[key], module.id);
       if (content.remember) content.remember = content.remember.map(point => context.linkLessons(point, module.id));
       if (content.check) content.check = content.check.map(q => ({ ...q, why: context.linkLessons(q.why, module.id), hint: q.hint && context.linkLessons(q.hint, module.id) }));
+      // Every lesson opens with one connected paragraph that takes about a minute to read.
+      const tldr = module.tldr?.[lang === "en" ? 1 : 0] ?? "";
+      const size = lang === "en" ? tldr.split(/\s+/).length : tldr.length;
+      if (!tldr) { failed = true; console.log("TLDR     " + module.id + " (" + lang + ") is missing"); }
+      else if (size > (lang === "en" ? 200 : 400)) { failed = true; console.log("TLDR     " + module.id + " (" + lang + ") is too long: " + size); }
+      content.tldr = context.linkLessons(tldr, module.id);
       const html = JSON.stringify(content);
       const used = [...html.matchAll(/data-term=\\"([\w-]+)/g)].map(m => m[1]);
       const missing = [...new Set(used.filter(key => !context.__glossary[key]))];

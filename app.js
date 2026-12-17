@@ -80,8 +80,8 @@ function showHome() {
     <section class="shell learn-path" id="learn" aria-labelledby="learn-title">
       <h2 class="section-heading" id="learn-title">${localized("学习路径", "Learning path")}</h2>
       <p class="section-lead">${localized(
-        "按顺序读最轻松：每个模块只依赖前面的模块。每页的结构相同——直觉、动手试试、它是怎么构建的、记住这些。",
-        "Reading in order is easiest: each module only relies on earlier ones. Every page has the same shape: intuition, try it, how it is built, what to remember."
+        "按顺序读最轻松：每个模块只依赖前面的模块。每页的结构相同：先是一分钟读完的概括，然后是直觉、动手试试、它是怎么构建的、记住这些。",
+        "Reading in order is easiest: each module only relies on earlier ones. Every page has the same shape: a one-minute TL;DR, then intuition, try it, how it is built, what to remember."
       )}</p>
       ${learnPathMarkup()}
     </section>

@@ -667,6 +667,10 @@
       "存储压力监控：数字、事实和新闻。",
       "A storage-pressure monitor: numbers, facts and news.",
     ],
+    tldr: [
+      "全世界产生的数据，远远多于存得下的数据。2026 年预计会产生约 274 ZB（1 ZB 是一万亿 GB），而所有已装机的存储加起来只有约 13 ZB，不到 5%。大部分数据本来就不打算保留，但档案馆、云服务和实验室仍然越存越满，而加硬盘也越来越难：希捷大容量硬盘的大部分产能已经排到 2028 年，闪存也供应紧张。剩下的选择是删除、花钱，或者压缩，其中只有压缩既保住数据，又不需要新硬盘。它在大规模下确实有效：Dropbox 把存储的 JPEG 照片缩小了 22%，还能一个比特不差地还原；欧洲中期天气预报中心先去掉不含真实信息的数位，把一批大气数据缩小到 1/17。后面的课程就来讲，这样的节省是怎么做到的。",
+      "The world creates far more data than it can store. In 2026 it is expected to generate about 274 zettabytes (one zettabyte is a trillion gigabytes), while all the storage installed worldwide holds about 13, less than 5% of that. Most of this data was never meant to be kept, but archives, cloud services and labs still keep filling up, and adding drives is getting harder: most of Seagate's output of large drives is already allocated into 2028, and flash memory is in short supply. What remains is to delete, to pay, or to compress, and only compression keeps the data without needing new drives. It works at scale: Dropbox made its stored JPEG photos 22% smaller and can still restore every bit, and the European weather centre shrank a set of atmospheric data 17 times by first removing digits that carried no real information. The lessons that follow explain how savings like these are possible.",
+    ],
     page,
 
     render() {

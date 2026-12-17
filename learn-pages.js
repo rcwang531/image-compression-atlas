@@ -32,6 +32,13 @@ function buildingBlocks(chapterId) {
       String(moduleNumber(module)).padStart(2, "0") + "</span>" + pick(module.title) + "</a></li>").join("") + "</ul></section>";
 }
 
+// The one-minute paragraph that opens a lesson. Falls back to the one-line summary.
+function tldrMarkup(module) {
+  if (!module.tldr) return '<p class="lead">' + pick(module.summary) + "</p>";
+  return '<section class="tldr" aria-label="' + L("一分钟读完", "One-minute summary") + '"><strong>' + L("一分钟读完", "TL;DR") + "</strong><p>" +
+    linkLessons(pick(module.tldr), module.id) + "</p></section>";
+}
+
 function showModule(module) {
   const list = orderedModules();
   const index = list.indexOf(module);
@@ -51,7 +58,7 @@ function showModule(module) {
           <span class="chip">${pick(parts[module.part])}</span>
         </div>
         <h1>${pick(module.title)}</h1>
-        <p class="lead">${pick(module.summary)}</p>
+        ${tldrMarkup(module)}
         ${module.page()}
         <nav class="chapter-nav" aria-label="${L("相邻模块", "Adjacent modules")}">
           ${pagerFor(previous, L("上一个模块", "Previous module"))}
@@ -63,7 +70,7 @@ function showModule(module) {
   }
   const content = module.render();
   // Each section links its own first mention of every other lesson's topic.
-  for (const key of ["tldr", "idea", "play", "build"]) content[key] = linkLessons(content[key], module.id);
+  for (const key of ["idea", "play", "build"]) content[key] = linkLessons(content[key], module.id);
   if (content.remember) content.remember = content.remember.map(point => linkLessons(point, module.id));
   if (content.check) content.check = content.check.map(q => ({ ...q, why: linkLessons(q.why, module.id), hint: q.hint && linkLessons(q.hint, module.id) }));
 
@@ -89,9 +96,7 @@ function showModule(module) {
         <span class="chip">${pick(parts[module.part])}</span>
       </div>
       <h1>${pick(module.title)}</h1>
-      ${content.tldr
-        ? '<section class="tldr" aria-label="' + L("一分钟读完", "One-minute summary") + '"><strong>' + L("一分钟读完", "TL;DR") + "</strong><p>" + content.tldr + "</p></section>"
-        : '<p class="lead">' + pick(module.summary) + "</p>"}
+      ${tldrMarkup(module)}
       ${needs.length ? '<p class="needs">' + L("建议先读：", "Read first: ") + needs.map(m =>
         '<a class="text-link" href="' + learnLink(m.id) + '">' + String(moduleNumber(m)).padStart(2, "0") + " · " + pick(m.title) + "</a>").join(L("、", ", ")) + "</p>" : ""}
       ${section(num(), L("直觉", "Intuition"), content.idea, "idea")}

@@ -238,6 +238,10 @@ defineTerms({
       "把一块像素改写成余弦图样的加权和。平滑的块只需要少数几个大权重。",
       "Rewrite a block of pixels as a weighted sum of cosine patterns. A smooth block needs only a few large weights.",
     ],
+    tldr: [
+      "相邻像素很像，所以照片里的一小块通常就是一种均匀的亮度加上一点缓坡，而一个一个地存像素利用不上这一点。DCT 换一种方式来描述这一块：把它看成几种固定波纹图样的混合，从完全平坦到快速起伏，只记下每种图样各占多少。要算出某种图样占多少，就把像素和图样逐个相乘再相加，结果越大，说明这一块越像这种图样。平滑的块只有前几个数比较大，其余都接近 0。到这里既没有丢什么，也没有省什么：8 个数变成 8 个数，把图样加回去就能还原。但接近 0 的数现在可以取整成 0，压缩就从这里来，而 JPEG 的质量设置控制的正是取整有多粗。DCT 对锐利的边缘和噪声帮助较小，因为它们同时需要很多种图样；丢掉其中一些，就会在边缘旁边留下波纹。",
+      "Neighboring pixels are alike, so a small block of a photo is usually an even brightness plus a gentle slope, and storing it pixel by pixel makes no use of that. The DCT describes the block in another way: as a mix of fixed wave patterns, from completely flat to rapidly changing, recording only how much of each pattern it contains. To find that amount, multiply the pixels by the pattern one by one and add up; the larger the result, the more the block looks like that pattern. In a smooth block only the first few amounts are large, and the rest are close to 0. So far nothing is lost and nothing is saved: 8 numbers became 8 numbers, and adding the patterns back restores the pixels. But the amounts near 0 can now be rounded to 0, which is where the compression comes from, and JPEG's quality setting controls how coarse that rounding is. The DCT helps less with sharp edges and noise, because they need many patterns at once, and dropping some of them leaves ripples beside the edge.",
+    ],
     needs: ["pipeline"],
     milestones: ["dct", "jpeg", "bindct", "jpeg-xr"],
 

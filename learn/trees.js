@@ -340,6 +340,10 @@ defineTerms({
       "一个等式，三种用法：H(X) = I(X;C) + H(X|C)。",
       "One equation, three jobs: H(X) = I(X;C) + H(X|C).",
     ],
+    tldr: [
+      "压缩、决策树和自编码器看起来毫不相干，其实都在问同一件事：知道了一个信息，对另一个信息还剩多少不确定？任何不确定性都可以分成两部分：一个问题的答案告诉你的，和听完答案之后仍然不知道的。在无损压缩里，问题问的是已经解码的像素，仍然不知道的部分就是要付的比特，所以越小越好。决策树要预测一个标签，每一步都挑最能说明这个标签的问题。自编码器把输入压成一段短编码，再从它还原；编码说明了输入的一部分，需要传送，没说明的部分就成了误差，训练就是在两者之间权衡。三者真正的区别在于谁能看什么：压缩只能用解码器已经有的内容，决策树只能用特征，而自编码器可以看输入本身，所以它的编码必须付费传送。",
+      "Compression, decision trees and autoencoders seem unrelated, but they all ask the same thing: once you know one piece of information, how much about another is still uncertain? Any uncertainty splits into two parts, what the answer to a question tells you and what you still don't know afterwards. In lossless compression the question is about pixels already decoded, and what you still don't know is the bits you have to pay, so it should be as small as possible. A decision tree tries to predict a label, and at each step it picks the question that says the most about that label. An autoencoder squeezes its input into a short code and rebuilds it from there; the code describes part of the input and has to be sent, the rest becomes error, and training balances the two. The real difference is who may look at what. Compression may use only what the decoder already has and a tree only the features, but an autoencoder sees the input itself, which is why its code has to be paid for.",
+    ],
     needs: ["entropy", "context", "quantization", "learned"],
     milestones: ["calic", "jpeg-xl", "vae", "balle-2017"],
 

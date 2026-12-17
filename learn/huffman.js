@@ -160,6 +160,10 @@ defineTerms({
       "给常见符号短码、罕见符号长码，并保证码流能无歧义地读回。",
       "Give common symbols short codewords and rare ones long codewords, while keeping the bitstream readable in exactly one way.",
     ],
+    tldr: [
+      "熵告诉我们，常见的符号应该比罕见的少花比特。Huffman 编码用最直接的办法做到这一点：给常见的符号短码字，给罕见的符号长码字。码字一个接一个地写，中间没有分隔，所以任何一个码字都不能是另一个的开头，否则解码器分不清哪里结束；这等于把符号放在一棵分叉的树的末端，从树根走到末端的路线就是码字。Huffman 找到了造出最好的树的方法：把最罕见的两个符号合成一组，把这一组当作一个符号，再重复，直到只剩一棵树，于是越罕见的符号落得越深。在一次只编一个符号的编码里，这已经是最好的，平均每个符号比熵多不到 1 比特。它的弱点是每个符号至少要花整整 1 比特，对几乎肯定会出现的符号来说太浪费；下一课的算术编码解决了这个问题。",
+      "Entropy tells us that common symbols should cost fewer bits than rare ones. Huffman coding does this in the most direct way: common symbols get short codewords and rare ones get long codewords. The codewords are written one after another with no gaps, so none may be the beginning of another, or the decoder could not tell where one ends. This is the same as putting the symbols at the tips of a branching tree, where the route from the root to a tip is the codeword. Huffman found how to build the best tree: join the two rarest symbols into a group, treat that group as one symbol, and repeat until a single tree is left, so the rarest symbols end up deepest. No code that handles one symbol at a time does better, and it averages less than 1 bit per symbol above the entropy. Its weakness is that every symbol costs at least one whole bit, which is wasteful for one that is almost certain; the next lesson, arithmetic coding, removes that limit.",
+    ],
     needs: ["entropy"],
     milestones: ["huffman", "lz77", "jpeg", "png"],
 

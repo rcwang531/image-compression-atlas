@@ -136,6 +136,10 @@ defineTerms({
       "把整条消息变成 [0, 1) 中的一个区间：每个符号按概率把区间切小，最后只需写出区间里的一个数。",
       "Turn a whole message into one interval inside [0, 1): each symbol shrinks the interval by its probability, and you only write down one number inside it.",
     ],
+    tldr: [
+      "Huffman 编码给每个符号至少花 1 比特，哪怕这个符号有 90% 的把握出现，只值 0.15 比特。算术编码不再给单个符号分配码字，而是把整条消息变成一个数。从 0 到 1 的区间开始，按概率把它分给各个符号，留下第一个符号的那一段，再用同样的比例切分这一段，留下第二个符号的那一份，如此继续。常见的符号只让区间缩小一点，罕见的让它缩小很多，所以最后的宽度正好等于整条消息的概率，而指出区间里一个数所需的比特，几乎正好等于消息的信息量。解码器做同样的切分，看这个数落在哪一段，就知道是哪个符号。因为编码器只需要概率，所以概率可以来自任何模型，包括神经网络，而且每个符号都可以换一套。",
+      "Huffman coding spends at least 1 bit on every symbol, even on one that is 90% certain and worth only 0.15 bits. Arithmetic coding gives no symbol a codeword of its own; instead it turns the whole message into a single number. Start with the interval from 0 to 1 and divide it among the symbols according to their probabilities. Keep the part that belongs to the first symbol, divide that part in the same proportions, keep the part for the second symbol, and so on. Likely symbols shrink the interval a little and unlikely ones shrink it a lot, so its final width equals the probability of the whole message, and the bits needed to point at a number inside it almost exactly match the information in the message. The decoder makes the same cuts and reads off each symbol from where the number falls. Since the coder only needs probabilities, they can come from any model, even a neural network, and can change with every symbol.",
+    ],
     needs: ["entropy", "huffman"],
     milestones: ["arithmetic"],
 

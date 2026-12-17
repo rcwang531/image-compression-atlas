@@ -80,6 +80,10 @@ defineTerms({
       "数据里出现过的片段，再出现时只写“回到多远、复制多长”。",
       "When a piece of data has appeared before, write only how far back it was and how long it is.",
     ],
+    tldr: [
+      "Huffman 这类编码能省下常见符号的比特，却看不到另一种浪费：整段整段重复的数据，比如网页里的标签，或者截图里一模一样的行。LZ77 的办法是往回指。如果接下来的内容最近出现过，就只写“往回多少、复制多长”；否则就写出这个字符本身。字典不需要传送，因为它就是解码器已经还原出来的内容。允许往回看得越远，找到的重复越多，但每个距离也要花更多比特，所以窗口大小是一种折中。这样得到的输出里仍然有常见和罕见的数值，所以 zip 和 PNG 会再用 Huffman 编码压一遍。它对文字和图形很有效，对照片却帮助不大，因为噪声让几乎没有哪一段能一模一样地重复。",
+      "Codes like Huffman's save bits on common symbols, but they miss another kind of waste: whole pieces of data that appear again, such as tags in a web page or identical rows in a screenshot. LZ77 handles these by pointing back. If the next characters have appeared recently, it writes only “go back this far and copy this many”; otherwise it writes the character itself. No dictionary needs to be sent, because the dictionary is simply what the decoder has already rebuilt. The further back it may look, the more repeats it finds, but the more bits each distance takes, so the size of this window is a compromise. The output still contains common and rare values, which is why zip and PNG run Huffman coding over it as a second step. LZ77 works very well on text and graphics but does little for photos, where noise means that hardly any piece repeats exactly.",
+    ],
     needs: ["entropy", "huffman", "prediction"],
     milestones: ["lz77", "png", "webp"],
 

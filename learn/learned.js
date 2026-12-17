@@ -285,6 +285,10 @@ defineTerms({
       "神经网络在压缩里的主要角色是更准的概率模型：训练损失（以比特计的负对数似然）就是文件大小。",
       "In compression, a neural network is mainly a better probability model: its training loss, the negative log-likelihood in bits, is the file size.",
     ],
+    tldr: [
+      "只要有了概率，算术编码就能把数据写成几乎最小的文件，所以想再进一步，只能把概率估计得更准。这就是交给神经网络的工作：它看着已经解码的像素，给出下一个像素取每个值的可能性，依据的是从大量图像里学到的规律，而不是几条人工写的规则。训练的目标是让真实的像素显得尽可能“意料之中”，而用比特来衡量，这个目标几乎就等于文件大小，所以模型学得更好，文件就直接变小。另一类模型先用一段简短的隐藏编码描述整张图，再根据它预测像素：无损压缩把两部分都存下来，有损压缩只存这段编码，把剩下的当作误差接受。代价是解码器必须运行同一个网络，所以公平的比较还要算上模型的大小和运行时间。",
+      "Given the probabilities, arithmetic coding already writes almost the smallest possible file, so the way to do better is to estimate the probabilities more accurately. That is the job given to a neural network. It looks at the pixels already decoded and says how likely each value of the next one is, relying on regularities learned from many images instead of a few hand-written rules. It is trained to make the real pixels as unsurprising as possible, and measured in bits that goal is almost exactly the file size, so a better model directly means a smaller file. Another kind of model first describes the whole image with a short hidden code and then predicts the pixels from it. Lossless compression stores both parts, while lossy compression stores only the code and accepts the rest as error. The price is that the decoder has to run the same network, so a fair comparison also counts the size of the model and the time it takes.",
+    ],
     needs: ["entropy", "context", "arithmetic"],
     milestones: ["vae", "pixelcnn", "toderici-rnn", "balle-2017", "elbo-rd", "hyperprior", "minnen-2018", "elic-2022", "tcm-2023", "siren-2020", "coin-2021", "cool-chic-2023", "c3-2024", "gaussianimage-2024", "hific", "cdc-2023", "perco-2024", "jpeg-ai", "lmic-2023", "l3c", "idf", "bits-back", "srec", "mentzer", "fitted"],
 

@@ -83,6 +83,10 @@ defineTerms({
       "越罕见的事越“意外”，要花越多比特。熵是平均意外程度，也是无损压缩的极限。",
       "Rare events are surprising and cost more bits. Entropy is the average surprise, and it is the limit of lossless compression.",
     ],
+    tldr: [
+      "一件事越不可能发生，它发生时带来的信息就越多。一个公平的“是/否”回答是 1 比特；从 8 个同样可能的结果里确定一个，需要 3 个这样的回答，因为每问一次，可能性就减半。一般来说，概率为 p 的结果要花 log₂(1/p) 比特，所以几乎肯定的事几乎不花比特。把这个代价对所有结果取平均，就是熵；Shannon 证明了，任何无损编码的平均长度都不可能低于它。不过这个下限取决于你怎么看数据：“ababab…”如果只数字母个数，每个字母要 1 比特；一旦知道 a 后面总是 b，就几乎不花比特。所以想压得更小只有两条路：找到更好的模型，让熵变低；或者用更好的编码器，让实际长度更接近熵。模型如果不准，多付的比特正好等于它偏离真实情况的程度。",
+      "The less likely something is, the more information you gain when it happens. The answer to a fair yes/no question is 1 bit, and picking one of 8 equally likely outcomes takes 3 such answers, because each one halves the possibilities. In general an outcome with probability p costs log₂(1/p) bits, so things that are nearly certain cost almost nothing. Averaging this cost over all outcomes gives the entropy, and Shannon proved that no lossless code can use fewer bits than that on average. The limit depends on how you look at the data, though: “ababab…” costs 1 bit per letter if you only count letters, but almost nothing once you know that b always follows a. So there are two ways to compress better: find a better model, which lowers the entropy, or use a better coder, which gets closer to it. If the model is wrong, the extra bits you pay measure exactly how wrong it is.",
+    ],
     needs: ["pipeline"],
     milestones: ["shannon"],
 

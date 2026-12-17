@@ -739,6 +739,10 @@ defineTerms({
       "JPEG → JPEG 2000 → JPEG XL：三种描述画面空间结构的办法。其他成员目标不同，所以走了别的路。",
       "JPEG → JPEG 2000 → JPEG XL: three ways to describe the structure of a picture. The other members had different goals, so they took different routes.",
     ],
+    tldr: [
+      "照片大部分是平滑的区域，加上少量边缘，所以只要图样选得合适，大多数数字都会接近 0，可以丢掉。图样越贴合画面，文件就越小；JPEG 家族的主线，就是在找更贴合的图样。<b>JPEG</b>（1992）把图切成固定的 8×8 方块，每块写成几种波纹的混合（DCT），速度快；但每块只管自己，压得狠时方块的边界就会露出来。<b>JPEG 2000</b> 因此把 DCT 换成小波（DWT），一次描述整张图，从大的形状到细小的边缘；但它计算更重，没能在网页上取代 JPEG。<b>JPEG XL</b>（2022）又回到 DCT，这次让方块大小跟着内容变化，并先用邻居猜一部分数值，只存猜错的部分。其余成员目标不同，所以走了别的路：JPEG-LS 保证一个像素都不变，JPEG XS 让直播视频几乎没有延迟，JPEG AI 从大量照片里学出图样。",
+      "A photo is mostly smooth areas with a few edges, so if you describe it with the right patterns, most of the numbers come out near 0 and can be dropped. The better the patterns fit, the smaller the file, and the main line of the JPEG family is a search for a better fit. <b>JPEG</b> (1992) cuts the picture into fixed 8×8 squares and writes each one as a mix of waves (the DCT). This is fast, but each square stands alone, so the borders show when you compress hard. <b>JPEG 2000</b> therefore replaces the DCT with wavelets (the DWT), which describe the whole picture at once, from large shapes to fine edges, but it was heavier to compute and never replaced JPEG on the web. <b>JPEG XL</b> (2022) returns to the DCT, now with squares that change size to fit the content, and guesses some values from their neighbors so that only the misses are stored. The other members had different goals, so they took different routes: JPEG-LS keeps every pixel exact, JPEG XS adds almost no delay to live video, and JPEG AI learns its patterns from photos.",
+    ],
     needs: ["dct", "quantization", "prediction", "wavelet", "nearlossless"],
     milestones: ["dct", "jpeg", "jpeg-ls", "jpeg-2000", "jpeg-xr", "jpeg-xl", "jpeg-ai"],
 
@@ -748,10 +752,6 @@ defineTerms({
         ["lossy", L("有损标准", "Lossy standards")], ["encoder", L("更好的编码器", "Better encoders")], ["org", L("人与软件", "People and software")],
       ];
       return {
-        tldr: L(
-          "照片大部分是平滑的区域，加上少量边缘，所以只要图样选得合适，大多数数字都会接近 0，可以丢掉。图样越贴合画面，文件就越小；JPEG 家族的主线，就是在找更贴合的图样。<b>JPEG</b>（1992）把图切成固定的 8×8 方块，每块写成几种波纹的混合（DCT），速度快；但每块只管自己，压得狠时方块的边界就会露出来。<b>JPEG 2000</b> 因此把 DCT 换成小波（DWT），一次描述整张图，从大的形状到细小的边缘；但它计算更重，没能在网页上取代 JPEG。<b>JPEG XL</b>（2022）又回到 DCT，这次让方块大小跟着内容变化，并先用邻居猜一部分数值，只存猜错的部分。其余成员目标不同，所以走了别的路：JPEG-LS 保证一个像素都不变，JPEG XS 让直播视频几乎没有延迟，JPEG AI 从大量照片里学出图样。",
-          "A photo is mostly smooth areas with a few edges, so if you describe it with the right patterns, most of the numbers come out near 0 and can be dropped. The better the patterns fit, the smaller the file, and the main line of the JPEG family is a search for a better fit. <b>JPEG</b> (1992) cuts the picture into fixed 8×8 squares and writes each one as a mix of waves (the DCT). This is fast, but each square stands alone, so the borders show when you compress hard. <b>JPEG 2000</b> therefore replaces the DCT with wavelets (the DWT), which describe the whole picture at once, from large shapes to fine edges, but it was heavier to compute and never replaced JPEG on the web. <b>JPEG XL</b> (2022) returns to the DCT, now with squares that change size to fit the content, and guesses some values from their neighbors so that only the misses are stored. The other members had different goals, so they took different routes: JPEG-LS keeps every pixel exact, JPEG XS adds almost no delay to live video, and JPEG AI learns its patterns from photos."),
-
         idea: `${STYLE}
           <p>${L("主线的三步。绿字是关键变化，下面是必要的细节。", "The three steps on the main line. The green line is the key change; the details follow.")}</p>
           ${storyCards()}

@@ -52,6 +52,10 @@ defineTerms({
       "把整条消息装进一个整数：每编码一个概率为 p 的符号，整数约变大 1/p 倍；解码时按相反顺序取出。",
       "Pack the whole message into one integer: each symbol of probability p makes it about 1/p times larger, and decoding takes symbols back out in reverse.",
     ],
+    tldr: [
+      "算术编码已经很接近熵，但每个符号都要更新区间的两个端点，速度慢。ANS（非对称数字系统）只用一个整数，就能压得差不多一样好。在一个十进制数后面添一位，不管添的是几，数都变成大约 10 倍；ANS 让增长的倍数取决于符号：概率为 p 的符号，让这个整数变成大约 1/p 倍。于是常见的符号只让它的长度增加零点几个比特，罕见的增加好几个比特，最后这个整数的长度就是整条消息的信息量。每一步都能精确撤销，不过像一摞盘子一样，最后放上去的最先取下来，所以编码器通常倒着处理消息。每个符号只需要几次简单运算，因此 Zstandard 和 JPEG XL 都在用它。",
+      "Arithmetic coding gets very close to the entropy, but it has to update both ends of an interval for every symbol, which is slow. ANS (asymmetric numeral systems) compresses about as well using a single whole number. Adding a digit to the end of a decimal number makes it about 10 times larger, whichever digit it is. ANS lets the growth depend on the symbol: one with probability p makes the number about 1/p times larger. So a common symbol adds only a fraction of a bit to its length, a rare one adds several, and the length of the final number is the information in the whole message. Every step can be undone exactly, but as with a stack of plates, the last one put on is the first to come off, so encoders usually work through the message backwards. Each symbol takes only a few simple operations, which is why Zstandard and JPEG XL use it.",
+    ],
     needs: ["arithmetic"],
     milestones: ["ans", "bits-back"],
 

@@ -139,6 +139,10 @@ defineTerms({
       "把数值取整到一个粗格点上：比特变少，误差变大。步长就是这两者之间的旋钮。",
       "Round values onto a coarse grid: fewer bits, more error. The step size is the knob between the two.",
     ],
+    tldr: [
+      "想比无损压得更小，就得放弃一些精度，量化就是放弃精度的办法。它把每个数除以一个步长，再四舍五入成整数；解码器乘回去，得到一个接近的数，误差最多半个步长。之所以省比特，是因为许多不同的输入现在共用同一个值，而且其中很多是 0，写起来很便宜。步长越大，文件越小，误差越大，各种软件里的“质量”滑块，调的其实就是这个取舍。取整无法撤销，所以关键在于把误差放到最不要紧的地方：JPEG 对人眼几乎看不出的细纹用大步长，对大块的形状用小步长；另一些编码器干脆把接近 0 的数都变成 0，因为它们对画面贡献很小。",
+      "To make a file smaller than lossless coding allows, you have to give up some precision, and quantization is the way to do it. It divides each number by a step size and rounds to the nearest whole number. The decoder multiplies back and gets something close, off by at most half a step. This saves bits because many different inputs now share one value, and many of those values are 0, which is cheap to write. A larger step means a smaller file and a larger error, and this trade-off is what the quality slider in any program really adjusts. Rounding cannot be undone, so the skill lies in placing the error where it matters least. JPEG uses large steps for fine texture that the eye hardly sees and small steps for broad shapes, while some other codecs turn everything near 0 into 0, because such values add little to the picture.",
+    ],
     needs: ["dct", "entropy"],
     milestones: ["jpeg", "jpeg-2000", "jpeg-ls"],
 

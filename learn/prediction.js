@@ -162,6 +162,10 @@ defineTerms({
       "用已知邻居猜当前像素，只传“猜错了多少”。猜得越准，残差越集中在 0 附近，熵越低。",
       "Guess each pixel from neighbors already known and send only how wrong the guess was. Better guesses put residuals near zero, which lowers the entropy.",
     ],
+    tldr: [
+      "直接压缩像素值很难，因为几乎每种亮度都会出现。但一个像素通常和它的邻居差不多，所以可以先用邻居猜它，只存猜错了多少。这些差值大多接近 0，而一串大多很小的数字熵很低，容易压缩。猜测本身不用传送：只要规则只用到已经解码的像素，也就是上方和左边的，解码器就能对同样的邻居用同样的规则，得到同样的猜测，再加上存下的差值，就精确地还原出像素，什么都没有丢。没有哪条规则处处都好：顺着邻居的坡度往下猜，在平滑的渐变上很准，在边缘处却错得厉害。所以 PNG 的 Paeth 规则和 JPEG-LS 的规则都会先判断附近有没有边缘，再在那里照抄合适的邻居。",
+      "Pixel values are hard to compress directly, because almost every brightness appears somewhere. But a pixel is usually close to its neighbors, so you can guess it from them and store only how wrong the guess was. Those differences are mostly near 0, and a list of mostly small numbers has low entropy and compresses well. The guess itself never has to be sent: as long as the rule uses only pixels that are already decoded, those above and to the left, the decoder can apply the same rule to the same neighbors and get the same guess. Adding the stored difference gives back the exact pixel, so nothing is lost. No rule is best everywhere. Continuing the slope of the neighbors is accurate on smooth gradients but badly wrong at edges, so PNG's Paeth rule and the rule in JPEG-LS look for signs of an edge and copy a suitable neighbor there.",
+    ],
     needs: ["entropy"],
     milestones: ["fax", "png", "jpeg", "jpeg-ls", "webp", "jpeg-xl"],
 

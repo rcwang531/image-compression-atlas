@@ -53,6 +53,10 @@ defineTerms({
       "用步长 2δ+1 量化预测残差，并从重建值出发预测，就能保证每个像素的误差都不超过 δ。",
       "Quantize prediction residuals with step 2δ+1 and predict from reconstructed values, and every pixel's error is guaranteed to stay within δ.",
     ],
+    tldr: [
+      "有损压缩通常只控制平均误差，所以仍然可能有少数像素错得很厉害，这在医学或科学图像里往往不能接受。近无损编码换了一种承诺：任何一个像素的误差都不超过你选定的上限 δ。它先像无损编码那样用邻居预测每个像素，再把差值按 2δ+1 的步长取整。每一档正好包含 2δ+1 个相邻的整数，解码器取中间那个，所以误差永远不会超过 δ；δ = 0 时不做任何取整，就是无损。有一个陷阱：编码器必须用解码器将会得到的、取整之后的像素来预测，而不是用原始像素，否则小误差会一个像素接一个像素地累积。作为回报，每个像素最多大约能省 log₂(2δ+1) 比特，δ = 1 时约为 1.6 比特。",
+      "Lossy codecs usually control only the average error, so a few pixels may still be badly wrong, which is often unacceptable in medical or scientific images. Near-lossless coding makes a different promise: no pixel will be off by more than a limit you choose, called δ. It first predicts each pixel from its neighbors, as a lossless codec does, and then rounds the difference in steps of 2δ+1. Each step covers exactly 2δ+1 neighboring whole numbers and the decoder takes the middle one, so it can never be off by more than δ; with δ = 0 nothing is rounded, and the result is lossless. There is one trap. The encoder must predict from the rounded pixels the decoder will have, not from the original ones, or small errors pile up from pixel to pixel. In return, each pixel can cost up to about log₂(2δ+1) fewer bits, which is about 1.6 bits when δ = 1.",
+    ],
     needs: ["quantization", "prediction"],
     milestones: ["jpeg-ls", "yea", "mentzer", "bai"],
 

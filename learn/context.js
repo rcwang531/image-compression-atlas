@@ -168,6 +168,10 @@ defineTerms({
       "残差的概率取决于局部情况：平坦处几乎总是 0，边缘处则很分散。按情况分开统计，并边编码边学习。",
       "How likely each residual is depends on the local situation: almost always 0 in flat areas, widely spread at edges. Keep separate statistics per situation, and learn them while coding.",
     ],
+    tldr: [
+      "预测之后，差值大多接近 0，但有多接近取决于位置：平坦的天空里几乎总是 0，树叶里则可能是 ±10 以内的任何数。只用一套概率，两种地方都不合适，而概率不准就要多花比特。所以编码器先看看当前像素周围已经解码的像素，判断这里属于哪一类（平坦、中等还是杂乱），再给每一类分别统计。这些统计不用传送：两边都从相同的计数开始，每处理完一个符号就加一，所以编码器和解码器手里的表始终一样，而且越用越准。代价是每张表都要先从例子里学习，如果分类太多，每一类见到的像素太少，学习的成本就会吃掉省下的比特。",
+      "After prediction most differences are close to 0, but how close depends on the place: in a flat sky they are almost always exactly 0, while among leaves they can be anything within ±10. One shared set of probabilities suits neither, and inaccurate probabilities cost extra bits. So the codec first looks at the already decoded pixels around the current one, decides what kind of place this is (flat, medium or busy), and keeps separate statistics for each kind. These statistics never have to be sent. Both sides start from the same counts and add one after every symbol, so the encoder and decoder always hold identical tables, and the tables get more accurate as they go. The catch is that each table has to learn from examples first. With too many kinds of place, each one sees too few pixels, and the cost of learning eats up the savings.",
+    ],
     needs: ["prediction"],
     milestones: ["calic", "jpeg-ls", "pixelcnn"],
 
