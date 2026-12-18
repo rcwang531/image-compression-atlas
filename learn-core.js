@@ -16,6 +16,7 @@ const parts = {
   lossless: ["第二部分 · 无损工具箱：利用规律", "Part II · The lossless toolbox: exploiting structure"],
   lossy: ["第三部分 · 变换、量化与误差控制", "Part III · Transforms, quantization, and error control"],
   learned: ["第四部分 · 学习型压缩", "Part IV · Learned compression"],
+  cases: ["第五部分 · 真实案例", "Part V · Real-world examples"],
 };
 
 function registerModule(module) {

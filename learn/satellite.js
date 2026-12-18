@@ -1,0 +1,366 @@
+"use strict";
+
+defineTerms({
+  downlink: {
+    zh: ["下行链路", "卫星把数据发回地面的无线电或激光连接。它的速度是固定的，而且只有地面站或中继卫星在视野内时才能使用。"],
+    en: ["Downlink", "The radio or laser link that carries data from a satellite down to Earth. Its speed is fixed, and it works only while a ground station or a relay satellite is in view.", "downlink"],
+  },
+  "browse-image": {
+    zh: ["浏览图（快视图）", "卫星图像的缩小版，经过有损压缩，用来快速查找和挑选影像，不用于科学分析。也叫缩略图或 quicklook。", "浏览图"],
+    en: ["Browse image (quicklook)", "A reduced, lossy-compressed copy of a satellite image, made so people can find and pick scenes quickly; it is not meant for scientific analysis. Also called a thumbnail or quicklook.", "browse image"],
+  },
+});
+
+(() => {
+  /* ---------- Sources ---------- */
+  const SRC = {
+    s2: ["eoPortal · Copernicus Sentinel-2", "https://www.eoportal.org/satellite-missions/copernicus-sentinel-2"],
+    l8: ["eoPortal · Landsat 8", "https://www.eoportal.org/satellite-missions/landsat-8"],
+    landis: ["NASA · Landsat Next compression study", "https://ntrs.nasa.gov/api/citations/20250008078/downloads/LandIS_compression_final.pdf"],
+    rice: ["Yeh · CCSDS lossless (Rice) compression", "https://ntrs.nasa.gov/api/citations/20010073033/downloads/20010073033.pdf"],
+    mer: ["Kiely & Klimesh · Image compression on the Mars rovers (2004)", "https://ui.adsabs.harvard.edu/abs/2004IPNPR.156I...1K/abstract"],
+    icer: ["Kiely & Klimesh · ICER", "https://ipnpr.jpl.nasa.gov/progress_report/42-155/155J.html"],
+    ccsds123: ["CCSDS 123.0-B-2 overview", "https://ddd.uab.cat/pub/artpub/2021/299983/ccsds_magazine_123x0b2.pdf"],
+    ccsds122: ["CCSDS 122.0 (wavelet image compression)", "https://en.wikipedia.org/wiki/CCSDS_122.0-B-1"],
+    frb: ["USGS · Landsat full-resolution browse images", "https://www.usgs.gov/landsat-missions/landsat-collection-2-full-resolution-browse-images"],
+    pvi: ["Copernicus · Sentinel-2 preview image (PVI) update", "https://sentinels.copernicus.eu/-/copernicus-sentinel-2-quality-improvement-of-the-preview-image-pvi-"],
+    cog: ["Cloud Optimized GeoTIFF", "https://cogeo.org/"],
+    l1c: ["Copernicus · Sentinel-2 Level-1C product", "https://sentinels.copernicus.eu/sentinel-data-access/sentinel-products/sentinel-2-data-products/collection-1-level-1c"],
+  };
+  const cite = (...keys) => '<span class="sat-src">' + keys.map(k => '<a href="' + SRC[k][1] + '" target="_blank" rel="noopener">' + esc(SRC[k][0]) + "</a>").join(" · ") + "</span>";
+
+  // <core>
+  /* ---------- Rice coding (CCSDS 121, simplified) ---------- */
+  // Predict each sample from the one before, fold the signed difference into 0, 1, 2, …
+  // (0, −1, 1, −2, … → 0, 1, 2, 3, …), then write each value m as m >> k in unary plus its low k bits.
+  const fold = e => e >= 0 ? 2 * e : -2 * e - 1;
+  function riceBlock(samples, previous) {
+    const m = samples.map((x, i) => fold(x - (i ? samples[i - 1] : previous)));
+    const ID_BITS = 4; // names the chosen k
+    const costs = Array.from({ length: 12 }, (_, k) => ({ k, bits: ID_BITS + m.reduce((s, v) => s + (v >> k) + 1 + k, 0) }));
+    const best = costs.reduce((a, b) => b.bits < a.bits ? b : a);
+    return { m, costs, best };
+  }
+  const riceWord = (v, k) => "0".repeat(v >> k) + "1" + (k ? (v & ((1 << k) - 1)).toString(2).padStart(k, "0") : "");
+  // </core>
+
+  const ROWS = {
+    smooth: { name: ["平缓的农田", "Gentle farmland"], previous: 2045, samples: [2048, 2051, 2049, 2055, 2060, 2058, 2063, 2070, 2068, 2074, 2079, 2077, 2083, 2090, 2088, 2094] },
+    edge: { name: ["田埂和河岸", "Field edge and river bank"], previous: 2052, samples: [2050, 2053, 2049, 2051, 2054, 1420, 1418, 1423, 1421, 1419, 1424, 2610, 2608, 2613, 2611, 2609] },
+    busy: { name: ["杂乱的城镇", "Busy town"], previous: 2048, samples: [2048, 2210, 1990, 2305, 2140, 1875, 2420, 2010, 2260, 1950, 2380, 2100, 1820, 2290, 2060, 2400] },
+  };
+
+  /* ---------- A made-up satellite scene for the thumbnail toy ---------- */
+  const SCENE = 256;
+  function makeScene() {
+    let seed = 7;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const crops = [[86, 128, 60], [120, 150, 70], [150, 140, 90], [176, 160, 104], [96, 112, 58], [140, 132, 72]];
+    const parcels = Array.from({ length: 16 * 16 }, () => crops[Math.floor(rand() * crops.length)].map(c => c + (rand() - 0.5) * 18));
+    const img = [];
+    for (let y = 0; y < SCENE; y++) {
+      const row = [];
+      for (let x = 0; x < SCENE; x++) {
+        // Fields on a slightly tilted grid, a winding river, a road, and a small town.
+        const fx = Math.floor((x + y * 0.18) / 22), fy = Math.floor((y - x * 0.12 + 40) / 19);
+        let c = parcels[(((fy % 16) + 16) % 16) * 16 + (((fx % 16) + 16) % 16)].slice();
+        const stripe = Math.sin((x + y * 0.18) * 0.9) * 6;
+        c = c.map(v => v + stripe);
+        const riverX = 150 + 34 * Math.sin(y / 31) + 12 * Math.sin(y / 9);
+        if (Math.abs(x - riverX) < 4.5) c = [44, 82, 120];
+        else if (Math.abs(x - riverX) < 6.5) c = [98, 112, 84];
+        if (Math.abs(y - (0.42 * x + 40)) < 1.6) c = [205, 200, 188];
+        if (x > 40 && x < 100 && y > 150 && y < 220 && (x * 7 + y * 3) % 11 < 7 && Math.floor(x / 6) % 2 + Math.floor(y / 6) % 2 > 0) c = [178 + (x % 5) * 6, 160, 150];
+        row.push(c.map(v => Math.max(0, Math.min(255, Math.round(v + (rand() - 0.5) * 8)))));
+      }
+      img.push(row);
+    }
+    return img;
+  }
+
+  const STYLE = `<style>
+    .sat-chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; margin: 14px 0; list-style: none; padding: 0; }
+    .sat-chain li { position: relative; margin: 0; border: 1px solid var(--line); border-top: 4px solid var(--dot, #7762ad); border-radius: 9px; background: var(--white); padding: 9px 10px; font-size: 13.5px; line-height: 1.45; }
+    .sat-chain li + li::before { content: "→"; position: absolute; left: -18px; top: 38%; color: var(--muted); font-size: 17px; }
+    .sat-chain b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+    .sat-chain .sat-num { font: 700 14px var(--mono); color: var(--label, #58447f); display: block; margin-top: 4px; }
+    .sat-chain li.space { --dot: #4670a7; } .sat-chain li.ground { --dot: #408363; }
+    .sat-where { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: -6px 0 6px; }
+    .sat-q { margin-top: 26px; }
+    .sat-answer { font-size: 1.05rem; border-left: 4px solid var(--green); padding: 4px 0 4px 12px; margin: 8px 0; max-width: 46rem; }
+    .sat-prose td { font-family: inherit; font-size: 14px; }
+    .sat-src { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .sat-src a { color: inherit; }
+    .sat-bars { margin: 10px 0; display: grid; gap: 8px; max-width: 640px; }
+    .sat-bar { display: grid; grid-template-columns: 170px minmax(0, 1fr) 110px; gap: 10px; align-items: center; font-size: 14px; }
+    .sat-bar div { height: 18px; border-radius: 0 4px 4px 0; background: #9fb3aa; min-width: 2px; }
+    .sat-bar div.over { background: #c4553f; } .sat-bar div.ok { background: var(--green); } .sat-bar div.link { background: #4670a7; }
+    .sat-bar span:last-child { font: 700 13px var(--mono); }
+    .sat-thumbs { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+    .sat-thumbs figure { margin: 0; }
+    .sat-thumbs canvas { display: block; width: 256px; height: 256px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; }
+    .sat-thumbs figcaption { font-size: 12.5px; color: var(--muted); margin-top: 4px; max-width: 256px; }
+    .sat-best { color: var(--green); }
+    .sat-words { font: 12.5px/1.7 var(--mono); word-break: break-all; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
+    .sat-words i { font-style: normal; color: var(--muted); }
+    @media (max-width: 760px) {
+      .sat-chain { grid-template-columns: 1fr; gap: 18px; }
+      .sat-chain li + li::before { content: "↓"; left: 50%; top: -20px; }
+      .sat-where { display: none; }
+      .sat-bar { grid-template-columns: 110px minmax(0, 1fr) 84px; gap: 6px; }
+      .sat-thumbs canvas { width: 150px; height: 150px; }
+    }
+  </style>`;
+
+  registerModule({
+    id: "satellite",
+    part: "cases",
+    order: 1,
+    track: "transform",
+    title: ["从卫星到缩略图", "From satellite to thumbnail"],
+    summary: [
+      "卫星在把数据发回地面之前就要压缩，地面上再为浏览另做缩略图。两次压缩，目标不同，方法也不同。",
+      "Satellites compress their data before sending it to the ground, and the ground makes separate thumbnails for browsing. Two compressions, two goals, two methods.",
+    ],
+    tldr: [
+      "卫星相机产生数据的速度，比它的无线电发回地面的速度还快：哨兵 2 号的相机每秒产生约 1.3 吉比特，而下行链路每秒只能发 560 兆比特，而且只有地面站或中继卫星在视野内时才能发。所以数据在到达地面之前，就在卫星上压缩，用的方法必须简单到能在小功率芯片上实时运行。Landsat 8 和 9 用无损方法：用前一个值预测下一个，只用短码写下很小的差值，压缩比约 1.5:1。哨兵 2 号需要压得更多，于是用类似 JPEG 2000 的小波有损压缩，每个波段单独调整，压缩比约 2.9:1。到了地面，图像经过处理后存档，缩略图则另外制作：先把图缩小，再用 JPEG、PNG 或 JPEG 2000 有损压缩，因为它只用来帮人挑选影像。火星车把这一步搬到了太空：把约 650 字节的 64×64 缩略图作为预览发回，让团队决定哪些完整图像值得占用宝贵的链路。",
+      "A satellite's camera makes data faster than its radio can send it to Earth. Sentinel-2's camera produces about 1.3 gigabits per second, while its downlink carries 560 megabits per second, and only while a ground station or a relay satellite is in view. So the data are compressed on board, before they reach the ground, with methods simple enough to keep up on small, low-power chips. Landsat 8 and 9 compress losslessly: they predict each value from the one before and write the small difference with a short code, which gives about 1.5:1. Sentinel-2 needs more, so it uses lossy wavelet compression similar to JPEG 2000, tuned band by band, at about 2.9:1. On the ground the images are processed and archived, and thumbnails are made separately: shrink the picture, then compress it lossily as JPEG, PNG or JPEG 2000, because thumbnails only help people choose scenes. The Mars rovers moved that step into space: they sent 64×64 thumbnails of about 650 bytes as previews, so the team could pick which full images deserved the scarce link.",
+    ],
+    needs: ["prediction", "wavelet", "jpeg"],
+    milestones: ["jpeg-ls", "jpeg-2000", "lifting"],
+
+    render() {
+      const chain = [
+        ["space", L("相机", "Camera"), L("每个样本 12 比特（4096 级亮度），13 个波段", "12 bits per sample (4,096 brightness levels), 13 bands"), "1.3 Gbit/s"],
+        ["space", L("星上压缩", "On-board compression"), L("类似 JPEG 2000 的小波有损压缩，每个波段单独调", "lossy wavelet compression similar to JPEG 2000, tuned per band"), "→ 450 Mbit/s"],
+        ["space", L("星上存储与下行", "Storage and downlink"), L("先存起来，经过地面站或激光中继时再发", "stored, then sent while a ground station or laser relay is in view"), L("存储 2.4 Tbit · X 波段 560 Mbit/s", "2.4 Tbit memory · X-band 560 Mbit/s")],
+        ["ground", L("地面处理与存档", "Ground processing and archive"), L("校正、切成图幅，存成 JPEG 2000 等格式", "corrected, cut into tiles, stored as JPEG 2000 and similar formats"), ""],
+        ["ground", L("缩略图", "Thumbnails"), L("缩小后有损压缩，只用来浏览和挑选", "shrunk and lossily compressed, for browsing and choosing only"), "JPEG · PNG · JPEG 2000"],
+      ];
+      const missions = [
+        ["Landsat 8 / 9", L("OLI 相机，12 比特", "OLI camera, 12-bit"), L("Rice 编码（CCSDS 121）：用前一个值预测，再用短码写差值", "Rice coding (CCSDS 121): predict from the previous value, write the difference with a short code"),
+          "<b>" + L("无损", "lossless") + "</b>", "≈ 1.5:1", cite("l8", "landis")],
+        [L("哨兵 2 号", "Sentinel-2"), L("MSI 相机，13 个波段，12 比特", "MSI camera, 13 bands, 12-bit"), L("小波 + 按位平面编码，类似 JPEG 2000", "wavelets plus bit-plane coding, similar to JPEG 2000"),
+          "<b>" + L("有损", "lossy") + "</b>", "≈ 2.9:1", cite("s2")],
+        [L("火星车勇气号 / 机遇号", "Mars rovers Spirit and Opportunity"), L("1024×1024 图像，12 比特", "1024×1024 images, 12-bit"), L("大多数图像用 ICER（小波）；要求无损时用 LOCO（预测，JPEG-LS 的前身）", "ICER (wavelets) for most images; LOCO (prediction, the ancestor of JPEG-LS) when lossless is needed"),
+          L("两者都有", "both"), L("缩略图约 1.27 比特/像素", "thumbnails ≈ 1.27 bits/pixel"), cite("mer", "icer")],
+        ["Landsat Next", L("计划中", "planned"), L("考虑用 CCSDS 123：跨波段预测，允许设定误差上限", "CCSDS 123 under consideration: prediction across bands, with an optional error limit"),
+          L("近无损", "near-lossless"), L("1.5:1 不够用", "1.5:1 would not fit"), cite("landis", "ccsds123")],
+      ];
+      const thumbs = [
+        ["Landsat", L("“全分辨率浏览图”，有 JPEG 和云优化 GeoTIFF 两种文件；经过拉伸，“为快速挑选影像和目视判读而做”", "“Full Resolution Browse” images, as JPEG and Cloud Optimized GeoTIFF files; stretched, and made “for quick and efficient image selection”"), cite("frb")],
+        [L("哨兵 2 号", "Sentinel-2"), L("每个图幅附一张小的预览图（PVI），存成 JPEG 2000；2019 年 ESA 降低了它的压缩率，让它更清楚", "each tile carries a small preview image (PVI) in JPEG 2000; in 2019 ESA lowered its compression to make it clearer"), cite("pvi")],
+        [L("火星车", "Mars rovers"), L("在火星上把 1024×1024 图像按 16×16 块取平均，得到 64×64，再用 ICER 压到约 1.27 比特/像素，每张约 650 字节，作为预览发回地球", "on Mars, each 1024×1024 image is averaged in 16×16 blocks to 64×64, compressed by ICER to about 1.27 bits/pixel (about 650 bytes) and sent as a preview"), cite("mer")],
+      ];
+
+      return {
+        idea: `${STYLE}
+          <p>${L("你从卫星数据网站下载的每一张图，通常至少被压缩过两次：一次在太空，一次在地面。下面用哨兵 2 号的真实数字走一遍。",
+            "Every satellite image you download has usually been compressed at least twice: once in space and once on the ground. Here is the path, with Sentinel-2's real numbers.")}</p>
+          <div class="sat-where"><span>${L("← 太空", "← In space")}</span><span>${L("地面 →", "On the ground →")}</span></div>
+          <ol class="sat-chain">${chain.map(([where, name, text, num]) => '<li class="' + where + '"><b>' + name + "</b>" + text + (num ? '<span class="sat-num">' + num + "</span>" : "") + "</li>").join("")}</ol>
+          ${cite("s2", "l1c")}
+
+          <h3 class="sat-q">${L("问题 1：卫星发回地面时有压缩吗？", "Question 1: is the data compressed on its way from the satellite to the ground?")}</h3>
+          <p class="sat-answer">${L(
+            `<b>有，而且是在卫星上压缩的。</b>相机产生数据比${term("downlink")}发得快，而下行时间又有限，不压缩就发不完。`,
+            `<b>Yes, and it happens on the satellite.</b> The camera makes data faster than the ${term("downlink")} can carry it, and the link is only open part of the time, so without compression the data could not all be sent.`)}</p>
+          <p>${L(
+            "星上压缩有自己的限制：它要在低功耗的硬件上跟上相机的速度，而且传输中丢掉几个比特，不能毁掉整张图（火星车的 ICER 专门设计了把损坏限制在局部的机制）。所以航天机构制定了几种简单的标准方法：CCSDS 121 用预测加 Rice 码，无损；CCSDS 122 用小波；CCSDS 123 在多个波段之间预测，可以无损，也可以设定误差上限。各任务按自己的需要选择：",
+            "On-board compression has its own limits. It must keep up with the camera on low-power hardware, and a few bits lost in transmission must not ruin a whole image (the rovers' ICER was designed to contain such damage). So space agencies standardized a few simple methods: CCSDS 121, prediction plus Rice codes, lossless; CCSDS 122, wavelets; and CCSDS 123, prediction across spectral bands, lossless or with an error limit. Each mission picks what it needs:")}${cite("rice", "ccsds122", "ccsds123")}</p>
+          <div class="sat-prose">${table([L("任务", "Mission"), L("数据", "Data"), L("方法", "Method"), L("无损？", "Lossless?"), L("压缩比", "Ratio"), L("来源", "Source")], missions)}</div>
+          <p>${L(
+            "差别来自数据量和链路：Landsat 保持每个像素不变，接受只有约 1.5:1；哨兵 2 号每秒 1.3 吉比特的数据，只有有损压缩才能压到链路以下（见实验 1）。Landsat 的下一代数据量更大，1.5:1 就发不完了，所以正在考虑允许设定误差上限的近无损压缩。",
+            "The difference comes from data volume and the link. Landsat keeps every pixel exact and accepts about 1.5:1. Sentinel-2's 1.3 gigabits per second only fit under its link with lossy compression (see Experiment 1). Landsat's successor will produce so much more data that 1.5:1 would no longer fit, so near-lossless compression with an error limit is being considered.")}</p>
+
+          <h3 class="sat-q">${L("问题 2：遥感图像的缩略图是怎么压缩的？", "Question 2: how are the thumbnails of remote-sensing images compressed?")}</h3>
+          <p class="sat-answer">${L(
+            `<b>先缩小，再有损压缩。</b>${term("browse-image", "缩略图（浏览图）")}在地面上从处理好的图像另外生成，只用来帮人挑选影像，不用于分析，所以可以压得很狠。`,
+            `<b>Shrink first, then compress lossily.</b> A thumbnail (${term("browse-image")}) is made separately on the ground from the processed image. It only helps people pick scenes and is not used for analysis, so it can be compressed hard.`)}</p>
+          <div class="sat-prose">${table([L("谁", "Who"), L("怎么做", "How"), L("来源", "Source")], thumbs)}</div>
+          ${note("key", "<p>" + L(
+            "还有一个更省事的办法：把小图直接藏在大文件里。JPEG 2000 的小波分层里，最粗的那一层本身就是一张小图；云优化 GeoTIFF（COG）在文件里预先存好几级缩小的“概览图”。看图软件只读文件里这一小部分，就能显示缩略图，不用解码整幅影像。",
+            "A shortcut is to keep the small picture inside the big file. In JPEG 2000's wavelet layers, the coarsest layer already is a small picture, and a Cloud Optimized GeoTIFF (COG) stores ready-made reduced “overviews” in the file. A viewer reads just that small part to show a thumbnail, without decoding the whole scene.") + "</p>" + cite("cog"))}`,
+
+        play: `
+          <div class="toy" data-sat-link>
+            <h3>${L("实验 1：不压缩，发得完吗？", "Experiment 1: could it be sent without compression?")}</h3>
+            ${guide({
+              shows: L("用哨兵 2 号自己的数字：相机每秒约 1.3 吉比特，下行链路每秒 560 兆比特。拖动压缩比，看压缩后的数据流能不能装进链路。",
+                "Using Sentinel-2's own numbers: the camera makes about 1.3 gigabits per second and the downlink carries 560 megabits per second. Drag the compression ratio and see whether the compressed stream fits the link."),
+              tries: [
+                { do: L("先看不压缩（1:1）。", "Start with no compression (1:1)."), set: { target: '[data-sat-preset="1"]', value: "click" },
+                  see: L("数据流比链路快 2.3 倍，哪怕卫星时时刻刻都在和地面通信也发不完。", "The stream is 2.3 times faster than the link, so it could not keep up even if the satellite were in contact all the time.") },
+                { do: L("换成 Landsat 那样的无损压缩（1.5:1）。", "Switch to lossless compression like Landsat's (1.5:1)."), set: { target: '[data-sat-preset="1.5"]', value: "click" },
+                  see: L("867 Mbit/s，仍然超过 560：对哨兵 2 号来说，只靠无损不够。", "867 Mbit/s, still above 560: for Sentinel-2, lossless alone is not enough.") },
+                { do: L("换成哨兵 2 号实际的有损压缩（约 2.9:1）。", "Switch to Sentinel-2's actual lossy compression (about 2.9:1)."), set: { target: '[data-sat-preset="2.9"]', value: "click" },
+                  see: L("约 450 Mbit/s，装得下，还留了一点余量。", "About 450 Mbit/s: it fits, with a little room to spare.") },
+              ],
+              reassure: L("这里按每秒比较，只为看清数量级。实际上相机只在陆地和沿海上空拍摄，数据先存进 2.4 Tbit 的存储器，再在通信窗口里发送。",
+                "This compares per second only to show the scale. In reality the camera records only over land and coasts, and the data wait in 2.4 Tbit of on-board memory until a contact window opens."),
+            })}
+            <div class="toy-row">
+              <label><span>${L("压缩比", "Compression ratio")} <output></output></span><input type="range" min="1" max="4" step="0.1" value="1" data-sat-ratio></label>
+              <span>${[["1", "1:1"], ["1.5", "1.5:1"], ["2.9", "2.9:1"]].map(([v, t]) => '<button type="button" class="do-it" data-sat-preset="' + v + '">' + t + "</button>").join(" ")}</span>
+            </div>
+            <div class="sat-bars" data-sat-bars></div>
+            <p class="explain" data-sat-link-explain aria-live="polite"></p>
+          </div>
+
+          <div class="toy" data-sat-thumb>
+            <h3>${L("实验 2：像火星车那样做缩略图", "Experiment 2: make a thumbnail the way the Mars rovers did")}</h3>
+            ${guide({
+              shows: L("把图像切成 b×b 的小块，每块取平均，变成一个像素。火星车用的是 16×16，把 1024×1024 变成 64×64。",
+                "Cut the picture into b×b blocks and replace each block by its average, one pixel per block. The rovers used 16×16, turning 1024×1024 into 64×64."),
+              tries: [
+                { do: L("把块大小拖到 4。", "Drag the block size to 4."), set: { target: "[data-sat-block]", value: "2" },
+                  see: L("只剩 1/16 的像素，田块和河流还认得出来。", "Only 1/16 of the pixels are left, yet the fields and the river are still clear.") },
+                { do: L("拖到 16（火星车的设置）。", "Drag it to 16 (the rovers' setting)."), set: { target: "[data-sat-block]", value: "4" },
+                  see: L("只剩 1/256 的像素：路和小镇糊掉了，但够判断这张图值不值得要完整版。", "Only 1/256 of the pixels: the road and town blur away, but it is enough to decide whether the full image is worth requesting.") },
+              ],
+              reassure: L("取平均本身也是一种压缩：它丢掉细节，留下大的结构，和小波最粗的那一层是同一个想法。", "Averaging is itself a kind of compression: it drops detail and keeps the large structure, the same idea as the coarsest wavelet layer."),
+            })}
+            <div class="toy-row">
+              <label><span>${L("块大小 b", "Block size b")} <output></output></span><input type="range" min="0" max="5" step="1" value="0" data-sat-block></label>
+            </div>
+            <div class="sat-thumbs">
+              <figure><canvas width="${SCENE}" height="${SCENE}" data-sat-orig></canvas><figcaption>${L("原图（虚构的农田场景，256×256）", "Original (an invented farmland scene, 256×256)")}</figcaption></figure>
+              <figure><canvas width="${SCENE}" height="${SCENE}" data-sat-small></canvas><figcaption data-sat-small-cap></figcaption></figure>
+            </div>
+            <div class="stat-row" data-sat-thumb-stats></div>
+          </div>`,
+
+        buildTitle: L("它是怎么构建的：Landsat 的 Rice 编码", "How it is built: Landsat's Rice coding"),
+        build: `
+          <p>${L(
+            `Landsat 8 和 9 用的 CCSDS 121 标准，核心就是两步：用前一个样本预测当前样本，再把差值用 ${term("golomb-rice", "Rice 码")} 写出。每 16 个样本为一组，编码器试遍所有的 k，选出让这一组最短的那个，并用几个比特告诉解码器。差值越小，最好的 k 就越小，码也越短。`,
+            `The CCSDS 121 standard used by Landsat 8 and 9 comes down to two steps: predict each sample from the one before it, then write the difference with a ${term("golomb-rice", "Rice code")}. For each block of 16 samples the encoder tries every k, keeps the one that makes the block shortest, and tells the decoder which k it chose in a few bits. The smaller the differences, the smaller the best k and the shorter the code.`)}</p>
+          <div class="toy" data-sat-rice>
+            <div class="toy-row">
+              <label><span>${L("一行 16 个样本（12 比特）", "A row of 16 samples (12-bit)")}</span>
+                <select data-sat-row>${Object.entries(ROWS).map(([k, r]) => '<option value="' + k + '">' + pick(r.name) + "</option>").join("")}</select></label>
+            </div>
+            <div data-sat-rice-out></div>
+          </div>
+          ${pseudo([
+            "function RICE_ENCODE(samples, previous):      // one block of 16 samples",
+            "  for each x in samples:",
+            "    e ← x − previous; previous ← x           // predict from the sample before",
+            "    m ← fold(e)                              // 0, −1, 1, −2, … → 0, 1, 2, 3, …",
+            "  k ← the k (0…11) that makes the block shortest",
+            "  write k in 4 bits",
+            "  for each m:",
+            "    write (m >> k) zeros, then a 1          // the large part, in unary",
+            "    write the low k bits of m                // the small part, as is",
+          ], { title: L("CCSDS 121 的核心（简化）", "The core of CCSDS 121 (simplified)") })}
+          <p>${L("真实标准还多几种选择，比如一整组都是 0 时只用一个短码。", "The real standard adds a few more options, such as one short code for a block that is all zeros.")}${cite("rice")}</p>`,
+
+        remember: [
+          L("卫星的相机产生数据比下行链路快，所以压缩在卫星上就开始了，而且方法要简单、能实时运行、经得起传输错误。", "A satellite's camera makes data faster than its downlink can send, so compression starts on board, with methods that are simple, real-time and robust to transmission errors."),
+          L("数据量和链路决定方法：Landsat 保持无损（约 1.5:1），哨兵 2 号要用有损小波（约 2.9:1）才发得完。", "Data volume and the link decide the method: Landsat stays lossless (about 1.5:1), while Sentinel-2 needs lossy wavelets (about 2.9:1) to fit its link."),
+          L("缩略图是地面上另做的：先缩小，再有损压缩，只用来挑选影像；JPEG 2000 和 COG 甚至把小图直接存在大文件里。", "Thumbnails are made separately on the ground: shrink, then compress lossily, for choosing scenes only; JPEG 2000 and COG even keep the small picture inside the big file."),
+        ],
+        check: [
+          {
+            q: L("哨兵 2 号为什么不用无损压缩？", "Why doesn't Sentinel-2 use lossless compression?"),
+            options: [L("无损压缩在太空里不能用", "Lossless compression does not work in space"), L("约 1.5:1 的无损压缩，数据流仍然比下行链路快", "At about 1.5:1, a lossless stream would still be faster than its downlink"), L("有损压缩更简单", "Lossy compression is simpler")],
+            answer: 1,
+            why: L("1.3 Gbit/s ÷ 1.5 ≈ 867 Mbit/s，仍然超过 560 Mbit/s 的链路；Landsat 就在用无损压缩。", "1.3 Gbit/s ÷ 1.5 ≈ 867 Mbit/s, still above the 560 Mbit/s link; Landsat does use lossless compression."),
+          },
+          {
+            q: L("Rice 编码里，一组样本的差值普遍变大时，最好的 k 会怎样？", "In Rice coding, what happens to the best k when a block's differences get larger?"),
+            options: [L("变小", "It gets smaller"), L("变大", "It gets larger"), L("不变", "It stays the same")],
+            answer: 1,
+            why: L("k 是直接写出的低位个数。数越大，就要让更多的位直接写出，否则一元码部分会很长。", "k is the number of low bits written as they are. Larger values need more of them, or the unary part becomes very long."),
+          },
+          {
+            q: L("能不能用 Landsat 的浏览图（JPEG）来做植被变化的科学分析？", "Can you use Landsat's browse JPEGs for a scientific study of vegetation change?"),
+            options: [L("可以，它们是全分辨率的", "Yes, they are full resolution"), L("不行，它们经过拉伸和有损压缩，只用来挑选影像", "No, they are stretched and lossily compressed, made for choosing scenes only")],
+            answer: 1,
+            why: L("分析要用原始的科学数据产品；浏览图的颜色和数值都已经被改过。", "Analysis needs the scientific data products; a browse image's colors and values have already been changed."),
+          },
+        ],
+      };
+    },
+
+    mount(root) {
+      // Experiment 1: compressed stream against the downlink.
+      const link = root.querySelector("[data-sat-link]");
+      const ratio = link.querySelector("[data-sat-ratio]");
+      const RAW = 1300, DOWN = 560;
+      const drawLink = () => {
+        const r = Number(ratio.value), stream = RAW / r, max = RAW;
+        ratio.closest("label").querySelector("output").textContent = r.toFixed(1) + ":1";
+        const bar = (name, value, cls) => '<div class="sat-bar"><span>' + name + '</span><div class="' + cls + '" style="width:' + (value / max * 100).toFixed(1) + '%"></div><span>' + Math.round(value) + " Mbit/s</span></div>";
+        link.querySelector("[data-sat-bars]").innerHTML =
+          bar(L("相机原始数据", "Camera, raw"), RAW, "") +
+          bar(L("压缩后", "After compression"), stream, stream <= DOWN ? "ok" : "over") +
+          bar(L("下行链路", "Downlink"), DOWN, "link");
+        link.querySelector("[data-sat-link-explain]").textContent = stream <= DOWN
+          ? L("装得下：压缩后的数据流占链路的 " + Math.round(stream / DOWN * 100) + "%。", "It fits: the compressed stream uses " + Math.round(stream / DOWN * 100) + "% of the link.")
+          : L("装不下：压缩后的数据流仍是链路的 " + (stream / DOWN).toFixed(1) + " 倍。至少要压到 " + (RAW / DOWN).toFixed(1) + ":1。", "Too much: the compressed stream is still " + (stream / DOWN).toFixed(1) + " times the link. It needs at least " + (RAW / DOWN).toFixed(1) + ":1.");
+      };
+      ratio.addEventListener("input", drawLink);
+      link.addEventListener("click", event => {
+        const preset = event.target.closest("[data-sat-preset]");
+        if (!preset) return;
+        ratio.value = preset.dataset.satPreset;
+        drawLink();
+      });
+      drawLink();
+
+      // Experiment 2: thumbnails by block averaging.
+      const thumb = root.querySelector("[data-sat-thumb]");
+      const scene = makeScene();
+      const paint = (canvas, at) => {
+        const context = canvas.getContext("2d"), frame = context.createImageData(SCENE, SCENE);
+        for (let y = 0; y < SCENE; y++) for (let x = 0; x < SCENE; x++) frame.data.set([...at(y, x), 255], (y * SCENE + x) * 4);
+        context.putImageData(frame, 0, 0);
+      };
+      paint(thumb.querySelector("[data-sat-orig]"), (y, x) => scene[y][x]);
+      const block = thumb.querySelector("[data-sat-block]");
+      const stat = (label, value) => '<div class="stat"><span>' + label + "</span><b>" + value + "</b></div>";
+      const drawThumb = () => {
+        const b = 2 ** Number(block.value), n = SCENE / b;
+        block.closest("label").querySelector("output").textContent = b + "×" + b;
+        const avg = Array.from({ length: n }, (_, by) => Array.from({ length: n }, (_, bx) => {
+          const sum = [0, 0, 0];
+          for (let y = by * b; y < by * b + b; y++) for (let x = bx * b; x < bx * b + b; x++) scene[y][x].forEach((v, c) => (sum[c] += v));
+          return sum.map(v => Math.round(v / (b * b)));
+        }));
+        paint(thumb.querySelector("[data-sat-small]"), (y, x) => avg[Math.floor(y / b)][Math.floor(x / b)]);
+        thumb.querySelector("[data-sat-small-cap]").textContent = L("缩略图：" + n + "×" + n + " 个像素（放大显示）", "Thumbnail: " + n + "×" + n + " pixels (shown enlarged)");
+        thumb.querySelector("[data-sat-thumb-stats]").innerHTML =
+          stat(L("保留的像素", "Pixels kept"), n * n + " / " + SCENE * SCENE) +
+          stat(L("比例", "Share"), b === 1 ? "1" : "1/" + b * b) +
+          stat(L("火星车（1024×1024，16×16 块）", "Mars rover (1024×1024, 16×16 blocks)"), L("约 650 字节", "≈ 650 bytes"));
+      };
+      block.addEventListener("input", drawThumb);
+      drawThumb();
+
+      // Rice coding of one block.
+      const rice = root.querySelector("[data-sat-rice]");
+      const rowSel = rice.querySelector("[data-sat-row]");
+      const drawRice = () => {
+        const row = ROWS[rowSel.value], { m, costs, best } = riceBlock(row.samples, row.previous);
+        const raw = row.samples.length * 12;
+        const shown = costs.filter(c => c.k <= Math.min(11, best.k + 3) && c.k >= Math.max(0, best.k - 3));
+        rice.querySelector("[data-sat-rice-out]").innerHTML =
+          cells(row.samples, { title: L("样本（前一个样本是 " + row.previous + "）", "Samples (the one before is " + row.previous + ")") }) +
+          cells(m, { title: L("差值折成非负数 m", "Differences folded to non-negative m") }) +
+          '<div class="sat-rice">' + table(["k", L("这一组的总比特数", "Bits for the block"), L("压缩比（原始 " + raw + " 比特）", "Ratio (raw " + raw + " bits)")],
+            shown.map(c => [c.k, c.k === best.k ? '<b class="sat-best">' + c.bits + " ✓</b>" : c.bits, (raw / c.bits).toFixed(2) + ":1"])) + "</div>" +
+          '<p class="cells-title">' + L("k = " + best.k + " 时写出的比特（每个码字之间加了空格方便阅读）：", "The bits written with k = " + best.k + " (spaces added between codewords for reading):") + "</p>" +
+          '<p class="sat-words"><i>' + best.k.toString(2).padStart(4, "0") + "</i> " + m.map(v => riceWord(v, best.k)).join(" ") + "</p>" +
+          '<p class="explain">' + L(
+            "最好的 k 是 " + best.k + "：这一组从 " + raw + " 比特变成 " + best.bits + " 比特，" + (raw / best.bits).toFixed(2) + ":1。" +
+              (rowSel.value === "busy" ? "差值又大又乱，k 只好取大，几乎省不下什么：这就是 Landsat 平均只有 1.5:1 的原因之一。" : rowSel.value === "edge" ? "两处跳变的差值很大，一元码部分很长，拖累了整组。" : "差值都很小，所以码很短。"),
+            "The best k is " + best.k + ": the block goes from " + raw + " bits to " + best.bits + ", " + (raw / best.bits).toFixed(2) + ":1. " +
+              (rowSel.value === "busy" ? "The differences are large and irregular, so k has to be large and little is saved; this is one reason Landsat averages only about 1.5:1." : rowSel.value === "edge" ? "The two jumps give large differences whose unary parts are long, dragging down the whole block." : "All the differences are small, so the codes are short.")) + "</p>";
+      };
+      rowSel.addEventListener("change", drawRice);
+      rowSel.addEventListener("input", drawRice);
+      drawRice();
+    },
+  });
+})();

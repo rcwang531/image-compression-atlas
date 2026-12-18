@@ -11,13 +11,15 @@ The **learning path** opens with an introduction, "Why compress?": a
 storage-pressure monitor with headline figures, the published sizes and
 daily intake of large archives by sector (climate, remote sensing, physics,
 AI, life sciences, web), and a dated, sourced news timeline. It then teaches
-the building blocks of a codec in 16 modules, grouped into four parts: foundations (the pipeline, entropy, Huffman,
+the building blocks of a codec in 17 modules, grouped into five parts: foundations (the pipeline, entropy, Huffman,
 arithmetic coding, ANS), the lossless toolbox (prediction, context modeling,
 LZ77), transforms and error control (DCT, quantization, wavelets,
 near-lossless, and a history of the JPEG family from 1974 to JPEG AI that
 shows which members are lossless and how), and learned compression (ending with how entropy, decision
-trees and autoencoders are connected). Every module page has the same
-shape: intuition, an interactive toy, how it is built (pseudocode, often with
+trees and autoencoders are connected), and real-world examples (how satellites
+compress images before sending them to the ground, and how archive thumbnails
+are made). Every module page has the same
+shape: a one-minute TL;DR, intuition, an interactive toy, how it is built (pseudocode, often with
 a step-by-step walkthrough), and a short "what to remember" list with
 self-check questions. Technical terms have a dotted underline; hover, focus,
 or tap them for a one-sentence definition. The glossary page (`#glossary`,
