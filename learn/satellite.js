@@ -5,6 +5,14 @@ defineTerms({
     zh: ["下行链路", "卫星把数据发回地面的无线电或激光连接。它的速度是固定的，而且只有地面站或中继卫星在视野内时才能使用。"],
     en: ["Downlink", "The radio or laser link that carries data from a satellite down to Earth. Its speed is fixed, and it works only while a ground station or a relay satellite is in view.", "downlink"],
   },
+  ccsds: {
+    zh: ["CCSDS（空间数据系统咨询委员会）", "各国航天机构 1982 年成立的组织，为航天数据和通信制定标准，让一个机构的航天器发回的数据，别的机构也能读。它的三个压缩标准：121（任何一串数字，无损）、122（单波段图像，小波）、123（多波段图像，预测）。", "CCSDS"],
+    en: ["CCSDS (Consultative Committee for Space Data Systems)", "A body founded by space agencies in 1982 that agrees standards for space data and communication, so data from one agency's spacecraft can be read by another's. Its three compression standards are 121 (any stream of numbers, lossless), 122 (one-band images, wavelets) and 123 (many-band images, prediction).", "CCSDS"],
+  },
+  hyperspectral: {
+    zh: ["高光谱", "把每个像素按几百个很窄的颜色波段记录下来，而不是普通照片的红、绿、蓝三个。相邻波段非常相似。"],
+    en: ["Hyperspectral", "Recording every pixel in hundreds of narrow color bands instead of a photo's three (red, green, blue). Neighboring bands are very alike.", "hyperspectral"],
+  },
   "browse-image": {
     zh: ["浏览图（快视图）", "卫星图像的缩小版，经过有损压缩，用来快速查找和挑选影像，不用于科学分析。也叫缩略图或 quicklook。", "浏览图"],
     en: ["Browse image (quicklook)", "A reduced, lossy-compressed copy of a satellite image, made so people can find and pick scenes quickly; it is not meant for scientific analysis. Also called a thumbnail or quicklook.", "browse image"],
@@ -127,7 +135,7 @@ defineTerms({
       "A satellite's camera makes data faster than its radio can send it to Earth. Sentinel-2's camera produces about 1.3 gigabits per second, while its downlink carries 560 megabits per second, and only while a ground station or a relay satellite is in view. So the data are compressed on board, before they reach the ground, with methods simple enough to keep up on small, low-power chips. Landsat 8 and 9 compress losslessly: they predict each value from the one before and write the small difference with a short code, which gives about 1.5:1. Sentinel-2 needs more, so it uses lossy wavelet compression similar to JPEG 2000, tuned band by band, at about 2.9:1. On the ground the images are processed and archived, and thumbnails are made separately: shrink the picture, then compress it lossily as JPEG, PNG or JPEG 2000, because thumbnails only help people choose scenes. The Mars rovers moved that step into space: they sent 64×64 thumbnails of about 650 bytes as previews, so the team could pick which full images deserved the scarce link.",
     ],
     needs: ["prediction", "wavelet", "jpeg"],
-    milestones: ["jpeg-ls", "jpeg-2000", "lifting"],
+    milestones: ["rice", "icer", "ccsds-123", "jpeg-ls", "jpeg-2000"],
 
     render() {
       const chain = [
@@ -138,13 +146,13 @@ defineTerms({
         ["ground", L("缩略图", "Thumbnails"), L("缩小后有损压缩，只用来浏览和挑选", "shrunk and lossily compressed, for browsing and choosing only"), "JPEG · PNG · JPEG 2000"],
       ];
       const missions = [
-        ["Landsat 8 / 9", L("OLI 相机，12 比特", "OLI camera, 12-bit"), L("Rice 编码（CCSDS 121）：用前一个值预测，再用短码写差值", "Rice coding (CCSDS 121): predict from the previous value, write the difference with a short code"),
+        ["Landsat 8 / 9", L("OLI 相机，12 比特", "OLI camera, 12-bit"), L('<a class="text-link" href="#method/rice">Rice 编码（CCSDS 121）</a>：用前一个值预测，再用短码写差值', '<a class="text-link" href="#method/rice">Rice coding (CCSDS 121)</a>: predict from the previous value, write the difference with a short code'),
           "<b>" + L("无损", "lossless") + "</b>", "≈ 1.5:1", cite("l8", "landis")],
         [L("哨兵 2 号", "Sentinel-2"), L("MSI 相机，13 个波段，12 比特", "MSI camera, 13 bands, 12-bit"), L("小波 + 按位平面编码，类似 JPEG 2000", "wavelets plus bit-plane coding, similar to JPEG 2000"),
           "<b>" + L("有损", "lossy") + "</b>", "≈ 2.9:1", cite("s2")],
-        [L("火星车勇气号 / 机遇号", "Mars rovers Spirit and Opportunity"), L("1024×1024 图像，12 比特", "1024×1024 images, 12-bit"), L("大多数图像用 ICER（小波）；要求无损时用 LOCO（预测，JPEG-LS 的前身）", "ICER (wavelets) for most images; LOCO (prediction, the ancestor of JPEG-LS) when lossless is needed"),
+        [L("火星车勇气号 / 机遇号", "Mars rovers Spirit and Opportunity"), L("1024×1024 图像，12 比特", "1024×1024 images, 12-bit"), L('大多数图像用 <a class="text-link" href="#method/icer">ICER</a>（小波）；要求无损时用 LOCO（预测，JPEG-LS 的前身）', '<a class="text-link" href="#method/icer">ICER</a> (wavelets) for most images; LOCO (prediction, the ancestor of JPEG-LS) when lossless is needed'),
           L("两者都有", "both"), L("缩略图约 1.27 比特/像素", "thumbnails ≈ 1.27 bits/pixel"), cite("mer", "icer")],
-        ["Landsat Next", L("计划中", "planned"), L("考虑用 CCSDS 123：跨波段预测，允许设定误差上限", "CCSDS 123 under consideration: prediction across bands, with an optional error limit"),
+        ["Landsat Next", L("计划中", "planned"), L('考虑用 <a class="text-link" href="#method/ccsds-123">CCSDS 123</a>：跨波段预测，允许设定误差上限', '<a class="text-link" href="#method/ccsds-123">CCSDS 123</a> under consideration: prediction across bands, with an optional error limit'),
           L("近无损", "near-lossless"), L("1.5:1 不够用", "1.5:1 would not fit"), cite("landis", "ccsds123")],
       ];
       const thumbs = [
@@ -166,8 +174,8 @@ defineTerms({
             `<b>有，而且是在卫星上压缩的。</b>相机产生数据比${term("downlink")}发得快，而下行时间又有限，不压缩就发不完。`,
             `<b>Yes, and it happens on the satellite.</b> The camera makes data faster than the ${term("downlink")} can carry it, and the link is only open part of the time, so without compression the data could not all be sent.`)}</p>
           <p>${L(
-            "星上压缩有自己的限制：它要在低功耗的硬件上跟上相机的速度，而且传输中丢掉几个比特，不能毁掉整张图（火星车的 ICER 专门设计了把损坏限制在局部的机制）。所以航天机构制定了几种简单的标准方法：CCSDS 121 用预测加 Rice 码，无损；CCSDS 122 用小波；CCSDS 123 在多个波段之间预测，可以无损，也可以设定误差上限。各任务按自己的需要选择：",
-            "On-board compression has its own limits. It must keep up with the camera on low-power hardware, and a few bits lost in transmission must not ruin a whole image (the rovers' ICER was designed to contain such damage). So space agencies standardized a few simple methods: CCSDS 121, prediction plus Rice codes, lossless; CCSDS 122, wavelets; and CCSDS 123, prediction across spectral bands, lossless or with an error limit. Each mission picks what it needs:")}${cite("rice", "ccsds122", "ccsds123")}</p>
+            `星上压缩有自己的限制：它要在低功耗的硬件上跟上相机的速度，而且传输中丢掉几个比特，不能毁掉整张图（火星车的 ICER 专门设计了把损坏限制在局部的机制）。所以航天机构通过 ${term("ccsds")} 制定了几种简单的标准方法：<a class="text-link" href="#method/rice">CCSDS 121</a> 用预测加 Rice 码，无损；CCSDS 122 用小波；<a class="text-link" href="#method/ccsds-123">CCSDS 123</a> 在多个波段之间预测，可以无损，也可以设定误差上限。各任务按自己的需要选择：`,
+            `On-board compression has its own limits. It must keep up with the camera on low-power hardware, and a few bits lost in transmission must not ruin a whole image (the rovers' ICER was designed to contain such damage). So space agencies agreed a few simple standard methods through ${term("ccsds")}: <a class="text-link" href="#method/rice">CCSDS 121</a>, prediction plus Rice codes, lossless; CCSDS 122, wavelets; and <a class="text-link" href="#method/ccsds-123">CCSDS 123</a>, prediction across spectral bands, lossless or with an error limit. Each mission picks what it needs:`)}${cite("rice", "ccsds122", "ccsds123")}</p>
           <div class="sat-prose">${table([L("任务", "Mission"), L("数据", "Data"), L("方法", "Method"), L("无损？", "Lossless?"), L("压缩比", "Ratio"), L("来源", "Source")], missions)}</div>
           <p>${L(
             "差别来自数据量和链路：Landsat 保持每个像素不变，接受只有约 1.5:1；哨兵 2 号每秒 1.3 吉比特的数据，只有有损压缩才能压到链路以下（见实验 1）。Landsat 的下一代数据量更大，1.5:1 就发不完了，所以正在考虑允许设定误差上限的近无损压缩。",
@@ -233,8 +241,8 @@ defineTerms({
         buildTitle: L("它是怎么构建的：Landsat 的 Rice 编码", "How it is built: Landsat's Rice coding"),
         build: `
           <p>${L(
-            `Landsat 8 和 9 用的 CCSDS 121 标准，核心就是两步：用前一个样本预测当前样本，再把差值用 ${term("golomb-rice", "Rice 码")} 写出。每 16 个样本为一组，编码器试遍所有的 k，选出让这一组最短的那个，并用几个比特告诉解码器。差值越小，最好的 k 就越小，码也越短。`,
-            `The CCSDS 121 standard used by Landsat 8 and 9 comes down to two steps: predict each sample from the one before it, then write the difference with a ${term("golomb-rice", "Rice code")}. For each block of 16 samples the encoder tries every k, keeps the one that makes the block shortest, and tells the decoder which k it chose in a few bits. The smaller the differences, the smaller the best k and the shorter the code.`)}</p>
+            `Landsat 8 和 9 用的 CCSDS 121 标准，核心就是两步：用前一个样本预测当前样本，再把差值用 ${term("golomb-rice", "Rice 码")} 写出（详见 <a class="text-link" href="#method/rice">Rice 编码</a>这一页）。每 16 个样本为一组，编码器试遍所有的 k，选出让这一组最短的那个，并用几个比特告诉解码器。差值越小，最好的 k 就越小，码也越短。`,
+            `The CCSDS 121 standard used by Landsat 8 and 9 comes down to two steps: predict each sample from the one before it, then write the difference with a ${term("golomb-rice", "Rice code")} (see the <a class="text-link" href="#method/rice">Rice coding</a> page). For each block of 16 samples the encoder tries every k, keeps the one that makes the block shortest, and tells the decoder which k it chose in a few bits. The smaller the differences, the smaller the best k and the shorter the code.`)}</p>
           <div class="toy" data-sat-rice>
             <div class="toy-row">
               <label><span>${L("一行 16 个样本（12 比特）", "A row of 16 samples (12-bit)")}</span>

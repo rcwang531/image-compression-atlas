@@ -30,7 +30,7 @@ or tap them for a one-sentence definition. The glossary page (`#glossary`,
 or `#glossary/<term>` for one entry) lists every term and the modules that
 use it.
 
-The **history map** lays 47 milestones out over time as a family tree, in bands
+The **history map** lays 50 milestones out over time as a family tree, in bands
 for five areas (entropy coding, prediction, transform coding, error-bounded
 coding, learned compression). Each band says what the area and its branches are
 about and links the lessons. Hovering a milestone draws what it built on and

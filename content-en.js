@@ -26,6 +26,12 @@ const englishChapters = {
     "The encoder searches a window of previously processed data and represents matches by distance and length. DEFLATE combines such references with Huffman coding. PNG uses it after reversible row filtering.",
     ["Scan the input", "Find an earlier match", "Emit a reference or literal"],
   ],
+  rice: [
+    "Rice coding (CCSDS 121)",
+    "Pick one setting k per block: small values get short codes, the low bits of larger ones are written as they are.",
+    "Predict each value from the one before, fold the difference into a non-negative number, then write it with a code that has a single setting k. For every block of 8 or 16 values the coder tries each k and keeps the shortest. It needs no code table and very little arithmetic, which suits spacecraft computers; CCSDS made it its lossless standard 121 in 1997.",
+    ["Predict from the previous value", "Try every k per block", "Write the codewords"],
+  ],
   arithmetic: [
     "Arithmetic coding",
     "Represent a whole symbol sequence by a progressively narrower probability interval.",
@@ -92,6 +98,12 @@ const englishChapters = {
     "The reversible path reconstructs each sample exactly when it retains all required information. Bit-plane coding and independent code blocks let an encoder organize quality layers for different rates. Part 1 also provides the irreversible 9/7 transform for lossy compression.",
     ["Compute integer wavelets", "Encode independent blocks", "Organize precision layers"],
   ],
+  icer: [
+    "ICER",
+    "A wavelet compressor for spacecraft: the important bits go first, and a lost piece spoils only its own region.",
+    "An integer wavelet splits the picture into a blurry copy and layers of detail, which are sent bit-plane by bit-plane, most important first, each bit compressed with a context model. The transformed picture is cut into independently compressed segments, so data lost in transmission damage only one region. The Spirit and Opportunity rovers compressed most of their images with it.",
+    ["Integer wavelet transform", "Split into independent segments", "Send bit plane by bit plane"],
+  ],
   yea: [
     "Two-stage near-lossless wavelet coding",
     "Send a lossy wavelet base image, then bound pixel errors with quantized residuals.",
@@ -109,6 +121,12 @@ const englishChapters = {
     "Combine reversible prediction, color transforms, and repeated-string coding.",
     "The lossless path can exploit patterns across neighboring pixels and color channels, then refer back to repeated pixel strings with LZ77. It shows how simple reversible tools can work together in a single format.",
     ["Transform colors and predict pixels", "Find repeated strings", "Code references and residuals"],
+  ],
+  "ccsds-123": [
+    "CCSDS 123 multispectral and hyperspectral compression",
+    "Predict from neighbors in the band and from earlier bands, with weights that learn as they go.",
+    "Each value is predicted by weighting a local average of already-coded neighbors in its band and the values at the same spot in earlier bands; the weights are adjusted after every value, and the decoder adjusts them the same way. Misses are written with Golomb–Rice codes. The 2012 first issue is lossless only; the 2019 second issue adds a per-value error limit (near-lossless).",
+    ["Neighbors in the band + earlier bands", "Weighted guess, then adjust the weights", "Code the miss"],
   ],
   ans: [
     "Asymmetric numeral systems",

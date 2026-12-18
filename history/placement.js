@@ -8,11 +8,13 @@ placeEntries({
   arithmetic: ["entropy.stream", ["shannon", "huffman"]],
   ans: ["entropy.stream", ["arithmetic", "huffman"]],
   lz77: ["entropy.dictionary", ["shannon"]],
+  rice: ["entropy.symbol", ["huffman"]],
 
   fax: ["prediction.bilevel", ["huffman"]],
   png: ["prediction.fixed", ["lz77", "huffman"]],
   calic: ["prediction.adaptive", ["jpeg", "arithmetic"]],
   "jpeg-ls": ["prediction.adaptive", ["jpeg", "calic"]],
+  "ccsds-123": ["prediction.adaptive", ["rice", "jpeg-ls"]],
   webp: ["prediction.formats", ["png", "lz77"]],
   "jpeg-xl": ["prediction.formats", ["jpeg", "jpeg-ls", "webp", "ans"]],
 
@@ -24,6 +26,7 @@ placeEntries({
   ezw: ["transform.wavelet", ["mallat", "arithmetic"]],
   lifting: ["transform.wavelet", ["mallat"]],
   "jpeg-2000": ["transform.wavelet", ["jpeg", "lifting", "ezw", "arithmetic"]],
+  icer: ["transform.wavelet", ["ezw", "lifting"]],
 
   yea: ["residual.two-stage", ["ezw", "jpeg-ls"]],
   mentzer: ["residual.two-stage", ["l3c"]],
