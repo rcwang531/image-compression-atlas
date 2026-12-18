@@ -537,7 +537,9 @@ function showEntry(chapter) {
         ${place ? '<span class="chip">' + pick(place.area.name) + (place.branch ? " › " + pick(place.branch.name) : "") + "</span>" : ""}
       </div>
       <h1>${item.name}</h1>
-      <p class="lead">${entry ? say(entry.hook) : item.lead}</p>
+      ${entry?.tldr
+        ? '<section class="tldr" aria-label="' + L("一分钟读完", "One-minute summary") + '"><strong>' + L("一分钟读完", "TL;DR") + "</strong><p>" + linkLessons(say(entry.tldr)) + "</p></section>"
+        : '<p class="lead">' + (entry ? say(entry.hook) : item.lead) + "</p>"}
       ${family}
       ${rich}
       ${demo ? `<section class="lab" id="chapter-lab"><h2>${L("动手试试：", "Try it: ")}${demo.title}</h2><div data-lab></div>

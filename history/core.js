@@ -86,6 +86,7 @@ function placeEntries(map) {
  *   parentNotes: { parentId: [zh, en] }, // what this milestone took from each parent
  *   short: [zh, en],                   // a label of at most ~18 characters for the time graph
  *   hook: [zh, en],                    // one plain line shown on the map
+ *   tldr: [zh, en],                    // one-minute paragraph opening the page (history/tldr.js)
  *   problem: [zh, en],                 // what was missing or wrong before
  *   idea: [zh, en],                    // the key insight in plain words (may use term())
  *   figure: () => svg string,          // a small schematic (use figSvg)

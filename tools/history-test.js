@@ -48,6 +48,14 @@ for (const c of chapters) {
         (entry.figure ? entry.figure() : "");
     } catch (error) { bad("RENDER   " + c.id + " (" + lang + "): " + error.message); continue; }
     if (/undefined|NaN/.test(html)) bad("TEXT     " + c.id + " (" + lang + "): contains undefined/NaN");
+    // Every milestone page opens with a one-minute paragraph, except those that redirect to a lesson.
+    if (!modules.some(m => m.id === c.id)) {
+      const tldr = say(entry.tldr);
+      const size = lang === "en" ? tldr.split(/\s+/).length : tldr.length;
+      if (!tldr) bad("TLDR     " + c.id + " (" + lang + "): missing");
+      else if (size > (lang === "en" ? 190 : 400)) bad("TLDR     " + c.id + " (" + lang + "): too long (" + size + ")");
+      if (/undefined|NaN|<|\n/.test(tldr)) bad("TLDR     " + c.id + " (" + lang + "): has markup or bad text");
+    }
     const missing = [...new Set([...html.matchAll(/data-term="([\w-]+)"/g)].map(m => m[1]).filter(k => !glossary[k]))];
     if (missing.length) bad("TERMS    " + c.id + " (" + lang + "): " + missing.join(", "));
     if (entry.figure && !/^<svg/.test(entry.figure())) bad("FIGURE   " + c.id + ": figure is not an <svg>");
