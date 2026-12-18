@@ -18,7 +18,11 @@ near-lossless, and a history of the JPEG family from 1974 to JPEG AI that
 shows which members are lossless and how), and learned compression (ending with how entropy, decision
 trees and autoencoders are connected), and real-world examples (how satellites
 compress images before sending them to the ground, and how archive thumbnails
-are made). Every module page has the same
+are made). A closing page, "Test your learning", has a scored quiz across the
+lessons, short hand calculations with answer checking, six build-it-yourself
+projects on public data, and real competitions, leaderboards and open-source
+projects to join (the Hutter Prize, CLIC, libjxl, zstd and others), each
+linked to the lessons it needs. Every module page has the same
 shape: a one-minute TL;DR, intuition, an interactive toy, how it is built (pseudocode, often with
 a step-by-step walkthrough), and a short "what to remember" list with
 self-check questions. Technical terms have a dotted underline; hover, focus,
