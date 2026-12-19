@@ -122,6 +122,36 @@ const englishChapters = {
     "The lossless path can exploit patterns across neighboring pixels and color channels, then refer back to repeated pixel strings with LZ77. It shows how simple reversible tools can work together in a single format.",
     ["Transform colors and predict pixels", "Find repeated strings", "Code references and residuals"],
   ],
+  "ccsds-122": [
+    "CCSDS 122 on-board image compression",
+    "Wavelet compression slimmed down for spacecraft hardware: three levels of 9/7 wavelets, then bit planes, with a size limit per segment.",
+    "A three-level 2-D 9/7 wavelet splits the image into a small blurry copy and layers of detail; the coefficients are then coded in blocks of 64 (one DC plus three families of parent, children and grandchildren) bit-plane by bit-plane, most important first. The image is split into independent segments, each stopped at a byte or quality limit; with the integer wavelet it can be lossless. It is far simpler than JPEG 2000 and suits low-power, radiation-hardened chips. Solar Orbiter's PHI and JUICE's JANUS camera use it.",
+    ["Three-level 9/7 wavelet", "Bit planes in blocks of 64", "Stop each segment at its limit"],
+  ],
+  baq: [
+    "BAQ block adaptive quantization (Magellan radar)",
+    "Radar echoes look like noise and cannot be predicted; estimate each block's strength, scale, and quantize with a few bits.",
+    "Raw echoes from a synthetic aperture radar are the sum of echoes from many scatterers, so they look like noise and neighbouring samples barely predict each other. But their strength changes slowly: cut the echoes into blocks, estimate each block's strength, scale by it, quantize with a 2–4-bit quantizer designed for a bell curve, and send the strength alongside. JPL designed it for the Magellan Venus radar in 1989, and nearly every radar satellite since has used it.",
+    ["Estimate each block's strength", "Scale and quantize with few bits", "Scale back and focus on the ground"],
+  ],
+  fdbaq: [
+    "Sentinel-1's FDBAQ",
+    "BAQ with a variable rate: blocks well above the noise get a finer quantizer, then Huffman codes.",
+    "Each block of 128 echo samples is scaled by its strength; the coder estimates how far the signal stands above the thermal noise, picks one of five quantizers (4 to 16 levels per magnitude) and writes the magnitudes with Huffman codes. Blocks near the noise cost very few bits, for an average of about 2.5 to 4.2 bits per sample (from 10) at a quality similar to fixed 3-bit BAQ. Sentinel-1 has used it since 2014.",
+    ["Estimate strength and signal-to-noise", "Pick one of five quantizers", "Huffman-code the magnitudes"],
+  ],
+  "lidar-window": [
+    "Lidar on-board signal selection (ICESat-2, GEDI)",
+    "Do not compress; find the signal on board and send only the photons or waveform samples around it.",
+    "Most of a spaceborne lidar's data is background noise, and as randomly arriving time stamps it barely compresses. ICESat-2 finds the ground with an on-board terrain map and histograms and downlinks only the photons in a narrow band around it, under 577 gigabits a day; GEDI searches for the return on board and downlinks only the waveform section around it, about 85 gigabits a day.",
+    ["Set the plausible range window", "Find the return by histogram or threshold", "Send only what lies around it"],
+  ],
+  bfpq: [
+    "NISAR block floating point quantization (BFPQ)",
+    "A block of samples shares one exponent and each keeps a few mantissa bits, adapting to strength block by block.",
+    "NISAR's radar compresses its echoes on board with block floating point quantization: a small block of samples shares one exponent that says how big it is, and each sample keeps only a few mantissa bits. On the ground the codes become lookup-table indexes stored in HDF5; the focused single-look complex products cut mantissas to 10 bits and then compress with shuffle and gzip.",
+    ["Set a shared exponent per block", "Keep a few mantissa bits per sample", "Look up values on the ground"],
+  ],
   "ccsds-123": [
     "CCSDS 123 multispectral and hyperspectral compression",
     "Predict from neighbors in the band and from earlier bands, with weights that learn as they go.",

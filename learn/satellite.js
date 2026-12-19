@@ -1,6 +1,14 @@
 "use strict";
 
 defineTerms({
+  sar: {
+    zh: ["合成孔径雷达（SAR）", "卫星向地面发射雷达脉冲并记录回波，再把飞过几公里所收到的回波合成一张高分辨率图像。它不需要阳光，也能穿透云层。", "合成孔径雷达"],
+    en: ["Synthetic aperture radar (SAR)", "A radar that sends pulses to the ground and records the echoes, then combines the echoes gathered over several kilometres of flight into one sharp image. It needs no sunlight and sees through clouds.", "synthetic aperture radar"],
+  },
+  lidar: {
+    zh: ["激光雷达", "发射激光脉冲并测量光返回所需的时间，从而得到距离、地面高程或植被高度。星载激光雷达有记录整条回波波形的，也有逐个数光子的。"],
+    en: ["Lidar", "An instrument that fires laser pulses and times how long the light takes to return, giving distance, surface height or vegetation height. Spaceborne lidars either record the whole return waveform or count single photons.", "lidar"],
+  },
   downlink: {
     zh: ["下行链路", "卫星把数据发回地面的无线电或激光连接。它的速度是固定的，而且只有地面站或中继卫星在视野内时才能使用。"],
     en: ["Downlink", "The radio or laser link that carries data from a satellite down to Earth. Its speed is fixed, and it works only while a ground station or a relay satellite is in view.", "downlink"],
@@ -33,6 +41,21 @@ defineTerms({
     frb: ["USGS · Landsat full-resolution browse images", "https://www.usgs.gov/landsat-missions/landsat-collection-2-full-resolution-browse-images"],
     pvi: ["Copernicus · Sentinel-2 preview image (PVI) update", "https://sentinels.copernicus.eu/-/copernicus-sentinel-2-quality-improvement-of-the-preview-image-pvi-"],
     cog: ["Cloud Optimized GeoTIFF", "https://cogeo.org/"],
+    ccsds122: ["CCSDS 122.0-B-2 (2017)", "https://public.ccsds.org/Pubs/122x0b2e1.pdf"],
+    janus: ["Palumbo et al. · JUICE JANUS (2025)", "https://elib.dlr.de/226174/1/s11214-025-01158-6.pdf"],
+    phi: ["Solanki et al. · Solar Orbiter PHI (2020)", "https://arxiv.org/abs/1903.11061"],
+    pleiades: ["Cucchetti et al. · Pléiades compression (ISPRS 2021)", "https://isprs-archives.copernicus.org/articles/XLIII-B3-2021/755/2021/isprs-archives-XLIII-B3-2021-755-2021.pdf"],
+    s1spp: ["Sentinel-1 SAR Space Packet Protocol Data Unit", "https://sentinels.copernicus.eu/documents/247904/2142675/Sentinel-1-SAR-Space-Packet-Protocol-Data-Unit.pdf"],
+    s1fdbaq: ["Azcueta et al. · FDBAQ performance (2026)", "https://www.mdpi.com/2072-4292/18/21/3682"],
+    s1cog: ["CDSE · Sentinel-1 COG", "https://documentation.dataspace.copernicus.eu/Data/Others/Sentinel1_COG.html"],
+    nisarhb: ["NISAR Science Users' Handbook", "https://assets.science.nasa.gov/content/dam/science/missions/nisar/nisar-jpl/pdf/NISAR_FINAL_9-6-19.pdf"],
+    isce3: ["ISCE3 · NISAR product defaults", "https://github.com/isce-framework/isce3/blob/develop/share/nisar/defaults/focus.yaml"],
+    tdx: ["Martone et al. · TanDEM-X quantization", "https://elib.dlr.de/80639/1/ASQ_for_SAR_Systems_and_Performance_Analysis_on_TanDEM-X_Data.pdf"],
+    atlas: ["McGarry et al. · ICESat-2 receiver algorithms (2021)", "https://ntrs.nasa.gov/api/citations/20210026058/downloads/ICESat2_ATLAS%20Onboard%20Flight%20Science%20Receiver%20Algorithms_%20Purpose%20Process%20and%20Performance.pdf"],
+    gedi: ["Dubayah et al. · GEDI (2020)", "https://ntrs.nasa.gov/api/citations/20200002117/downloads/20200002117.pdf"],
+    gedil1a: ["GEDI L1A data dictionary", "https://edcftp.cr.usgs.gov/project/lpdaac/GEDI_L1A-L1B/gedi_l1a_product_data_dictionary.html"],
+    hdf: ["Jelenak · Cloud-optimized HDF5 at NASA (2024)", "https://ntrs.nasa.gov/api/citations/20240008354/downloads/Cloud_Optimized.pdf"],
+    swot: ["NASA Tech Briefs · SWOT KaRIn on-board processor", "https://www.techbriefs.com/component/content/article/12216-npo-47789"],
     l1c: ["Copernicus · Sentinel-2 Level-1C product", "https://sentinels.copernicus.eu/sentinel-data-access/sentinel-products/sentinel-2-data-products/collection-1-level-1c"],
   };
   const cite = (...keys) => '<span class="sat-src">' + keys.map(k => '<a href="' + SRC[k][1] + '" target="_blank" rel="noopener">' + esc(SRC[k][0]) + "</a>").join(" · ") + "</span>";
@@ -135,7 +158,7 @@ defineTerms({
       "A satellite's camera makes data faster than its radio can send it to Earth. Sentinel-2's camera produces about 1.3 gigabits per second, while its downlink carries 560 megabits per second, and only while a ground station or a relay satellite is in view. So the data are compressed on board, before they reach the ground, with methods simple enough to keep up on small, low-power chips. Landsat 8 and 9 compress losslessly: they predict each value from the one before and write the small difference with a short code, which gives about 1.5:1. Sentinel-2 needs more, so it uses lossy wavelet compression similar to JPEG 2000, tuned band by band, at about 2.9:1. On the ground the images are processed and archived, and thumbnails are made separately: shrink the picture, then compress it lossily as JPEG, PNG or JPEG 2000, because thumbnails only help people choose scenes. The Mars rovers moved that step into space: they sent 64×64 thumbnails of about 650 bytes as previews, so the team could pick which full images deserved the scarce link.",
     ],
     needs: ["prediction", "wavelet", "jpeg"],
-    milestones: ["rice", "icer", "ccsds-123", "jpeg-ls", "jpeg-2000"],
+    milestones: ["rice", "icer", "ccsds-122", "ccsds-123", "jpeg-ls", "jpeg-2000", "baq", "fdbaq", "bfpq", "lidar-window"],
 
     render() {
       const chain = [
@@ -152,6 +175,10 @@ defineTerms({
           "<b>" + L("有损", "lossy") + "</b>", "≈ 2.9:1", cite("s2")],
         [L("火星车勇气号 / 机遇号", "Mars rovers Spirit and Opportunity"), L("1024×1024 图像，12 比特", "1024×1024 images, 12-bit"), L('大多数图像用 <a class="text-link" href="#method/icer">ICER</a>（小波）；要求无损时用 LOCO（预测，JPEG-LS 的前身）', '<a class="text-link" href="#method/icer">ICER</a> (wavelets) for most images; LOCO (prediction, the ancestor of JPEG-LS) when lossless is needed'),
           L("两者都有", "both"), L("缩略图约 1.27 比特/像素", "thumbnails ≈ 1.27 bits/pixel"), cite("mer", "icer")],
+        ["Pléiades-HR", L("全色与多光谱，12 比特", "panchromatic and multispectral, 12-bit"), L("CNES 自己的 9/7 小波 + 按位平面编码，和 CCSDS 122 同一思路", "CNES's own 9/7 wavelet plus bit-plane coding, the same design as CCSDS 122"),
+          "<b>" + L("有损", "lossy") + "</b>", L("每像素 2.5–2.8 比特", "2.5–2.8 bits/pixel"), cite("pleiades")],
+        [L("太阳轨道器 PHI · JUICE JANUS", "Solar Orbiter PHI · JUICE JANUS"), L("太阳磁图；木星卫星的图像", "solar magnetograms; images of Jupiter's moons"), L('<a class="text-link" href="#method/ccsds-122">CCSDS 122</a>：三层小波 + 按位平面编码，FPGA 实现', '<a class="text-link" href="#method/ccsds-122">CCSDS 122</a>: three-level wavelet plus bit-plane coding, on an FPGA'),
+          L("可选", "either"), L("PHI 约 3–4:1；JANUS 无损 1.5–2.5:1", "PHI about 3–4:1; JANUS lossless 1.5–2.5:1"), cite("phi", "janus")],
         ["Landsat Next", L("计划中", "planned"), L('考虑用 <a class="text-link" href="#method/ccsds-123">CCSDS 123</a>：跨波段预测，允许设定误差上限', '<a class="text-link" href="#method/ccsds-123">CCSDS 123</a> under consideration: prediction across bands, with an optional error limit'),
           L("近无损", "near-lossless"), L("1.5:1 不够用", "1.5:1 would not fit"), cite("landis", "ccsds123")],
       ];
@@ -188,7 +215,34 @@ defineTerms({
           <div class="sat-prose">${table([L("谁", "Who"), L("怎么做", "How"), L("来源", "Source")], thumbs)}</div>
           ${note("key", "<p>" + L(
             "还有一个更省事的办法：把小图直接藏在大文件里。JPEG 2000 的小波分层里，最粗的那一层本身就是一张小图；云优化 GeoTIFF（COG）在文件里预先存好几级缩小的“概览图”。看图软件只读文件里这一小部分，就能显示缩略图，不用解码整幅影像。",
-            "A shortcut is to keep the small picture inside the big file. In JPEG 2000's wavelet layers, the coarsest layer already is a small picture, and a Cloud Optimized GeoTIFF (COG) stores ready-made reduced “overviews” in the file. A viewer reads just that small part to show a thumbnail, without decoding the whole scene.") + "</p>" + cite("cog"))}`,
+            "A shortcut is to keep the small picture inside the big file. In JPEG 2000's wavelet layers, the coarsest layer already is a small picture, and a Cloud Optimized GeoTIFF (COG) stores ready-made reduced “overviews” in the file. A viewer reads just that small part to show a thumbnail, without decoding the whole scene.") + "</p>" + cite("cog"))}
+
+          <h3 class="sat-q">${L("问题 3：雷达和激光雷达卫星也这样压缩吗？", "Question 3: do radar and lidar satellites compress the same way?")}</h3>
+          <p class="sat-answer">${L(
+            `<b>不一样。</b>${term("sar")}和${term("lidar")}记录的不是图像，而是回波：雷达回波是成千上万个散射点的回声叠在一起，激光雷达的数据大多是随机到达的背景光子。它们看起来像噪声，没法用邻居预测，所以这些任务不靠预测或变换，而是<b>按块调整量化</b>，或者<b>在星上找到信号、只发那一段</b>。两种都是有损的，但丢掉的主要是噪声。`,
+            `<b>No.</b> A ${term("sar")} and a ${term("lidar")} record echoes, not pictures: a radar echo is the sum of thousands of scatterers, and most lidar data are randomly arriving background photons. Both look like noise and cannot be predicted from neighbours, so these missions do not rely on prediction or transforms. Instead they <b>fit the quantizer to each block</b>, or <b>find the signal on board and send only that stretch</b>. Both are lossy, but what they drop is mostly noise.`)}</p>
+          <div class="sat-prose">${table([L("任务", "Mission"), L("仪器", "Instrument"), L("星上", "On board"), L("地面产品", "Ground products"), L("来源", "Source")], [
+            [L("哨兵 1 号（2014–）", "Sentinel-1 (2014–)"), L("C 波段雷达，10 比特样本", "C-band radar, 10-bit samples"),
+              L('<a class="text-link" href="#method/fdbaq">FDBAQ</a>：每块按信噪比选量化器，再用 Huffman 码；平均每样本约 2.5–4.2 比特', '<a class="text-link" href="#method/fdbaq">FDBAQ</a>: a quantizer chosen per block by signal-to-noise, then Huffman codes; about 2.5–4.2 bits per sample'),
+              L("SLC 的 GeoTIFF 不压缩；GRD 转成 ZSTD 无损压缩的云优化 GeoTIFF", "SLC GeoTIFFs uncompressed; GRD converted to Cloud Optimized GeoTIFFs with lossless ZSTD"), cite("s1spp", "s1fdbaq", "s1cog")],
+            ["NISAR (2025–)", L("L 与 S 波段雷达，每天约 35 太比特 L 波段原始数据", "L- and S-band radar, about 35 terabits of raw L-band data a day"),
+              L('<a class="text-link" href="#method/bfpq">块浮点量化（BFPQ）</a>：一块共用指数，每个样本几位尾数', '<a class="text-link" href="#method/bfpq">Block floating point (BFPQ)</a>: one shared exponent per block, a few mantissa bits per sample'),
+              L("HDF5：复数图像尾数截到 10 位，再 shuffle + gzip", "HDF5: complex image mantissas cut to 10 bits, then shuffle + gzip"), cite("nisarhb", "isce3")],
+            ["TerraSAR-X · TanDEM-X", L("X 波段雷达，8 比特样本", "X-band radar, 8-bit samples"),
+              L('<a class="text-link" href="#method/baq">BAQ</a>：每 128 个样本一块，压到 2、3、4 或 6 比特', '<a class="text-link" href="#method/baq">BAQ</a>: blocks of 128 samples, cut to 2, 3, 4 or 6 bits'), "—", cite("tdx")],
+            ["ICESat-2 (2018–)", L("逐个数光子的激光雷达", "photon-counting lidar"),
+              L('<a class="text-link" href="#method/lidar-window">只下传地面附近窄带里的光子</a>；每天少于 577 吉比特', '<a class="text-link" href="#method/lidar-window">only photons in a narrow band around the ground</a>; under 577 gigabits a day'),
+              L("HDF5，分块压缩", "HDF5, chunked compression"), cite("atlas")],
+            ["GEDI (2018–)", L("记录完整波形的激光雷达（国际空间站）", "full-waveform lidar on the ISS"),
+              L('<a class="text-link" href="#method/lidar-window">只下传回波附近的一段波形</a>；每天约 85 吉比特', '<a class="text-link" href="#method/lidar-window">only the waveform section around the return</a>; about 85 gigabits a day'),
+              L("HDF5，按块 zlib（gzip）压缩", "HDF5, chunked zlib (gzip)"), cite("gedi", "gedil1a", "hdf")],
+            ["SWOT (2022–)", L("Ka 波段干涉雷达", "Ka-band interferometric radar"),
+              L("海洋上空在星上生成干涉图并平均到 1 千米像素，数据率降低约一千倍", "over the ocean, interferograms formed on board and averaged to 1 km pixels, cutting the data rate about a thousandfold"),
+              "—", cite("swot")],
+          ])}</div>
+          <p>${L(
+            "所以“卫星数据压缩”其实有三种：光学相机用预测或小波（可以无损），雷达用按块自适应的量化（总是有损，但损失像一点额外的噪声），激光雷达在星上挑出有信号的部分。到了地面，大部分 NASA 产品存成 HDF5，按块用 gzip 无损压缩；NISAR 还先把浮点数的尾数截短，让 gzip 压得更多。",
+            "So “satellite data compression” really comes in three kinds: optical cameras use prediction or wavelets (and can be lossless), radars use block-adaptive quantization (always lossy, with a loss that behaves like a little extra noise), and lidars pick out the part that holds the signal on board. On the ground, most NASA products are stored as HDF5 with chunked, lossless gzip; NISAR also shortens the mantissas of its floating-point values first, so gzip can compress them further.")}</p>`,
 
         play: `
           <div class="toy" data-sat-link>

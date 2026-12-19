@@ -15,7 +15,7 @@ const ccsdsSection = {
     const rows = lang => [
       ['<a class="text-link" href="' + methodLink("rice") + '">CCSDS 121</a>', "1997", lang ? "any stream of numbers" : "任何一串数字",
         lang ? "predict from the previous value, then Rice codes" : "用前一个值预测，再用 Rice 码", lang ? "lossless" : "无损"],
-      ["CCSDS 122", "2005", lang ? "images with one band" : "单波段图像",
+      ['<a class="text-link" href="' + methodLink("ccsds-122") + '">CCSDS 122</a>', "2005", lang ? "images with one band" : "单波段图像",
         lang ? "3-level 9/7 wavelet, then bit-plane coding (like EZW)" : "三层 9/7 小波，再按位平面编码（类似 EZW）", lang ? "lossy, or lossless with the integer wavelet" : "有损；用整数小波时可无损"],
       ['<a class="text-link" href="' + methodLink("ccsds-123") + '">CCSDS 123</a>', "2012 · 2019", lang ? "images with many bands" : "多波段图像",
         lang ? "predict from neighbors and earlier bands, with weights that adapt" : "用邻居和前面几个波段预测，权重随时调整", lang ? "lossless; from 2019 also with an error limit" : "无损；2019 年起也可设误差上限"],

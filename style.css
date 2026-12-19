@@ -85,6 +85,7 @@ html[lang="en"] .hero h1 { font-size: clamp(2.35rem, 5.5vw, 4.6rem); letter-spac
 [data-track="transform"] { --dot: #7762ad; --wash: #f0ebf7; --label: #58447f; }
 [data-track="residual"] { --dot: #9c642e; --wash: #f6ecdd; --label: #73461c; }
 [data-track="learned"] { --dot: #af5579; --wash: #f7eaf0; --label: #854361; }
+[data-track="sensor"] { --dot: #2f7f86; --wash: #e3f1f2; --label: #1f5a60; }
 .resource { padding-block: 48px 52px; }
 .resource + .resource { border-top: 1px solid var(--line); }
 .link-list { list-style: none; margin: 10px 0 0; padding: 0; }

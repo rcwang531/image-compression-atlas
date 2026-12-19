@@ -27,6 +27,12 @@ placeEntries({
   lifting: ["transform.wavelet", ["mallat"]],
   "jpeg-2000": ["transform.wavelet", ["jpeg", "lifting", "ezw", "arithmetic"]],
   icer: ["transform.wavelet", ["ezw", "lifting"]],
+  "ccsds-122": ["transform.wavelet", ["ezw", "lifting", "jpeg-2000"]],
+
+  baq: ["sensor.sar", []],
+  fdbaq: ["sensor.sar", ["baq", "huffman"]],
+  bfpq: ["sensor.sar", ["baq"]],
+  "lidar-window": ["sensor.lidar", []],
 
   yea: ["residual.two-stage", ["ezw", "jpeg-ls"]],
   mentzer: ["residual.two-stage", ["l3c"]],

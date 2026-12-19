@@ -69,6 +69,16 @@ const historyAreas = [
       { key: "fitting", name: ["按图拟合与隐式神经表示", "Per-image fitting and INRs"], gist: ["为每张图现场训练一个小模型，把模型本身写进文件。", "Train a small model on each image and put the model itself in the file."] },
     ],
   },
+  {
+    key: "sensor", track: "sensor",
+    name: ["雷达与激光雷达的原始数据", "Raw radar and lidar data"],
+    gist: ["雷达回波和光子计时看起来像噪声，没法用邻居预测；省比特靠按块调整量化，或者只发有信号的那一段。", "Radar echoes and photon timings look like noise and cannot be predicted from neighbors; bits are saved by fitting the quantizer to each block, or by sending only the stretch that holds the signal."],
+    modules: ["quantization", "satellite"],
+    branches: [
+      { key: "sar", name: ["雷达回波的块量化", "Block quantization of radar echoes"], gist: ["每块回波按自己的强弱缩放后再量化，用 2–4 比特代替 8–12 比特。", "Scale each block of echoes to its own strength, then quantize: 2–4 bits instead of 8–12."] },
+      { key: "lidar", name: ["激光雷达的星上选取", "On-board selection for lidar"], gist: ["星上先找到地面回波，只发它附近的样本或光子。", "Find the ground return on board and send only the samples or photons around it."] },
+    ],
+  },
 ];
 
 const historyEntries = {};
