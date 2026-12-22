@@ -72,3 +72,71 @@ show.bars([plain / 3000, (state.bit_length() - start.bit_length()) / 3000, limit
 for _ in message:
     state, x = decode(state)
 print("everything decoded, start value recovered: ¦ 全部解码，起始值复原：", state == start)
+
+# %% Now an image: one hidden style per 2×2 block ¦ 现在换成图像：每个 2×2 块有一个隐藏风格
+# > Each pixel is a gray level from 0 to 3. Four pixels share one z, so z is a smaller 2×2 picture, like the latent of a VAE. The tables are the ones from step 1: z=0 means mostly dark, z=1 means anything goes. ¦ 每个像素是 0 到 3 的灰度级。四个像素共用一个 z，所以 z 是一张更小的 2×2 图，就像 VAE 的隐变量。表仍是第 1 步的那些：z=0 表示大多偏暗，z=1 表示什么都可能。
+image = [[0, 0, 1, 1],
+         [1, 0, 1, 1],
+         [1, 2, 0, 1],
+         [1, 3, 1, 1]]
+corners = [(0, 0), (0, 2), (2, 0), (2, 2)]        # top-left pixel of each block ¦ 每个块的左上角像素
+
+def get_block(r, c):
+    return [image[r][c], image[r][c + 1], image[r + 1][c], image[r + 1][c + 1]]
+
+def fit(block, z):
+    """p(z) × p(block|z): multiply the table entries of the four pixels."""
+    return prior[z] / 16 * math.prod(likelihood[z][x] / 16 for x in block)
+
+def block_posterior(block):
+    """q(z|block) × 16: all four pixels vote on the style."""
+    first = min(15, max(1, round(16 * fit(block, 0) / (fit(block, 0) + fit(block, 1)))))
+    return [first, 16 - first]
+
+show.grid([[85 * v for v in row] for row in image], title="The image, shown as gray level × 85 ¦ 图像，显示为灰度级 × 85")
+q0 = [block_posterior(get_block(r, c))[0] for r, c in corners]
+show.grid([[f"{q}/16" for q in q0[:2]], [f"{q}/16" for q in q0[2:]]], title="q(z=0|block): how sure are we that the block is the dark style? ¦ q(z=0|块)：有多确定这个块是偏暗风格？")
+
+# %% Encode the image, block by block ¦ 逐块编码图像
+# > The same three moves as before, but now one borrowed z is used to write four pixels. ¦ 还是那三个动作，只是现在借来一个 z，用它写入四个像素。
+def encode_block(state, block):
+    state, z = pop(state, block_posterior(block))     # borrow ¦ 借
+    for x in block:
+        state = push(state, likelihood[z], x)         # write the four pixels ¦ 写入四个像素
+    return push(state, prior, z), z                   # write z ¦ 写入 z
+
+state, rows, borrowed = start, [], []
+for r, c in corners:
+    block, before = get_block(r, c), state
+    state, z = encode_block(state, block)
+    borrowed.append(z)
+    refund = math.log2(16 / block_posterior(block)[z])
+    net = math.log2(state / before)
+    rows.append([str(block), z, net + refund, -refund, net])
+show.table(["block ¦ 块", "z", "written ¦ 写入", "borrowed ¦ 借走", "net bits ¦ 净比特"], rows)
+show.grid([[str(z) for z in borrowed[:2]], [str(z) for z in borrowed[2:]]], title="The hidden 2×2 picture z ¦ 隐藏的 2×2 图 z")
+encoded = state
+
+# %% Decode the image and return the borrowed bits ¦ 解码图像，归还借走的比特
+# > ANS is last in, first out, so the last block comes out first, and its pixels come out in reverse. ¦ ANS 后进先出，所以最后一个块最先出来，块里的像素也是倒着出来。
+def decode_block(state):
+    state, z = pop(state, prior)
+    block = []
+    for _ in range(4):
+        state, x = pop(state, likelihood[z])
+        block.insert(0, x)
+    return push(state, block_posterior(block), z), block      # give the bits back ¦ 归还比特
+
+decoded = [["?"] * 4 for _ in range(4)]
+for r, c in reversed(corners):
+    state, block = decode_block(state)
+    decoded[r][c], decoded[r][c + 1], decoded[r + 1][c], decoded[r + 1][c + 1] = block
+    show.grid([[v if v == "?" else 85 * v for v in row] for row in decoded], title=f"{math.log2(state):.2f} bits left on the stack ¦ 栈上还剩 {math.log2(state):.2f} 比特")
+print("identical: ¦ 完全一致：", decoded == image, " stack back to where it was: ¦  栈回到原样：", state == start)
+
+# %% What did the image cost? ¦ 这张图花了多少？
+# > The refund is largest where the style is unclear. Where it is obvious, there is almost nothing to give back. The borrowed bits must already be on the stack, so BB-ANS pays off when many images are coded in a row. ¦ 风格越不明确，返还越多；风格很明显时，几乎没有什么可还。借走的比特必须事先就在栈上，所以 BB-ANS 适合连续编码很多图像。
+blocks = [get_block(r, c) for r, c in corners]
+no_refund = sum(-math.log2(max(fit(b, 0), fit(b, 1))) for b in blocks)
+limit = sum(-math.log2(fit(b, 0) + fit(b, 1)) for b in blocks)
+show.bars([2 * 16, no_refund, math.log2(encoded / start), limit], labels=["raw ¦ 原始", "no refund ¦ 不返还", "bits-back", "−log₂ p(image) ¦ −log₂ p(图)"], title="Bits for the 16 pixels ¦ 16 个像素的比特数")
