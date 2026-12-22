@@ -42,3 +42,65 @@ for _ in message:
     x = smaller
     decoded = s + decoded               # put it in front ¦ 放到最前面
 print(decoded, decoded == message, " back to x = ¦  回到 x =", x)
+
+# %% Now a real image: 4×4 pixels ¦ 现在换成真正的图像：4×4 像素
+# > ANS codes any symbols, so first turn the pixels into symbols that repeat a lot. Guess each pixel from its left neighbor (the first column from above) and keep the difference. ¦ ANS 可以编码任何符号，所以先把像素变成经常重复的符号：用左边的邻居猜每个像素（第一列用上面的），只留下差值。
+image = [[100, 100, 101, 101],
+         [100, 101, 101, 102],
+         [101, 101, 102, 102],
+         [101, 102, 102, 110]]
+
+def guess(image, r, c):
+    if c > 0: return image[r][c - 1]        # left neighbor ¦ 左邻居
+    if r > 0: return image[r - 1][c]        # first column: the pixel above ¦ 第一列：上面的像素
+    return 100                              # first pixel: an agreed value ¦ 第一个像素：约定好的值
+
+residuals = [[image[r][c] - guess(image, r, c) for c in range(4)] for r in range(4)]
+show.grid(image, title="Pixels ¦ 像素")
+show.grid(residuals, title="Differences from the guess ¦ 与猜测的差值", signed=True)
+
+# %% Count the differences to fill the slots ¦ 统计差值，分配槽位
+# > There are 16 pixels, so the counts add up to M = 16 and can be used as slots directly. The same push and pop work with this new table. ¦ 一共 16 个像素，所以次数之和正好是 M = 16，可以直接当槽位用。push 和 pop 不用改，换上新表就行。
+symbols = [d for row in residuals for d in row]
+count = {d: symbols.count(d) for d in sorted(set(symbols))}
+M = len(symbols)
+slots, start = [], {}
+for d in count:
+    start[d] = len(slots)
+    slots += [d] * count[d]
+show.table(["slot ¦ 槽位", *range(M)], [["difference ¦ 差值", *slots]])
+show.table(["difference ¦ 差值", "count ¦ 次数", "ideal bits ¦ 理想比特"], [[d, count[d], math.log2(M / count[d])] for d in count])
+
+# %% Encode the image into one integer ¦ 把整张图编码成一个整数
+# > ANS is last in, first out. Push the last pixel first, so that the decoder gets the first pixel first. ¦ ANS 后进先出。先压入最后一个像素，解码器就能最先拿到第一个像素。
+x = M
+sizes = [0]
+rows = []
+for d in reversed(symbols):
+    before = x
+    x = push(x, d)
+    rows.append([d, before, x])
+    sizes.append(math.log2(x / M))
+show.table(["difference ¦ 差值", "before ¦ 之前", "after ¦ 之后"], rows)
+show.line(range(M + 1), {"bits ¦ 比特": sizes}, title="Bits used so far: rare differences make bigger jumps ¦ 已用的比特：越罕见的差值，跳得越高", xlabel="pixels pushed ¦ 已压入的像素数")
+print("the whole image is x = ¦ 整张图就是 x =", x)
+
+# %% Decode the integer back into the image ¦ 把整数解码回图像
+# > Pop a difference, make the same guess from pixels already decoded, and add the two. ¦ 弹出一个差值，用已解码的像素做同样的猜测，两者相加。
+encoded = x
+decoded = [[0] * 4 for _ in range(4)]
+for r in range(4):
+    for c in range(4):
+        d, x = pop(x)
+        decoded[r][c] = guess(decoded, r, c) + d
+    show.grid([[v if i <= r else "?" for v in row] for i, row in enumerate(decoded)], title=f"After row {r + 1}: x = {x} ¦ 第 {r + 1} 行之后：x = {x}")
+print("identical: ¦ 完全一致：", decoded == image, " back to x = ¦  回到 x =", x)
+
+# %% How much did it save? ¦ 省了多少？
+# > Compare with coding the pixel values themselves. The table of counts must also reach the decoder. It is not included here, and on an image this tiny it would take a noticeable share. ¦ 和直接编码像素值相比。频数表也要传给解码器，这里没有计入；图这么小时，它会占去不小的一部分。
+def ideal_bits(values):
+    return sum(math.log2(len(values) / values.count(v)) for v in values)
+
+pixels = [p for row in image for p in row]
+show.bars([8 * M, ideal_bits(pixels), ideal_bits(symbols), math.log2(encoded / M)],
+          labels=["raw ¦ 原始", "pixels, ideal ¦ 像素，理想", "differences, ideal ¦ 差值，理想", "differences, ANS ¦ 差值，ANS"], title="Bits for the 16 pixels ¦ 16 个像素的比特数")
