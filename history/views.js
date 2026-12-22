@@ -540,8 +540,10 @@ function showEntry(chapter) {
       ${entry?.tldr
         ? '<section class="tldr" aria-label="' + L("一分钟读完", "One-minute summary") + '"><strong>' + L("一分钟读完", "TL;DR") + "</strong><p>" + linkLessons(say(entry.tldr)) + "</p></section>"
         : '<p class="lead">' + (entry ? say(entry.hook) : item.lead) + "</p>"}
+      ${codeLabJump(chapter.id, "#method/" + chapter.id + "/code")}
       ${family}
       ${rich}
+      ${hasPython(chapter.id) ? '<section id="chapter-code"><h2>' + pythonTitle() + "</h2>" + codeLabMarkup(chapter.id) + "</section>" : ""}
       ${demo ? `<section class="lab" id="chapter-lab"><h2>${L("动手试试：", "Try it: ")}${demo.title}</h2><div data-lab></div>
         ${linkedExample.length ? listMarkup(linkedExample) : ""}</section>` : linkedExample.length ? section(L("外部演示", "Demo elsewhere"), listMarkup(linkedExample)) : ""}
       ${moduleIds.length ? `<section class="blocks"><h2>${L("要真正读懂，先学这些模块", "To really understand it, learn these modules")}</h2>
@@ -557,5 +559,6 @@ function showEntry(chapter) {
       </nav>
     </article>`;
   mountEntryFamily(main, chapter);
+  mountCodeLab(main);
   if (demo) siteLab(main.querySelector("[data-lab]"), item.lab);
 }

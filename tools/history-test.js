@@ -8,7 +8,7 @@ const vm = require("vm");
 const root = path.join(__dirname, "..");
 const scripts = fs.readFileSync(path.join(root, "index.html"), "utf8").match(/src="([^"]+)"/g)
   .map(m => m.slice(5, -1).split("?")[0])
-  .filter(f => !["labs.js", "app.js", "learn-pages.js", "history/views.js", "i18n.js"].includes(f));
+  .filter(f => !["labs.js", "app.js", "learn-pages.js", "history/views.js", "i18n.js", "python/index.js", "code-lab.js"].includes(f));
 const context = { console, window: { addEventListener() {} }, document: { addEventListener() {} }, location: { search: "" }, localStorage: { getItem() {} }, URLSearchParams };
 vm.createContext(context);
 vm.runInContext("var language = 'zh'; const localized = (zh, en) => language === 'en' ? en : zh;", context);

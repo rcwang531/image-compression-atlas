@@ -59,13 +59,16 @@ function showModule(module) {
         </div>
         <h1>${pick(module.title)}</h1>
         ${tldrMarkup(module)}
+        ${codeLabJump(module.id, learnLink(module.id) + "/code")}
         ${module.page()}
+        ${hasPython(module.id) ? '<section class="lesson-section" id="lesson-code"><h2>' + pythonTitle() + "</h2>" + codeLabMarkup(module.id) + "</section>" : ""}
         <nav class="chapter-nav" aria-label="${L("相邻模块", "Adjacent modules")}">
           ${pagerFor(previous, L("上一个模块", "Previous module"))}
           ${pagerFor(next, L("下一个模块", "Next module"))}
         </nav>
       </article>`;
     module.mount?.(main.querySelector(".lesson"));
+    mountCodeLab(main);
     return;
   }
   const content = module.render();
@@ -99,9 +102,11 @@ function showModule(module) {
       ${tldrMarkup(module)}
       ${needs.length ? '<p class="needs">' + L("建议先读：", "Read first: ") + needs.map(m =>
         '<a class="text-link" href="' + learnLink(m.id) + '">' + String(moduleNumber(m)).padStart(2, "0") + " · " + pick(m.title) + "</a>").join(L("、", ", ")) + "</p>" : ""}
+      ${codeLabJump(module.id, learnLink(module.id) + "/code")}
       ${section(num(), L("直觉", "Intuition"), content.idea, "idea")}
       ${section(content.play ? num() : 0, L("动手试试", "Try it"), content.play, "try")}
       ${section(content.build ? num() : 0, content.buildTitle ?? L("它是怎么构建的", "How it is built"), content.build, "build")}
+      ${hasPython(module.id) ? section(num(), pythonTitle(), codeLabMarkup(module.id), "code") : ""}
       ${section(num(), L("记住这些", "What to remember"), remember, "remember")}
       ${ownChapter ? section(num(), L("历史", "History"), entryHistoryMarkup(ownChapter), "history") : ""}
       ${milestones.length ? section(num(), ownChapter ? L("它还出现在哪些里程碑里", "Other milestones that use it") : L("在历史上出现在哪里", "Where it appears in history"),
@@ -118,6 +123,7 @@ function showModule(module) {
   if (content.check?.length) mountQuiz(article, content.check);
   if (ownChapter) mountEntryFamily(article, ownChapter);
   module.mount?.(article);
+  mountCodeLab(article);
 }
 
 function showGlossary() {

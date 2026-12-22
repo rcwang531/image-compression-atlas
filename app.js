@@ -80,8 +80,8 @@ function showHome() {
     <section class="shell learn-path" id="learn" aria-labelledby="learn-title">
       <h2 class="section-heading" id="learn-title">${localized("学习路径", "Learning path")}</h2>
       <p class="section-lead">${localized(
-        "按顺序读最轻松：每个模块只依赖前面的模块。每页的结构相同：先是一分钟读完的概括，然后是直觉、动手试试、它是怎么构建的、记住这些。",
-        "Reading in order is easiest: each module only relies on earlier ones. Every page has the same shape: a one-minute TL;DR, then intuition, try it, how it is built, what to remember."
+        "按顺序读最轻松：每个模块只依赖前面的模块。每页的结构相同：先是一分钟读完的概括，然后是直觉、动手试试、它是怎么构建的、可以运行的 Python 代码、记住这些。",
+        "Reading in order is easiest: each module only relies on earlier ones. Every page has the same shape: a one-minute TL;DR, then intuition, try it, how it is built, runnable Python code, what to remember."
       )}</p>
       ${learnPathMarkup()}
     </section>
@@ -110,7 +110,7 @@ function route({ preservePosition = false } = {}) {
   const [section, method, anchor] = hash.split("/");
   // Old milestone links for a merged method go to its lesson ("…/lab" to its Try it section).
   if (section === "method" && mergedLesson(method)) {
-    location.replace("#learn/" + method + "/" + (anchor === "lab" ? "try" : "history"));
+    location.replace("#learn/" + method + "/" + (anchor === "lab" ? "try" : anchor === "code" ? "code" : "history"));
     return;
   }
   const item = section === "method" && chapters.find(chapter => chapter.id === method);
@@ -140,8 +140,8 @@ function route({ preservePosition = false } = {}) {
     document.getElementById("lesson-" + anchor).scrollIntoView();
   } else if (lesson || glossaryPage) {
     window.scrollTo(0, 0);
-  } else if (item && anchor === "lab") {
-    document.querySelector("#chapter-lab").scrollIntoView();
+  } else if (item && anchor && document.getElementById("chapter-" + anchor)) {
+    document.getElementById("chapter-" + anchor).scrollIntoView();
   } else if (item || !hash || !timelineSections.has(hash)) {
     window.scrollTo(0, 0);
   } else {

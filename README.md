@@ -39,7 +39,15 @@ problem it solved, its key idea with a diagram, how it works, its trade-offs,
 what came next, and which learning modules to read. Original papers and
 standards are linked. A method that is both a milestone and a lesson (Huffman,
 arithmetic coding, ANS, LZ77, the DCT, JPEG) has one page: its lesson, whose
-History section holds the milestone. Five browser-based labs
+History section holds the milestone.
+
+Every lesson and every milestone has a **Write it in Python** section: the method
+as a short, plain program in a few steps, with the intermediate result (numbers,
+bars, pictures) under each step. Readers can edit the code and run it on the page.
+The programs are teaching sketches on tiny data: where a paper trains a deep
+network, the example uses a very small stand-in and says so.
+
+Five browser-based labs
 cover DCT quantization, PNG prediction filters, integer Haar wavelets, bounded
 reconstruction error, and entropy.
 
@@ -74,6 +82,16 @@ python3 -m http.server 8000
   (`defineEntry(id, {...})`); `history/views.js` draws the family tree
   over time and milestone pages. Check entries with
   `node tools/history-test.js`.
+- `python/<id>.py` is the example for the lesson or milestone with that id. `# %%`
+  starts a step (title), `# > ` is the sentence above the code, and
+  `English ¦ 中文` in a comment or string gives each reader one side.
+  `python/show.py` draws the pictures. After changing any of them, run
+  `python3 tools/build-python.py` (needs numpy; add ids to build only those): it
+  runs every example in both languages, stops on errors, and writes the code with
+  its output to `python/built/`. Then change `PYTHON_VERSION` in `code-lab.js`.
+- `code-lab.js` shows the examples and runs edited code with
+  [Pyodide](https://pyodide.org) in a web worker. Pyodide (about 10 MB) is loaded
+  from the jsDelivr CDN only when a reader presses Run.
 - `learn-pages.js` renders module pages, the path overview, the glossary, and
   the "building blocks" box on timeline chapters (from each module's
   `milestones`).
