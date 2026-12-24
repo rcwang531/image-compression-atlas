@@ -290,7 +290,7 @@ defineTerms({
       "Given the probabilities, arithmetic coding already writes almost the smallest possible file, so the way to do better is to estimate the probabilities more accurately. That is the job given to a neural network. It looks at the pixels already decoded and says how likely each value of the next one is, relying on regularities learned from many images instead of a few hand-written rules. It is trained to make the real pixels as unsurprising as possible, and measured in bits that goal is almost exactly the file size, so a better model directly means a smaller file. Another kind of model first describes the whole image with a short hidden code and then predicts the pixels from it. Lossless compression stores both parts, while lossy compression stores only the code and accepts the rest as error. The price is that the decoder has to run the same network, so a fair comparison also counts the size of the model and the time it takes.",
     ],
     needs: ["entropy", "context", "arithmetic"],
-    milestones: ["vae", "pixelcnn", "toderici-rnn", "balle-2017", "elbo-rd", "hyperprior", "minnen-2018", "elic-2022", "tcm-2023", "siren-2020", "coin-2021", "cool-chic-2023", "c3-2024", "gaussianimage-2024", "hific", "cdc-2023", "perco-2024", "jpeg-ai", "lmic-2023", "l3c", "idf", "bits-back", "srec", "mentzer", "fitted"],
+    milestones: ["vae", "pixelcnn", "toderici-rnn", "balle-2017", "elbo-rd", "hyperprior", "minnen-2018", "elic-2022", "tcm-2023", "siren-2020", "coin-2021", "cool-chic-2023", "c3-2024", "gaussianimage-2024", "hific", "cdc-2023", "perco-2024", "jpeg-ai", "lmic-2023", "l3c", "idf", "bits-back", "local-bits-back", "hilloc", "mcbits", "srec", "mentzer", "fitted"],
 
     render() {
       return {

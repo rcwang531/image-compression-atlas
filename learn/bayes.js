@@ -73,7 +73,7 @@ defineTerms({
       "Some compression models explain an image through something hidden, such as which of two styles it was drawn in. You cannot see the style, but you can judge how probable each one is. The judgement before you look at the image is called the prior and the one after is called the posterior. What connects them is the likelihood: how probable this image would be if the style were known. Updating works like counting lottery tickets. Give each style tickets according to its prior, write images on them according to its likelihood, and throw away every ticket that does not match the image in front of you; each style's share of what is left is its posterior. The share of all tickets that survive is useful as well, because it is the probability of the image itself, which decides how many bits it takes to store. Real images have far too many hidden possibilities to count, so neural models such as VAEs learn to guess the posterior, and the worse the guess, the more bits are wasted.",
     ],
     needs: ["entropy"],
-    milestones: ["vae", "elbo-rd", "bits-back"],
+    milestones: ["vae", "elbo-rd", "bits-back", "local-bits-back", "hilloc", "mcbits"],
 
     render() {
       return {

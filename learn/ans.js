@@ -57,7 +57,7 @@ defineTerms({
       "Arithmetic coding gets very close to the entropy, but it has to update both ends of an interval for every symbol, which is slow. ANS (asymmetric numeral systems) compresses about as well using a single whole number. Adding a digit to the end of a decimal number makes it about 10 times larger, whichever digit it is. ANS lets the growth depend on the symbol: one with probability p makes the number about 1/p times larger. So a common symbol adds only a fraction of a bit to its length, a rare one adds several, and the length of the final number is the information in the whole message. Every step can be undone exactly, but as with a stack of plates, the last one put on is the first to come off, so encoders usually work through the message backwards. Each symbol takes only a few simple operations, which is why Zstandard and JPEG XL use it.",
     ],
     needs: ["arithmetic"],
-    milestones: ["ans", "bits-back"],
+    milestones: ["ans", "bits-back", "local-bits-back", "hilloc", "mcbits"],
 
     render() {
       return {

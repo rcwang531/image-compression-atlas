@@ -296,6 +296,24 @@ const englishChapters = {
     "BB-ANS combines a latent-variable model with a reversible entropy coder. Initial bits select latent values from the posterior, and decoding can recover those bits. Bit-Swap improves the overhead for models with multiple latent layers.",
     ["Sample latents from the posterior", "Code the data and latents", "Decode and recover bits"],
   ],
+  "local-bits-back": [
+    "Local bits-back (for flows)",
+    "Borrow bits to draw a z near f(x), so continuous flow models can compress exactly.",
+    "Ho and colleagues brought bits-back to normalizing flows. A flow turns an image into real numbers z, and rounding them loses data. They place a small cloud of noise around f(x), stretched by the flow's slope, borrow bits to draw z from it, then encode x and z. The net length nearly equals the flow's theoretical one, but many bits must be available at the start.",
+    ["Draw z near f(x)", "Code x and z", "Decode and return the bits"],
+  ],
+  hilloc: [
+    "HiLLoC: bits-back for full-size images",
+    "A VAE made only of convolutions plus BB-ANS compresses photos of any size losslessly.",
+    "Townsend and colleagues train a convolutional VAE with 24 latent layers on 32×32 images and apply it directly to whole large images. Each latent layer is cut into buckets that are equally likely under its prior, and the first few images are coded with FLIF to supply the initial bits. It averages 3.15 bits per dimension on full-size ImageNet, against 3.37 for FLIF.",
+    ["Start with an ordinary codec", "Draw latents layer by layer", "Code pixels and latents"],
+  ],
+  mcbits: [
+    "Monte Carlo bits-back (McBits)",
+    "Draw several candidates and choose one, to cut the bits that bits-back wastes on an inaccurate guess.",
+    "BB-ANS's average length is the −ELBO, which exceeds the limit by how inaccurate q(z|x) is. Ruan and colleagues borrow bits to draw N candidates, choose one by weight to code with, and give the rest back. The larger N, the closer the length gets to −log p(x). Letting all candidates share one random number keeps the initial bits from multiplying with N.",
+    ["Draw N candidates", "Choose one by weight", "Code, and return the rest"],
+  ],
   srec: [
     "SReC lossless super-resolution",
     "Predict high-resolution pixel probabilities from a coarse image and decode each scale exactly.",
