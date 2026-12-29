@@ -72,10 +72,11 @@ const historyAreas = [
   {
     key: "sensor", track: "sensor",
     name: ["雷达与激光雷达的原始数据", "Raw radar and lidar data"],
-    gist: ["雷达回波和光子计时看起来像噪声，没法用邻居预测；省比特靠按块调整量化，或者只发有信号的那一段。", "Radar echoes and photon timings look like noise and cannot be predicted from neighbors; bits are saved by fitting the quantizer to each block, or by sending only the stretch that holds the signal."],
+    gist: ["雷达回波和光子计时看起来像噪声，没法用邻居预测；省比特靠按块调整量化、在星上先算好再发，或者只发有信号的那一段。", "Echoes and photon timings look like noise, so prediction fails; save bits by fitting the quantizer to each block, or by sending only the result or the signal."],
     modules: ["quantization", "satellite"],
     branches: [
       { key: "sar", name: ["雷达回波的块量化", "Block quantization of radar echoes"], gist: ["每块回波按自己的强弱缩放后再量化，用 2–4 比特代替 8–12 比特。", "Scale each block of echoes to its own strength, then quantize: 2–4 bits instead of 8–12."] },
+      { key: "onboard", name: ["星上先算再发", "On-board processing"], gist: ["在星上算出需要的量并求平均，只发结果。", "Compute the quantity needed on board, average it, and send only the result."] },
       { key: "lidar", name: ["激光雷达的星上选取", "On-board selection for lidar"], gist: ["星上先找到地面回波，只发它附近的样本或光子。", "Find the ground return on board and send only the samples or photons around it."] },
     ],
   },

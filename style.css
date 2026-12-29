@@ -847,3 +847,17 @@ table.data tr.hit td { background: #edf6e5; }
 .py-legend i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; }
 .py-legend .py-s0 { background: #128a5e; } .py-legend .py-s1 { background: #4a62c4; } .py-legend .py-s2 { background: #d9772f; }
 @media (max-width: 600px) { .py-grid span { font-size: .68rem; padding: 4px 1px; } .py-grid { grid-template-columns: repeat(var(--cols), minmax(1.75rem, 1fr)); } }
+
+/* A lesson split into its methods: small tree plus one card per method */
+.lineage-small { min-width: 700px; }
+.lineage-small .lin-edge { stroke: #4670a7; stroke-width: 1.8; opacity: .8; }
+.lineage-small .lin-topic { cursor: default; }
+.method-family > h4 { margin: 20px 0 8px; }
+.method-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.method-cards > li, .method-cards > li + li { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--dot); border-radius: 9px; background: var(--white); font-size: .92rem; }
+.method-cards h4 { margin: 0 0 4px; font-size: 1rem; }
+.method-cards time { font: .8rem var(--mono); color: var(--muted); }
+.method-cards p { margin: 0 0 6px; }
+.method-cards dl { margin: 8px 0; }
+.method-cards dt { font-size: .78rem; font-weight: 700; color: var(--muted); }
+.method-cards dd { margin: 0 0 6px; }

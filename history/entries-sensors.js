@@ -3,7 +3,7 @@
 /*
  * CCSDS 122 (the wavelet standard for spacecraft images), and how radar and lidar
  * missions cut their raw data before it reaches the ground: BAQ, Sentinel-1's FDBAQ,
- * NISAR's block floating point, and on-board signal selection on ICESat-2 and GEDI.
+ * NISAR's block floating point, SWOT's on-board interferograms, and on-board signal selection on ICESat-2 and GEDI.
  * Facts checked against the standards, mission documents and papers in December 2026.
  */
 
@@ -328,6 +328,63 @@ defineEntry("bfpq", {
   modules: ["quantization", "satellite"],
 });
 
+/* ---------- SWOT: compute on board, send the averaged result ---------- */
+
+defineEntry("swot-obp", {
+  short: ["SWOT 星上干涉平均", "SWOT on-board avg."],
+  parentNotes: {
+    baq: [
+      "SWOT 有两路数据。陆地用的高分辨率那一路仍发原始回波，沿用 BAQ 的思路：一块样本按共同的倍数缩放，每个实数样本只留 3 位尾数。海洋这一路则走得更远，在星上先算出结果再发。",
+      "SWOT sends two streams. The high-resolution one for land still sends raw echoes and follows BAQ's idea: a block of samples is scaled by a common factor and each real sample keeps a 3-bit mantissa. The ocean stream goes further and computes the result on board before sending.",
+    ],
+  },
+  tldr: [
+    "SWOT 卫星 2022 年 12 月发射，用两副天线同时接收雷达回波，靠两路信号的相位差测水面高度。原始数据太多，发不下来。海洋很平缓，不需要几米的细节，所以星上处理器直接把前几步算完：把回波合成九个波束的粗图像，将两副天线的信号相乘得到干涉图，再在空间上平均，每 250 米发一个点，分辨率约 500 米。早期的样机文章说，这能把数据率降低约三个数量级。关键在顺序：单路回波像噪声，直接平均会抵消为零；先相乘再平均，噪声变小，相位差却留了下来。陆地上的河流湖泊需要细节，SWOT 就改发量化后的原始回波，但只在选定的地区发。",
+    "SWOT, launched in December 2022, receives its radar echoes with two antennas at once and measures water height from the phase difference between them. The raw data are far too many to send down. The ocean is smooth and does not need detail of a few metres, so the on-board processor does the first steps itself: it forms coarse images in nine beams, multiplies the two antennas' signals to make an interferogram, and averages it over the surface, sending one point every 250 metres at about 500-metre resolution. An early article on the prototype put the saving at about three orders of magnitude. The order matters. One antenna's echo looks like noise and averages to nothing, but multiply first and then average, and the noise shrinks while the phase difference stays. Rivers and lakes need detail, so over chosen land areas SWOT sends quantized raw echoes instead.",
+  ],
+  hook: [
+    "不发原始回波，而是在星上把两副天线的信号相乘、平均，只发海面需要的结果，每 250 米一个点。",
+    "Do not send the raw echoes; multiply the two antennas' signals and average on board, then send only the result the ocean needs, one point every 250 m.",
+  ],
+  problem: [
+    `SWOT 的 ${term("sar", "合成孔径雷达")}每秒发射约 4400 个脉冲，要同时记录两副天线的回波，斜距分辨率约 0.75 米。任务手册说，这些数字化后的数据多到无法全部${term("downlink", "下传")}。通常的压缩也帮不上忙，因为单副天线的回波在统计上很像白噪声，有用的信息要等两副天线的信号互相比较之后才出现。`,
+    `SWOT's ${term("sar", "synthetic aperture radar")} sends about 4,400 pulses a second and records echoes at two antennas at once, with a slant-range resolution of about 0.75 m. The mission handbook says the digitized data are too voluminous to ${term("downlink", "downlink")}. Ordinary compression does not help either: one antenna's echoes behave statistically much like white noise, and the useful information appears only once the two antennas' signals are compared.`,
+  ],
+  idea: () => [
+    `<b>先算出要的量，再平均，最后才发。</b>雷达的每个复数样本有大小和相位，单看一副天线，相位是随机的，所以把许多样本直接加起来会互相抵消。把一副天线的样本乘以另一副的共轭，随机的部分就抵消了，只剩两条路径的<b>相位差</b>，它由水面高度决定，邻近各点几乎相同。这时再对一大片求平均，噪声越来越小，信号却不变。海面高度变化平缓，平均到约 500 米不会丢掉任务要看的东西。这和${term("quantization", "量化")}不同：省下的不是每个样本的比特数，而是样本的个数。`,
+    `<b>Compute the quantity you need, average it, and only then send it.</b> Each radar sample is a complex number with a size and a phase. At one antenna the phase is random, so adding many samples makes them cancel. Multiply one antenna's sample by the conjugate of the other's and the random part drops out, leaving the <b>phase difference</b> between the two paths, which is set by the water height and is nearly the same at neighbouring points. Now averaging over a large patch shrinks the noise and keeps the signal. Sea height changes gently, so averaging to about 500 m loses nothing the mission is after. This differs from ${term("quantization", "quantization")}: it saves on the number of samples, not on the bits per sample.`,
+  ],
+  figure: () => figSvg(560, 200,
+    fig.box(14, 30, 112, 36, L("天线 1 的回波", "antenna 1 echoes"), "") + fig.box(14, 110, 112, 36, L("天线 2 的回波", "antenna 2 echoes"), "") +
+    fig.text(70, 92, L("各自看都像噪声", "each looks like noise"), "fig-small fig-muted-text") +
+    fig.arrow(130, 48, 176, 78) + fig.arrow(130, 128, 176, 98) +
+    fig.box(180, 68, 100, 40, L("相乘（共轭）", "multiply (conj.)"), "fig-box-blue") + fig.text(230, 128, L("相位差出现", "phase difference"), "fig-small") +
+    fig.arrow(284, 88, 316, 88) + fig.box(320, 68, 96, 40, L("空间平均", "average"), "fig-box-blue") + fig.text(368, 128, L("噪声变小", "noise shrinks"), "fig-small") +
+    fig.arrow(420, 88, 452, 88) + fig.box(456, 68, 90, 40, L("每 250 米 1 点", "1 per 250 m"), "fig-box-accent") + fig.text(501, 128, L("下传", "downlink"), "fig-small fig-accent-text") +
+    fig.line(436, 20, 436, 160, "fig-dash") + fig.text(428, 178, L("← 在卫星上完成", "← done on the satellite"), "fig-small fig-muted-text", "end"),
+    L("SWOT 海洋数据：先相乘，再平均，再下传", "SWOT ocean data: multiply, average, then downlink")),
+  caption: [
+    "海洋（低速率）数据的星上流程，已简化。真正的处理还包括距离压缩、两路对齐、形成九个波束，以及减去假定的平地相位。",
+    "The on-board path for ocean (low-rate) data, simplified. The real processing also compresses in range, aligns the two channels, forms nine beams, and removes the phase expected for an assumed smooth Earth.",
+  ],
+  how: [
+    ["压缩每个脉冲的回波，并把两副天线的数据对齐。", "Compress each pulse's echo and line up the two antennas' data."],
+    ["每 9 个连续脉冲做一次变换，形成九个指向略有不同的波束。", "Transform every nine consecutive pulses to form nine beams that point in slightly different directions."],
+    ["每个波束里，把一副天线的信号乘以另一副的共轭，得到干涉图，并减去平地的相位。", "In each beam, multiply one antenna's signal by the conjugate of the other's to get an interferogram, and remove the smooth-Earth phase."],
+    ["在两个方向上平均到约 500 米分辨率，每约 250 米取一个点下传。", "Average in both directions to about 500 m resolution and send one point about every 250 m."],
+    ["地面再修正星上近似带来的相位偏差，然后算出海面高度。", "On the ground, correct the phase biases the on-board shortcuts introduce, then work out sea height."],
+  ],
+  tradeoff: [
+    "平均不可逆：下传的海洋数据再也看不到比约 500 米更细的东西，陆地上的窄河和小湖因此不能用这一路。星上算法还必须简化，会引入缓慢变化的相位偏差，地面要专门修正；星上假定的地面高度错得太多时，数据通常救不回来。所以 SWOT 另设高分辨率的一路，发 3 位尾数的原始回波，但数据量大，只能在选定地区发。",
+    "Averaging cannot be undone: the ocean data sent down never show anything finer than about 500 m, so narrow rivers and small lakes need something else. The on-board algorithms must also be simplified, which adds slowly varying phase biases that the ground has to correct, and where the ground height assumed on board was too far off, the data usually cannot be recovered. SWOT therefore has a second, high-resolution stream of raw echoes with 3-bit mantissas, but it is so large that it is sent only over chosen areas.",
+  ],
+  legacy: [
+    "SWOT 把同一部雷达的数据按用途分成两路：海洋要的是低噪声，就在星上平均；河湖要的是细节，就发量化后的原始回波。星上没有做的事也值得注意：它不计算高度，也不定位，这些依赖精确轨道的步骤留给地面，以后可以重算。",
+    "SWOT splits one radar's data by purpose: the ocean needs low noise, so it is averaged on board; rivers and lakes need detail, so quantized raw echoes are sent. What it leaves out on board matters too. It computes no heights and no positions; those steps depend on the precise orbit, so they stay on the ground, where they can be redone.",
+  ],
+  modules: ["quantization", "satellite"],
+});
+
 /* ---------- Lidar: send only the part with the signal ---------- */
 
 defineEntry("lidar-window", {
@@ -385,8 +442,8 @@ defineEntry("lidar-window", {
     "This is lossy selection: if the on-board decision is wrong, say a cloud top is taken for the ground or the terrain map is out of date, real returns outside the window are lost for good. Too narrow a window misses signal; too wide breaks the data budget. ICESat-2 updated its on-board parameters in 2019, raising its volume from about 440 to about 530 gigabits a day in exchange for more signal.",
   ],
   legacy: [
-    "两个任务的地面产品都是 HDF5 文件，按块用 zlib（gzip、deflate）压缩，这也是 NASA 卫星数据最常用的方式；ICESat-2 的 ATL03 正在改成更适合云端读取的分块方式。“先在星上判断信号在哪里，只发那一段”的思路也出现在雷达上：SWOT 卫星在海洋上空星上生成干涉图并平均到 1 千米像素，把数据率降低约一千倍。",
-    "Both missions' ground products are HDF5 files compressed chunk by chunk with zlib (gzip, deflate), the most common choice for NASA satellite data; ICESat-2's ATL03 is moving to chunk layouts better suited to reading from the cloud. The idea of deciding on board where the signal is and sending only that also appears in radar: over the ocean, the SWOT satellite forms interferograms on board and averages them to 1 km pixels, cutting its data rate about a thousandfold.",
+    "两个任务的地面产品都是 HDF5 文件，按块用 zlib（gzip、deflate）压缩，这也是 NASA 卫星数据最常用的方式；ICESat-2 的 ATL03 正在改成更适合云端读取的分块方式。“先在星上判断信号在哪里，只发那一段”的思路也出现在雷达上：SWOT 卫星在海洋上空先在星上生成干涉图并求平均，每约 250 米只发一个点。",
+    "Both missions' ground products are HDF5 files compressed chunk by chunk with zlib (gzip, deflate), the most common choice for NASA satellite data; ICESat-2's ATL03 is moving to chunk layouts better suited to reading from the cloud. The idea of deciding on board where the signal is and sending only that also appears in radar: over the ocean, the SWOT satellite forms interferograms on board, averages them, and sends only one point about every 250 m.",
   ],
   modules: ["satellite", "entropy"],
 });

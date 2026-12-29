@@ -75,15 +75,17 @@ function mountHistory(root) {
 window.addEventListener("resize", () => activeFamily?.refresh());
 
 // Scroll a picked milestone into view. Smooth scrolling is skipped by some browsers,
-// so check a moment later and jump there directly if it is still off screen.
+// or stopped halfway on a long page, so check twice and jump there directly if it is still off screen.
 function revealNode(node, options) {
   if (!node) return;
   node.scrollIntoView({ ...options, behavior: "smooth" });
-  setTimeout(() => {
+  const check = () => {
     if (!node.isConnected) return;
     const r = node.getBoundingClientRect();
     if (r.bottom < 0 || r.top > window.innerHeight - 120) node.scrollIntoView({ ...options, behavior: "auto" });
-  }, 450);
+  };
+  setTimeout(check, 450);
+  setTimeout(check, 1200);
 }
 
 const panelTitle = name => "<strong>" + name +
@@ -324,13 +326,16 @@ function layoutRow(items, left, width, total) {
   return { dots, up: levels(-1), down: levels(1) };
 }
 
-function lineageMarkup() {
-  const narrow = narrowScreen();
-  const left = narrow ? 175 : 320, width = narrow ? 1000 : 900, total = left + width + (narrow ? 125 : 90);
+// With `only` (a list of milestone ids) it draws a small tree of just those, for use inside a lesson.
+function lineageMarkup(only = null) {
+  const narrow = only || narrowScreen();
+  const shown = topic => milestonesIn(topic).filter(c => !only || only.includes(c.id));
+  const left = narrow ? 175 : 320, width = only ? 600 : narrow ? 1000 : 900, total = left + width + (only ? 75 : narrow ? 125 : 90);
   const top = 40, headH = narrow ? 26 : 46, levelH = 17, gistSize = 11.5;
   const pos = {};
   let y = top, bands = "", names = "";
   for (const area of historyAreas) {
+    if (!shown(area.key).length) continue;
     const bandTop = y;
     const lessons = areaLessons(area);
     // On a wide screen each band says what the area is about and links its lessons.
@@ -342,7 +347,8 @@ function lineageMarkup() {
     y += headH;
     for (const branch of area.branches) {
       const path = area.key + "." + branch.key;
-      const row = layoutRow(milestonesIn(path), left, width, total);
+      if (!shown(path).length) continue;
+      const row = layoutRow(shown(path), left, width, total);
       const gist = narrow ? [] : wrapLines(pick(branch.gist), left - 40, gistSize);
       const need = row.up * levelH + row.down * levelH + 30, textH = 22 + gist.length * 14 + 6;
       const rowH = Math.max(need, textH, 44);
@@ -365,6 +371,11 @@ function lineageMarkup() {
   const edges = chapters.flatMap(c => parentsOf(c.id).map(p => [p.id, c.id])).filter(([a, b]) => pos[a] && pos[b]).map(([a, b]) => {
     const p = pos[a], q = pos[b];
     const mx = (p.x + q.x) / 2;
+    // In the small tree every line shows, so a link that would run through another dot of its row bows around it.
+    if (only && p.y === q.y && Object.values(pos).some(o => o.y === p.y && o.x > p.x && o.x < q.x)) {
+      const bow = p.y + Math.min(30, 20 + (q.x - p.x) * 0.03);
+      return '<path class="lin-edge" data-from="' + a + '" data-to="' + b + '" d="M' + p.x + " " + p.y + " C" + (p.x + 12) + " " + bow + " " + (q.x - 12) + " " + bow + " " + q.x + " " + q.y + '"/>';
+    }
     return '<path class="lin-edge" data-from="' + a + '" data-to="' + b + '" d="M' + p.x + " " + p.y + " C" + mx + " " + p.y + " " + mx + " " + q.y + " " + q.x + " " + q.y + '"/>';
   }).join("");
   const nodes = Object.entries(pos).map(([id, p]) => {
@@ -377,6 +388,12 @@ function lineageMarkup() {
   }).join("");
   // On a narrow screen the names slide over the picture, so they go on top.
   const labels = '<g class="lin-labels">' + names + '<text class="lin-axis" x="10" y="' + (top - 14) + '">' + L("年份 →", "Year →") + "</text></g>";
+  if (only) {
+    // Here the area and branch names are plain labels, not buttons.
+    const plain = labels.replaceAll(' role="button" tabindex="0"', "");
+    return `<div class="lineage-wrap"><svg class="lineage lineage-small" viewBox="0 0 ${total} ${height}" role="group"
+      aria-label="${L("这些方法的家族树", "Family tree of these methods")}">${bands}${ticks}${edges}${plain}${nodes}</svg></div>`;
+  }
   return `<div class="lineage-wrap"><svg class="lineage" viewBox="0 0 ${total} ${height}" role="group"
       aria-label="${L("里程碑家族树", "Family tree of milestones")}">${bands}${ticks}${edges}${narrow ? nodes + labels : labels + nodes}</svg></div>
     <div class="lineage-inspector" aria-live="polite"></div>`;
@@ -476,6 +493,35 @@ function entryFamilyMarkup(chapter) {
 function mountEntryFamily(root, chapter) {
   root.querySelector(".family-tree-link")?.addEventListener("click", () => {
     historyPin = chapter.id;
+    historyRevealOnMount = true;
+  });
+}
+
+// A lesson split into its methods: a small tree of them and what they built on, then one card each.
+// groups: [{ title, methods: [{ id, used }] }]; places, links and notes come from the history data.
+function mountMethodFamily(root, groups) {
+  const ids = groups.flatMap(g => g.methods.map(m => m.id));
+  const withParents = [...new Set([...ids, ...ids.flatMap(id => parentsOf(id).map(p => p.id))])];
+  const card = ({ id, used }) => {
+    const { area, branch } = areaOf(id), parents = byYear(parentsOf(id));
+    return '<li data-track="' + chapterById(id).track + '"><h4><time>' + chapterById(id).year + '</time> <a href="' + methodLink(id) + '">' + named(id).name + "</a></h4>" +
+      "<p>" + hookOf(id) + "</p><dl>" +
+      "<dt>" + L("位置", "Where") + "</dt><dd>" + pick(area.name) + " › " + pick(branch.name) + "</dd>" +
+      "<dt>" + L("借用了", "Built on") + "</dt><dd>" + (parents.length
+        ? parents.map(p => '<p><a class="text-link" href="' + methodLink(p.id) + '">' + named(p.id).name + "</a>" + L("：", ": ") + say(p.how) + "</p>").join("")
+        : L("起点：图谱里没有更早的里程碑是它的前身。", "A starting point: no earlier milestone in this atlas leads to it.")) + "</dd>" +
+      "<dt>" + L("谁在用", "Used by") + "</dt><dd>" + used + "</dd></dl>" +
+      '<a class="text-link" href="#timeline" data-see="' + id + '">' + L("在完整的家族树上看它 →", "See it in the full family tree →") + "</a></li>";
+  };
+  root.innerHTML = lineageMarkup(withParents) +
+    groups.map(g => "<h4>" + g.title + '</h4><ul class="method-cards">' + g.methods.map(card).join("") + "</ul>").join("");
+  // Only what these methods borrowed; links among the earlier methods would distract.
+  root.querySelectorAll(".lin-edge").forEach(edge => { if (!ids.includes(edge.dataset.to)) edge.remove(); });
+  ids.forEach(id => root.querySelector('.lin-node[data-id="' + id + '"]').classList.add("self"));
+  root.addEventListener("click", event => {
+    const link = event.target.closest("[data-see]");
+    if (!link) return;
+    historyPin = link.dataset.see;
     historyRevealOnMount = true;
   });
 }

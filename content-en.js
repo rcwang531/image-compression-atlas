@@ -140,6 +140,24 @@ const englishChapters = {
     "Each block of 128 echo samples is scaled by its strength; the coder estimates how far the signal stands above the thermal noise, picks one of five quantizers (4 to 16 levels per magnitude) and writes the magnitudes with Huffman codes. Blocks near the noise cost very few bits, for an average of about 2.5 to 4.2 bits per sample (from 10) at a quality similar to fixed 3-bit BAQ. Sentinel-1 has used it since 2014.",
     ["Estimate strength and signal-to-noise", "Pick one of five quantizers", "Huffman-code the magnitudes"],
   ],
+  "hdf5-shuffle": [
+    "HDF5 shuffle + gzip",
+    "Reorder bytes by their position in the number before gzip, so the high bytes form long runs.",
+    "Neighbouring values in scientific data often share their high bytes while their low bytes differ, and with the two alternating gzip finds few repeats. The shuffle filter added in HDF5 1.6.0 writes byte 1 of every number, then byte 2, and so on. It compresses nothing itself and is fully reversible, but lets the gzip step that follows save more.",
+    ["Cut the array into chunks", "Reorder by byte position", "Compress with gzip"],
+  ],
+  cog: [
+    "Cloud Optimized GeoTIFF (COG)",
+    "Compress tiles separately and store reduced copies, so a thumbnail or a small area needs no full download.",
+    "A COG is a GeoTIFF arranged for reading in parts: the image is cut into separately compressed tiles, several reduced overviews are stored in the file, and a directory at the start gives each tile's position. Software fetches only the bytes it needs with HTTP range requests. Landsat on AWS used this approach in 2015, and it became an OGC standard in 2023.",
+    ["Halve the image level by level", "Tile and compress separately", "Directory first, read on demand"],
+  ],
+  "swot-obp": [
+    "SWOT on-board interferograms and averaging",
+    "Multiply the two antennas' signals and average on board, then send only the result the ocean needs.",
+    "SWOT measures water height from the phase difference between two antennas, and its raw echoes are too many to send down. Over the ocean, the on-board processor forms nine beams, makes interferograms, averages them to about 500 m resolution and sends one point about every 250 m. Over chosen land areas it also sends high-resolution raw echoes with 3-bit block floating point mantissas.",
+    ["Align the two antennas' echoes", "Multiply into an interferogram", "Average, then downlink"],
+  ],
   "lidar-window": [
     "Lidar on-board signal selection (ICESat-2, GEDI)",
     "Do not compress; find the signal on board and send only the photons or waveform samples around it.",

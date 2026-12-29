@@ -9,6 +9,7 @@ placeEntries({
   ans: ["entropy.stream", ["arithmetic", "huffman"]],
   lz77: ["entropy.dictionary", ["shannon"]],
   rice: ["entropy.symbol", ["huffman"]],
+  "hdf5-shuffle": ["entropy.dictionary", ["lz77", "huffman"]],
 
   fax: ["prediction.bilevel", ["huffman"]],
   png: ["prediction.fixed", ["lz77", "huffman"]],
@@ -28,10 +29,12 @@ placeEntries({
   "jpeg-2000": ["transform.wavelet", ["jpeg", "lifting", "ezw", "arithmetic"]],
   icer: ["transform.wavelet", ["ezw", "lifting"]],
   "ccsds-122": ["transform.wavelet", ["ezw", "lifting", "jpeg-2000"]],
+  cog: ["transform.wavelet", ["lz77", "jpeg"]],
 
   baq: ["sensor.sar", []],
   fdbaq: ["sensor.sar", ["baq", "huffman"]],
   bfpq: ["sensor.sar", ["baq"]],
+  "swot-obp": ["sensor.onboard", ["baq"]],
   "lidar-window": ["sensor.lidar", []],
 
   yea: ["residual.two-stage", ["ezw", "jpeg-ls"]],
