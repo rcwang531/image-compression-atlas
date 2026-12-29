@@ -14,8 +14,8 @@ defineTerms({
     en: ["Downlink", "The radio or laser link that carries data from a satellite down to Earth. Its speed is fixed, and it works only while a ground station or a relay satellite is in view.", "downlink"],
   },
   ccsds: {
-    zh: ["CCSDS（空间数据系统咨询委员会）", "各国航天机构 1982 年成立的组织，为航天数据和通信制定标准，让一个机构的航天器发回的数据，别的机构也能读。它的三个压缩标准：121（任何一串数字，无损）、122（单波段图像，小波）、123（多波段图像，预测）。", "CCSDS"],
-    en: ["CCSDS (Consultative Committee for Space Data Systems)", "A body founded by space agencies in 1982 that agrees standards for space data and communication, so data from one agency's spacecraft can be read by another's. Its three compression standards are 121 (any stream of numbers, lossless), 122 (one-band images, wavelets) and 123 (many-band images, prediction).", "CCSDS"],
+    zh: ["CCSDS（空间数据系统咨询委员会）", "各国航天机构 1982 年成立的组织，为航天数据和通信制定标准，让一个机构的航天器发回的数据，别的机构也能读。它的三个压缩标准：121（任何一串数字，无损）、122（单波段图像，小波；配套的 122.1 先做跨波段变换）、123（多波段图像，预测）。", "CCSDS"],
+    en: ["CCSDS (Consultative Committee for Space Data Systems)", "A body founded by space agencies in 1982 that agrees standards for space data and communication, so data from one agency's spacecraft can be read by another's. Its three compression standards are 121 (any stream of numbers, lossless), 122 (one-band images, wavelets, with 122.1 adding a transform across bands) and 123 (many-band images, prediction).", "CCSDS"],
   },
   hyperspectral: {
     zh: ["高光谱", "把每个像素按几百个很窄的颜色波段记录下来，而不是普通照片的红、绿、蓝三个。相邻波段非常相似。"],
@@ -56,6 +56,15 @@ defineTerms({
     gedil1a: ["GEDI L1A data dictionary", "https://edcftp.cr.usgs.gov/project/lpdaac/GEDI_L1A-L1B/gedi_l1a_product_data_dictionary.html"],
     hdf: ["Jelenak · Cloud-optimized HDF5 at NASA (2024)", "https://ntrs.nasa.gov/api/citations/20240008354/downloads/Cloud_Optimized.pdf"],
     swot: ["SWOT User Handbook, section 9.2 (2025)", "https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/D-109532_SWOT_UserHandbook_RevA_20250311_sig-final.pdf"],
+    ikonos: ["eoPortal · IKONOS-2", "https://www.eoportal.org/satellite-missions/ikonos-2"],
+    quickbird: ["eoPortal · QuickBird-2", "https://www.eoportal.org/satellite-missions/quickbird-2"],
+    wv1: ["eoPortal · WorldView-1", "https://www.eoportal.org/satellite-missions/worldview-1"],
+    wv2: ["eoPortal · WorldView-2", "https://www.eoportal.org/satellite-missions/worldview-2"],
+    dove: ["Planet Labs · ground systems specification (2015)", "https://satimagingcorp.com/wp-content/uploads/2026/01/Dove-PDF-Download.pdf"],
+    planet: ["Planet · imagery product specifications (2023)", "https://earth.esa.int/eogateway/documents/d/earth-online/planet-combined-imagery-product-specs"],
+    skysat: ["eoPortal · SkySat", "https://www.eoportal.org/satellite-missions/skysat"],
+    ccsds1221: ["CCSDS 122.1-B-1 (2017)", "https://ccsds.org/Pubs/122x1b1e1.pdf"],
+    terracodec: ["Costa Watanabe et al. · TerraCodec (2025)", "https://arxiv.org/abs/2510.12670"],
     shuffle: ["HDF Group · shuffle filter report", "https://support.hdfgroup.org/archive/support/HDF5/doc_resource/H5Shuffle_Perf.pdf"],
     l1c: ["Copernicus · Sentinel-2 Level-1C product", "https://sentinels.copernicus.eu/sentinel-data-access/sentinel-products/sentinel-2-data-products/collection-1-level-1c"],
   };
@@ -159,7 +168,7 @@ defineTerms({
       "A satellite's camera makes data faster than its radio can send it to Earth. Sentinel-2's camera produces about 1.3 gigabits per second, while its downlink carries 560 megabits per second, and only while a ground station or a relay satellite is in view. So the data are compressed on board, before they reach the ground, with methods simple enough to keep up on small, low-power chips. Landsat 8 and 9 compress losslessly: they predict each value from the one before and write the small difference with a short code, which gives about 1.5:1. Sentinel-2 needs more, so it uses lossy wavelet compression similar to JPEG 2000, tuned band by band, at about 2.9:1. On the ground the images are processed and archived, and thumbnails are made separately: shrink the picture, then compress it lossily as JPEG, PNG or JPEG 2000, because thumbnails only help people choose scenes. The Mars rovers moved that step into space: they sent 64×64 thumbnails of about 650 bytes as previews, so the team could pick which full images deserved the scarce link.",
     ],
     needs: ["prediction", "wavelet", "jpeg"],
-    milestones: ["rice", "icer", "ccsds-122", "ccsds-123", "jpeg-ls", "jpeg-2000", "baq", "fdbaq", "bfpq", "swot-obp", "lidar-window", "hdf5-shuffle", "cog"],
+    milestones: ["rice", "icer", "ccsds-122", "ccsds-123", "jpeg-ls", "jpeg-2000", "baq", "fdbaq", "bfpq", "swot-obp", "lidar-window", "hdf5-shuffle", "cog", "kodak-adpcm", "dove-jpeg", "ccsds-122-1", "terracodec"],
 
     render() {
       const chain = [
@@ -180,6 +189,14 @@ defineTerms({
           "<b>" + L("有损", "lossy") + "</b>", L("每像素 2.5–2.8 比特", "2.5–2.8 bits/pixel"), cite("pleiades")],
         [L("太阳轨道器 PHI · JUICE JANUS", "Solar Orbiter PHI · JUICE JANUS"), L("太阳磁图；木星卫星的图像", "solar magnetograms; images of Jupiter's moons"), L('<a class="text-link" href="#method/ccsds-122">CCSDS 122</a>：三层小波 + 按位平面编码，FPGA 实现', '<a class="text-link" href="#method/ccsds-122">CCSDS 122</a>: three-level wavelet plus bit-plane coding, on an FPGA'),
           L("可选", "either"), L("PHI 约 3–4:1；JANUS 无损 1.5–2.5:1", "PHI about 3–4:1; JANUS lossless 1.5–2.5:1"), cite("phi", "janus")],
+        ["IKONOS · QuickBird · WorldView-1", L("Maxar（今 Vantor）的早期卫星，11 比特", "early satellites of today's Vantor (ex-Maxar), 11-bit"), L('<a class="text-link" href="#method/kodak-adpcm">Kodak 的 ADPCM</a>：预测，再按自适应步长取整误差', '<a class="text-link" href="#method/kodak-adpcm">Kodak\'s ADPCM</a>: predict, then round the miss at an adaptive step'),
+          "<b>" + L("有损", "lossy") + "</b>", L("IKONOS 每样本约 2.5 比特；另两颗未写明", "IKONOS about 2.5 bits/sample; not stated for the others"), cite("ikonos", "quickbird", "wv1")],
+        ["WorldView-2", L("全色与 8 个多光谱波段，11 比特", "panchromatic and 8 multispectral bands, 11-bit"), L("资料没有写算法名。WorldView-3 和 GeoEye-1 的资料没有写压缩方法", "algorithm not named in the source; for WorldView-3 and GeoEye-1 no compression method is stated"),
+          "<b>" + L("有损", "lossy") + "</b>", L("全色 2.4–2.75，多光谱 2.4–4.3 比特/样本", "pan 2.4–2.75, multispectral 2.4–4.3 bits/sample"), cite("wv2")],
+        [L("Planet Dove（2015 年资料）", "Planet Dove (2015 document)"), L("三色相机，12 比特", "three-color camera, 12-bit"), L('<a class="text-link" href="#method/dove-jpeg">伽马编码到 8 比特，再做 JPEG</a>。八波段 SuperDove 的星上压缩没有公开', '<a class="text-link" href="#method/dove-jpeg">gamma encoding to 8 bits, then JPEG</a>. On-board compression on the eight-band SuperDove is not public'),
+          "<b>" + L("有损", "lossy") + "</b>", L("未公开", "not public"), cite("dove", "planet")],
+        ["Planet SkySat", L("全色与 4 个多光谱波段", "panchromatic and 4 multispectral bands"), '<a class="text-link" href="#method/jpeg-2000">JPEG 2000</a>',
+          L("未写明", "not stated"), L("未写明", "not stated"), cite("skysat")],
         ["Landsat Next", L("计划中", "planned"), L('考虑用 <a class="text-link" href="#method/ccsds-123">CCSDS 123</a>：跨波段预测，允许设定误差上限', '<a class="text-link" href="#method/ccsds-123">CCSDS 123</a> under consideration: prediction across bands, with an optional error limit'),
           L("近无损", "near-lossless"), L("1.5:1 不够用", "1.5:1 would not fit"), cite("landis", "ccsds123")],
       ];
@@ -245,10 +262,24 @@ defineTerms({
             "所以“卫星数据压缩”其实有三种：光学相机用预测或小波（可以无损），雷达用按块自适应的量化（总是有损，但损失像一点额外的噪声），SWOT 在海洋上空则先在星上算好、平均再发；激光雷达在星上挑出有信号的部分。到了地面，大部分 NASA 产品存成 HDF5，按块用 gzip 无损压缩；NISAR 还先把浮点数的尾数截短，再按字节位置重排（<a class=\"text-link\" href=\"#method/hdf5-shuffle\">shuffle</a>），让 gzip 压得更多。",
             "So “satellite data compression” really comes in three kinds: optical cameras use prediction or wavelets (and can be lossless), radars use block-adaptive quantization (always lossy, with a loss that behaves like a little extra noise), though over the ocean SWOT computes and averages on board first, and lidars pick out the part that holds the signal on board. On the ground, most NASA products are stored as HDF5 with chunked, lossless gzip; NISAR also shortens the mantissas of its floating-point values and reorders their bytes (<a class=\"text-link\" href=\"#method/hdf5-shuffle\">shuffle</a>) first, so gzip can compress them further.")}</p>
 
-          <h3 class="sat-q">${L("把它们拆开：11 种方法在家族树上的位置", "Taken apart: where the 11 methods sit in the family tree")}</h3>
+          <h3 class="sat-q">${L("问题 4：多光谱图像怎么压缩？", "Question 4: how are multispectral images compressed?")}</h3>
+          <p class="sat-answer">${L(
+            "<b>多一种重复可以利用：波段之间的相似。</b>同一条田埂在每个波段里都出现一次。各种方法的差别，就在于用不用、怎么用这种相似。",
+            "<b>There is one more kind of repetition to use: the bands resemble each other.</b> The same field edge appears once in every band. Methods differ in whether and how they use that.")}</p>
+          <div class="sat-prose">${table([L("做法", "Approach"), L("怎么处理波段", "What it does with the bands"), L("例子", "Example"), L("适合", "Good for"), L("来源", "Source")], [
+            [L("逐波段压缩", "Band by band"), L("每个波段当成单独的灰度图，不利用相似", "treats each band as its own grayscale picture and ignores the likeness"), L("哨兵 2 号；Planet Dove", "Sentinel-2; Planet Dove"), L("星上硬件简单；只想读某一个波段", "simple on-board hardware; reading just one band"), cite("s2", "dove")],
+            [L("跨波段预测", "Prediction across bands"), L("用前几个波段同一位置的值猜当前值", "guesses each value from the same spot in earlier bands"), '<a class="text-link" href="#method/ccsds-123">CCSDS 123</a>', L("无损，或要限制每个值的误差", "lossless, or a cap on every value's error"), cite("ccsds123")],
+            [L("先做谱间变换", "Spectral transform first"), L("把相似的波段混合成少数几个新波段，再逐个压缩", "remixes similar bands into a few new ones, then compresses each"), '<a class="text-link" href="#method/ccsds-122-1">CCSDS 122.1</a>', L("有损，波段多而相似", "lossy coding of many similar bands"), cite("ccsds1221")],
+            [L("学习型", "Learned"), L("网络同时读入所有波段，自己学出关系", "a network reads all bands at once and learns how they relate"), '<a class="text-link" href="#method/terracodec">TerraCodec</a>', L("地面存档，尤其是同一地点的时间序列", "ground archives, above all time series of one place"), cite("terracodec")],
+          ])}</div>
           <p>${L(
-            "上面的卫星和它们的地面系统一共用到图谱里的 11 种专门方法。小树上带深色圈的是这 11 种，没有圈的是它们直接借用过的更早方法，蓝线表示借用。用预测或小波的四种，从普通图像压缩一路发展而来。雷达和激光雷达另起一支，其中只有哨兵 1 号的 FDBAQ 还借用了 Huffman 编码。地面上的两种没有发明新的压缩算法，而是换了数据的排列方式，让 gzip 或 JPEG 这些老方法更好用。",
-            "The spacecraft above and their ground systems use 11 specialized methods from this atlas. In the small tree, dots with a dark ring are those 11; dots without one are the earlier methods they borrowed from directly, and blue lines show the borrowing. The four that use prediction or wavelets grew out of ordinary image compression. The radar and lidar methods form a separate branch, where only Sentinel-1's FDBAQ also borrows from the rest, by using Huffman codes. The two on the ground invent no new compression; they rearrange the data so that older methods such as gzip or JPEG work better.")}</p>
+            "波段越多越窄，相邻波段越像，后三种就越划算。只有四个宽波段时，能省的要少一些：植被上的红光很暗，近红外却很亮。用压缩过的数据计算植被指数时，也要直接检查指数本身的误差，因为两个波段各自的小误差合起来可能变大。",
+            "The more bands there are and the narrower they get, the more alike neighbors become and the better the last three approaches pay. With only four broad bands there is less to gain: over vegetation, red is dark while near-infrared is bright. If you compute a vegetation index from compressed data, check the error of the index itself, because small errors in two bands can combine into a larger one.")}</p>
+
+          <h3 class="sat-q">${L("把它们拆开：15 种方法在家族树上的位置", "Taken apart: where the 15 methods sit in the family tree")}</h3>
+          <p>${L(
+            "上面的任务、标准和研究一共涉及图谱里的 15 种专门方法。小树上带深色圈的是这 15 种，没有圈的是它们直接借用过的更早方法，蓝线表示借用。用预测、小波、JPEG 或神经网络的八种，大多从普通图像压缩发展而来；Kodak ADPCM 的预测思路比图谱里的方法都早，所以没有画出来源。雷达和激光雷达另起一支，其中只有哨兵 1 号的 FDBAQ 还借用了 Huffman 编码。地面上的两种没有发明新的压缩算法，而是换了数据的排列方式，让 gzip 或 JPEG 这些老方法更好用。",
+            "The missions, standards and research above involve 15 specialized methods from this atlas. In the small tree, dots with a dark ring are those 15; dots without one are the earlier methods they borrowed from directly, and blue lines show the borrowing. The eight that use prediction, wavelets, JPEG or neural networks mostly grew out of ordinary image compression; Kodak ADPCM's idea of coding prediction errors has no earlier dot of its own here, so it is drawn without a source. The radar and lidar methods form a separate branch, where only Sentinel-1's FDBAQ also borrows from the rest, by using Huffman codes. The two on the ground invent no new compression; they rearrange the data so that older methods such as gzip or JPEG work better.")}</p>
           <div class="method-family" data-sat-family></div>
           <p>${L(
             "哨兵 2 号和 Pléiades 的压缩器没有单独的圆点：它们是各自任务的小波实现，思路和 JPEG 2000、CCSDS 122 相同，属于“小波与多分辨率”这一支。",
@@ -359,11 +390,19 @@ defineTerms({
       mountMethodFamily(root.querySelector("[data-sat-family]"), [
         { title: L("预测，再编码差值", "Predict, then code the difference"), methods: [
           { id: "rice", used: L("Landsat 8 / 9（无损）", "Landsat 8 / 9 (lossless)") },
+          { id: "kodak-adpcm", used: L("IKONOS、QuickBird、WorldView-1", "IKONOS, QuickBird, WorldView-1") },
           { id: "ccsds-123", used: L("Landsat Next 正在考虑（近无损）", "under consideration for Landsat Next (near-lossless)") },
         ] },
         { title: L("小波，再按位平面发送", "Wavelets, then bit-planes"), methods: [
           { id: "icer", used: L("火星车勇气号和机遇号", "Mars rovers Spirit and Opportunity") },
           { id: "ccsds-122", used: L("太阳轨道器 PHI、JUICE 的 JANUS 相机", "Solar Orbiter PHI and JUICE's JANUS camera") },
+          { id: "ccsds-122-1", used: L("多波段图像的标准，与 CCSDS 122 配合", "a standard for many-band images, used with CCSDS 122") },
+        ] },
+        { title: L("分块余弦变换", "Block cosine transform"), methods: [
+          { id: "dove-jpeg", used: L("Planet 早期的 Dove（2015 年资料）", "Planet's early Doves (2015 document)") },
+        ] },
+        { title: L("学习型：一个网络读入所有波段", "Learned: one network reads every band"), methods: [
+          { id: "terracodec", used: L("研究代码，用于哨兵 2 号地面产品", "research code for Sentinel-2 ground products") },
         ] },
         { title: L("雷达：按块量化回波，或在星上先算再发", "Radar: quantize echoes block by block, or compute on board first"), methods: [
           { id: "baq", used: L("麦哲伦号、TerraSAR-X、TanDEM-X", "Magellan, TerraSAR-X, TanDEM-X") },

@@ -284,7 +284,7 @@ function wrapLines(text, maxWidth, size) {
 
 // Place one row's dots and labels. Labels go just above or below their dot, or one or more
 // levels further out (joined by a thin line) when a neighbor is in the way.
-function layoutRow(items, left, width, total) {
+function layoutRow(items, left, width, total, gap = 0) {
   const dots = items.map(c => ({ id: c.id, year: c.year, x: yearX(c.year, left, width) }));
   // Milestones of the same year would share one dot: set them side by side.
   dots.forEach(d => {
@@ -292,6 +292,8 @@ function layoutRow(items, left, width, total) {
     d.dx = (same.indexOf(d) - (same.length - 1) / 2) * 20;
   });
   dots.forEach(d => { d.x += d.dx; });
+  // The small tree is so narrow that dots a year apart would overlap: keep them `gap` apart.
+  dots.sort((a, b) => a.x - b.x).forEach((d, n) => { if (n) d.x = Math.max(d.x, dots[n - 1].x + gap); });
   for (const d of dots) {
     d.label = treeLabel(d.id);
     d.half = textWidth(d.label, 13, 600) / 2 + 5;
@@ -348,7 +350,7 @@ function lineageMarkup(only = null) {
     for (const branch of area.branches) {
       const path = area.key + "." + branch.key;
       if (!shown(path).length) continue;
-      const row = layoutRow(shown(path), left, width, total);
+      const row = layoutRow(shown(path), left, width, total, only ? 17 : 0);
       const gist = narrow ? [] : wrapLines(pick(branch.gist), left - 40, gistSize);
       const need = row.up * levelH + row.down * levelH + 30, textH = 22 + gist.length * 14 + 6;
       const rowH = Math.max(need, textH, 44);

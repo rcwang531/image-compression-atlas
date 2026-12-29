@@ -10,7 +10,7 @@
  */
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
-const PYTHON_VERSION = "2027-01-25"; // change when python/built/ changes, so browsers fetch it again
+const PYTHON_VERSION = "2027-01-26"; // change when python/built/ changes, so browsers fetch it again
 const pythonCode = {};
 let pythonHelpers = null;
 

@@ -152,6 +152,30 @@ const englishChapters = {
     "A COG is a GeoTIFF arranged for reading in parts: the image is cut into separately compressed tiles, several reduced overviews are stored in the file, and a directory at the start gives each tile's position. Software fetches only the bytes it needs with HTTP range requests. Landsat on AWS used this approach in 2015, and it became an OGC standard in 2023.",
     ["Halve the image level by level", "Tile and compress separately", "Directory first, read on demand"],
   ],
+  "kodak-adpcm": [
+    "Kodak ADPCM (IKONOS)",
+    "Guess the next value, send only the coarsely rounded miss, and let the step follow the scene.",
+    "On IKONOS, Kodak's adaptive DPCM cut each 11-bit sample to about 2.5 bits, lossily, before a 320 Mbit/s downlink. QuickBird and WorldView-1 also used Kodak-supplied ADPCM. The details of the algorithm are not public.",
+    ["Guess from rebuilt values", "Round the miss at an adaptive step", "Send the level's number"],
+  ],
+  "dove-jpeg": [
+    "JPEG on board Planet's Doves",
+    "A gamma curve turns 12 bits into 8, green is downsampled, and each of four color components becomes a JPEG.",
+    "Planet's ground-systems specification of June 2015 states how the early three-color Doves compressed on board: gamma encoding, 2×2 downsampling of the green channel, and separate JPEG compression of four color components. On-board compression on the later eight-band SuperDoves is not public.",
+    ["Gamma-encode to 8 bits", "Downsample green", "JPEG each component"],
+  ],
+  "ccsds-122-1": [
+    "CCSDS 122.1 spectral transform",
+    "Remix similar bands into a few useful new ones, then compress each with wavelets.",
+    "CCSDS 122.1 adds a transform across bands in front of CCSDS 122: a 5/3 integer wavelet, the pairwise orthogonal transform (POT), or a custom matrix. The POT approaches the KLT, the best transform in theory, at a fraction of the computation. The integer wavelet and the POT can be undone exactly, so they allow lossless coding.",
+    ["Raise the bit depth", "Transform across bands", "Compress each new band with CCSDS 122"],
+  ],
+  terracodec: [
+    "TerraCodec: learned multispectral coding",
+    "One network reads all 12 bands at once; a temporal version predicts each date from the two before.",
+    "TerraCodec is trained on 12 Sentinel-2 bands. It has single-image versions, based on Ballé 2017 and ELIC, and a temporal one, TEC-TT. The paper reports 3 to 10 times higher compression at equal quality than classical codecs run band by band. The temporal version leaves the latents alone and uses the two previous dates to improve their probabilities.",
+    ["Standardize the 12 bands", "Encode them into latents", "Estimate probabilities from context or past dates"],
+  ],
   "swot-obp": [
     "SWOT on-board interferograms and averaging",
     "Multiply the two antennas' signals and average on board, then send only the result the ocean needs.",
