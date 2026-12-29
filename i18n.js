@@ -35,6 +35,7 @@ const englishTracks = {
   residual: "Residuals and error",
   learned: "Machine learning",
   sensor: "Radar and lidar",
+  compute: "Computing on compressed data",
 };
 
 function activeTracks() {

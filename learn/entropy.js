@@ -88,7 +88,7 @@ defineTerms({
       "The less likely something is, the more information you gain when it happens. The answer to a fair yes/no question is 1 bit, and picking one of 8 equally likely outcomes takes 3 such answers, because each one halves the possibilities. In general an outcome with probability p costs log₂(1/p) bits, so things that are nearly certain cost almost nothing. Averaging this cost over all outcomes gives the entropy, and Shannon proved that no lossless code can use fewer bits than that on average. The limit depends on how you look at the data, though: “ababab…” costs 1 bit per letter if you only count letters, but almost nothing once you know that b always follows a. So there are two ways to compress better: find a better model, which lowers the entropy, or use a better coder, which gets closer to it. If the model is wrong, the extra bits you pay measure exactly how wrong it is.",
     ],
     needs: ["pipeline"],
-    milestones: ["shannon"],
+    milestones: ["shannon", "korner-marton"],
 
     render() {
       return {

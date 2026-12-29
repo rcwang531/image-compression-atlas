@@ -243,7 +243,7 @@ defineTerms({
       "Neighboring pixels are alike, so a small block of a photo is usually an even brightness plus a gentle slope, and storing it pixel by pixel makes no use of that. The DCT describes the block in another way: as a mix of fixed wave patterns, from completely flat to rapidly changing, recording only how much of each pattern it contains. To find that amount, multiply the pixels by the pattern one by one and add up; the larger the result, the more the block looks like that pattern. In a smooth block only the first few amounts are large, and the rest are close to 0. So far nothing is lost and nothing is saved: 8 numbers became 8 numbers, and adding the patterns back restores the pixels. But the amounts near 0 can now be rounded to 0, which is where the compression comes from, and JPEG's quality setting controls how coarse that rounding is. The DCT helps less with sharp edges and noise, because they need many patterns at once, and dropping some of them leaves ripples beside the edge.",
     ],
     needs: ["pipeline"],
-    milestones: ["dct", "jpeg", "bindct", "jpeg-xr"],
+    milestones: ["dct", "jpeg", "bindct", "jpeg-xr", "smith-rowe", "dc-image", "pyblaz"],
 
     render() {
       return {

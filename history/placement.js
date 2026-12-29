@@ -73,4 +73,14 @@ placeEntries({
   idf: ["learned.learned-transform", ["lifting", "pixelcnn"]],
   iwave: ["learned.learned-transform", ["jpeg-2000", "lifting", "pixelcnn"]],
   fitted: ["learned.fitting", ["l3c", "pixelcnn", "cool-chic-2023", "c3-2024"]],
+
+  "dc-image": ["compute.within", ["jpeg"]],
+  szops: ["compute.within", []],
+  mctf: ["compute.together", ["mallat"]],
+  centroid: ["compute.together", []],
+  "korner-marton": ["compute.apart", ["shannon"]],
+  "smith-rowe": ["compute.apart", ["jpeg"]],
+  pyblaz: ["compute.apart", ["dct"]],
+  thc: ["compute.apart", []],
+  hzccl: ["compute.apart", ["szops"]],
 });

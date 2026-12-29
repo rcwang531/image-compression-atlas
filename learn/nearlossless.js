@@ -58,7 +58,7 @@ defineTerms({
       "Lossy codecs usually control only the average error, so a few pixels may still be badly wrong, which is often unacceptable in medical or scientific images. Near-lossless coding makes a different promise: no pixel will be off by more than a limit you choose, called δ. It first predicts each pixel from its neighbors, as a lossless codec does, and then rounds the difference in steps of 2δ+1. Each step covers exactly 2δ+1 neighboring whole numbers and the decoder takes the middle one, so it can never be off by more than δ; with δ = 0 nothing is rounded, and the result is lossless. There is one trap. The encoder must predict from the rounded pixels the decoder will have, not from the original ones, or small errors pile up from pixel to pixel. In return, each pixel can cost up to about log₂(2δ+1) fewer bits, which is about 1.6 bits when δ = 1.",
     ],
     needs: ["quantization", "prediction"],
-    milestones: ["jpeg-ls", "yea", "mentzer", "bai"],
+    milestones: ["jpeg-ls", "yea", "mentzer", "bai", "szops", "hzccl"],
 
     render() {
       return {

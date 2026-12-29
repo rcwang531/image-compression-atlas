@@ -80,6 +80,17 @@ const historyAreas = [
       { key: "lidar", name: ["激光雷达的星上选取", "On-board selection for lidar"], gist: ["星上先找到地面回波，只发它附近的样本或光子。", "Find the ground return on board and send only the samples or photons around it."] },
     ],
   },
+  {
+    key: "compute", track: "compute",
+    name: ["压缩域计算", "Computing on compressed data"],
+    gist: ["不把数据完整解压，直接在压缩后的数上计算。先从求均值开始。", "Compute on the compressed numbers without fully decompressing them. The first topic is the mean."],
+    modules: ["dct", "quantization", "nearlossless"],
+    branches: [
+      { key: "within", name: ["一张图内的均值", "Mean inside one image"], gist: ["得到一个数，或每个小块一个数。", "The result is one number, or one per block."] },
+      { key: "together", name: ["均值图：一起压缩", "Mean image, coded together"], gist: ["编码器看得到所有图，把均值写成单独一层。", "The encoder sees every picture and stores the mean as its own layer."] },
+      { key: "apart", name: ["均值图：各自压缩", "Mean image, coded apart"], gist: ["各自压好以后再相加，只解码一次。", "Pictures are compressed separately, added later, and decoded once."] },
+    ],
+  },
 ];
 
 const historyEntries = {};

@@ -246,7 +246,7 @@ defineTerms({
       "A picture has large shapes and small details, and wavelets separate the two. Take neighboring pixels in pairs and replace each pair with its average and its difference. The averages together form a half-size copy of the picture, and the differences are the details needed to get the original back. Neighbors are alike, so the differences are small and cheap to store. Do the same to the averages, again and again, and you end up with a tiny picture plus layers of detail from coarse to fine, so a file can show a blurry preview first and sharpen it as more data arrives. In the DCT an edge affects a whole block; here it changes only the few details next to it. When the work is done in small steps called lifting, each step adds something the decoder can also compute and subtract again, so it needs only whole numbers and can be undone exactly. The same idea therefore serves both lossy and lossless coding, as in JPEG 2000.",
     ],
     needs: ["dct", "prediction"],
-    milestones: ["mallat", "ezw", "lifting", "jpeg-2000", "idf", "iwave"],
+    milestones: ["mallat", "ezw", "lifting", "jpeg-2000", "idf", "iwave", "mctf"],
 
     render() {
       return {

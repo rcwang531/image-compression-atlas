@@ -144,7 +144,7 @@ defineTerms({
       "To make a file smaller than lossless coding allows, you have to give up some precision, and quantization is the way to do it. It divides each number by a step size and rounds to the nearest whole number. The decoder multiplies back and gets something close, off by at most half a step. This saves bits because many different inputs now share one value, and many of those values are 0, which is cheap to write. A larger step means a smaller file and a larger error, and this trade-off is what the quality slider in any program really adjusts. Rounding cannot be undone, so the skill lies in placing the error where it matters least. JPEG uses large steps for fine texture that the eye hardly sees and small steps for broad shapes, while some other codecs turn everything near 0 into 0, because such values add little to the picture.",
     ],
     needs: ["dct", "entropy"],
-    milestones: ["jpeg", "jpeg-2000", "jpeg-ls"],
+    milestones: ["jpeg", "jpeg-2000", "jpeg-ls", "smith-rowe", "thc"],
 
     render() {
       return {

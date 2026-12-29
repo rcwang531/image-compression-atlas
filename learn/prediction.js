@@ -167,7 +167,7 @@ defineTerms({
       "Pixel values are hard to compress directly, because almost every brightness appears somewhere. But a pixel is usually close to its neighbors, so you can guess it from them and store only how wrong the guess was. Those differences are mostly near 0, and a list of mostly small numbers has low entropy and compresses well. The guess itself never has to be sent: as long as the rule uses only pixels that are already decoded, those above and to the left, the decoder can apply the same rule to the same neighbors and get the same guess. Adding the stored difference gives back the exact pixel, so nothing is lost. No rule is best everywhere. Continuing the slope of the neighbors is accurate on smooth gradients but badly wrong at edges, so PNG's Paeth rule and the rule in JPEG-LS look for signs of an edge and copy a suitable neighbor there.",
     ],
     needs: ["entropy"],
-    milestones: ["fax", "png", "jpeg", "jpeg-ls", "webp", "jpeg-xl"],
+    milestones: ["fax", "png", "jpeg", "jpeg-ls", "webp", "jpeg-xl", "centroid"],
 
     render() {
       return {
