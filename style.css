@@ -521,6 +521,26 @@ table.data tr.hit td { background: #edf6e5; }
 .entry-deep th { background: #eef3ef; }
 .entry-deep .table-wrap { overflow-x: auto; }
 .toy-title { margin: 28px 0 10px; font-size: 1.05rem; }
+/* Wavelet lesson: Haar, 5/3 and 9/7 on one row of pixels */
+.tw-pixels { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; height: 130px; margin: 6px 0 30px; border-bottom: 1px solid #9fb0a8; cursor: ns-resize; touch-action: none; }
+.tw-pixels div { position: relative; display: flex; align-items: end; }
+.tw-pixels i { width: 100%; background: #6f8790; border-radius: 3px 3px 0 0; }
+.tw-pixels small { position: absolute; top: 100%; width: 100%; margin-top: 3px; text-align: center; font: .72rem var(--mono); color: var(--muted); }
+.tw-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 15rem; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.tw-row p { margin: 0; font-size: .86rem; color: var(--muted); }
+.tw-row p b { font-family: var(--mono); color: var(--ink); }
+.tw-row p .tw-exact { color: var(--green); }
+.tw-row p .tw-off { color: #a8431f; }
+.tw-details { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.tw-details span { position: relative; height: 80px; margin-bottom: 18px; background: linear-gradient(#9fb0a8, #9fb0a8) 0 50% / 100% 1px no-repeat; }
+.tw-details i { position: absolute; left: 15%; right: 15%; background: #7fa894; }
+.tw-details i.neg { background: #c9906f; }
+.tw-details small { position: absolute; top: 100%; width: 100%; text-align: center; font: .74rem var(--mono); }
+@media (max-width: 760px) {
+  .tw-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .tw-pixels small { font-size: .62rem; }
+  .tw-pixels div:nth-child(even) small { visibility: hidden; }
+}
 .elbo-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .elbo-strip { margin: 14px 0 0; }
 .elbo-strip svg { width: 100%; height: auto; display: block; }

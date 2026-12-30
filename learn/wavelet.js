@@ -209,6 +209,36 @@ defineTerms({
     return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + L("原始样本与重建", "Original samples and reconstruction") + '" style="max-width:none">' + svg + "</svg>";
   }
 
+  // Three wavelets on one row, each a list of lifting steps [first index, what to add from the two neighbors].
+  // Odd samples end up as details, even samples as averages. `scale` gives all three the same gains, so
+  // their details can be compared (JPEG 2000's convention for the 9/7).
+  const WAVELETS = {
+    haar: { scale: 1, steps: [[1, a => -a], [0, (a, b) => Math.floor(b / 2)]] },
+    w53: { scale: 1, steps: [[1, (a, b) => -Math.floor((a + b) / 2)], [0, (a, b) => Math.floor((a + b + 2) / 4)]] },
+    w97: { scale: 1.230174105, steps: [-1.586134342, -0.05298011854, 0.8829110762, 0.4435068522].map((c, i) => [1 - i % 2, (a, b) => c * (a + b)]) },
+  };
+  function liftRow(row, steps, sign) {
+    const x = [...row], at = i => x[i < 0 ? -i : i >= x.length ? 2 * x.length - 2 - i : i]; // mirror at the edges
+    for (const [first, amount] of sign > 0 ? steps : [...steps].reverse()) {
+      for (let i = first; i < x.length; i += 2) x[i] += sign * amount(at(i - 1), at(i + 1));
+    }
+    return x;
+  }
+  // Transform, round (averages to whole numbers, details to multiples of `step`), and go back.
+  function compareWavelet(row, { scale, steps }, step) {
+    const c = liftRow(row, steps, 1).map((v, i) => i % 2 ? v * scale : v / scale);
+    const stored = c.map((v, i) => i % 2 ? Math.sign(v) * Math.round(Math.abs(v) / step) * step : Math.round(v));
+    const back = liftRow(stored.map((v, i) => i % 2 ? v / scale : v * scale), steps, -1).map(Math.round);
+    const odd = (_, i) => i % 2;
+    return { details: c.filter(odd), kept: stored.filter(odd).filter(Boolean).length, error: Math.max(...back.map((v, i) => Math.abs(v - row[i]))) };
+  }
+  const compareRows = {
+    curve: [64, 69, 80, 97, 120, 148, 173, 188, 188, 173, 148, 120, 97, 80, 69, 64],
+    line: Array.from({ length: 16 }, (_, i) => 40 + 10 * i),
+    edge: Array.from({ length: 16 }, (_, i) => i < 7 ? 60 : 180),
+    noise: [90, 131, 84, 120, 101, 143, 96, 88, 137, 79, 115, 126, 82, 140, 93, 118],
+  };
+
   const pseudoLines = [
     "function FORWARD(x):      // length 2^L",
     "  n ← length(x)",
@@ -230,6 +260,79 @@ defineTerms({
     "    n ← 2 · n",
     "  return c",
   ];
+
+  // Haar, 5/3 and 9/7 side by side: the part of the lesson linked as #learn/wavelet/filters.
+  function filtersSection() {
+    return `
+          <h3 class="toy-title" id="lesson-filters">${L("从 Haar 到 5/3 和 9/7", "From Haar to the 5/3 and the 9/7")}</h3>
+          <p>${L(
+            "上面的 Haar 猜得最简单：奇数位等于它左边的偶数位。JPEG 2000 用的两种小波步骤一样，还是预测和更新，只是<b>猜得更聪明</b>。",
+            "The Haar wavelet above makes the simplest guess: an odd sample equals the even one on its left. The two wavelets in JPEG 2000 take the same predict and update steps, but <b>guess better</b>.")}</p>
+          ${table(
+            ["", L("怎样猜奇数位", "How it guesses an odd sample"), L("猜得准的形状（d = 0）", "Shapes it guesses exactly (d = 0)"), L("lifting 步数", "Lifting steps"), L("算出来是", "Results are"), L("JPEG 2000 用它做", "JPEG 2000 uses it for")],
+            [
+              ["<b>Haar</b>", L("照抄左边的邻居", "copy the left neighbor"), L("平的", "flat"), "2", L("整数", "whole numbers"), L("不用", "not used")],
+              ["<b>5/3</b>", L("左右两个邻居的平均", "mean of the left and right neighbors"), L("斜的直线", "straight slopes"), "2", L("整数", "whole numbers"), L("无损（也可有损）", "lossless (lossy too)")],
+              ["<b>9/7</b>", L("猜两轮、修正两轮，用到更远的邻居", "two rounds of guess and correct, reaching farther neighbors"), L("平缓的曲线（三次以内）", "gentle curves (up to cubic)"), L("4，再乘缩放系数", "4, then a scale factor"), L("小数", "fractions"), L("有损", "lossy")],
+            ])}
+          <p>${L(
+            "名字说的是算出一个数要看几个像素：5/3 算一个平均看 5 个、算一个细节看 3 个；9/7 则是 9 个和 7 个。两步 5/3 写出来就是：",
+            "The names count the pixels behind each result: the 5/3 looks at 5 pixels for an average and 3 for a detail, the 9/7 at 9 and 7. Written out, the two steps of the 5/3 are:")}</p>
+          ${pseudo([
+            "d[i] ← odd[i] − floor((even[i] + even[i+1]) / 2)      // predict",
+            "s[i] ← even[i] + floor((d[i−1] + d[i] + 2) / 4)       // update",
+          ], { id: "filters" })}
+          <p>${L(
+            "例如 10、12、14：用 10 和 14 猜中间是 12，猜中了，d = 0。Haar 会猜 10，留下 d = 2。",
+            "Take 10, 12, 14: from 10 and 14 the 5/3 guesses 12, exactly right, so d = 0. Haar guesses 10 and is left with d = 2.")}</p>
+          <div class="toy" data-three>
+            <h3>${L("同一行像素，三种小波", "One row of pixels, three wavelets")}</h3>
+            ${guide({
+              shows: L(
+                "上面是 16 个像素，可以上下拖动。下面是三种小波各做一层得到的 8 个细节 d：柱子越短，越省比特。三者已调成同样的比例，可以直接比。",
+                "At the top are 16 pixels you can drag up and down. Below are the 8 details d that each wavelet gets from one level: shorter bars cost fewer bits. All three use the same scale, so they can be compared."),
+              tries: [
+                { do: L("先看“平滑曲线”", "Start with the smooth curve"), set: { target: "[data-three-preset]", value: "curve:1" },
+                  see: L("细节大小之和：Haar 130，5/3 是 31，9/7 只有 9.1。画面越平滑，9/7 越占便宜。",
+                    "The detail sizes add up to 130 for Haar, 31 for the 5/3 and only 9.1 for the 9/7. The smoother the picture, the more the 9/7 gains.") },
+                { do: L("换成“斜坡”", "Switch to the slope"), set: { target: "[data-three-preset]", value: "line:1" },
+                  see: L("Haar 每个细节都是 10。5/3 除了最右端全是 0：右边没有邻居了，只好把左边的镜像过来用。9/7 也只在两端有值。再看“还原后最大误差”：9/7 是 1，因为它的小数被取整了；另外两个是 0。",
+                    "Every Haar detail is 10. The 5/3 has only zeros except at the right end, where there is no neighbor left and it mirrors the one on the left. The 9/7 is nonzero only near the ends. Now look at the max error after undoing: 1 for the 9/7, whose fractions were rounded, and 0 for the other two.") },
+                { do: L("换成“边缘”", "Switch to the edge"), set: { target: "[data-three-preset]", value: "edge:1" },
+                  see: L("5/3 只有一个大细节（60）。9/7 有三个：它看得更远，边缘会牵连旁边的细节。压得狠时，这就是边缘旁出现波纹的原因。",
+                    "The 5/3 has a single large detail (60). The 9/7 has three: it looks farther, so the edge spills into nearby details. Under strong compression this is what causes ripples beside edges.") },
+                { do: L("换成“噪声”", "Switch to noise"), set: { target: "[data-three-preset]", value: "noise:1" },
+                  see: L("三者差不多，9/7 甚至最大（323，Haar 是 279）。噪声没有规律，再聪明的猜法也没用。",
+                    "All three are about the same, and the 9/7 is even the largest (323, against 279 for Haar). Noise has no pattern, so a better guess does not help.") },
+                { do: L("回到“平滑曲线”，细节取整到 8 的倍数", "Back to the smooth curve, with details rounded to multiples of 8"), set: { target: "[data-three-preset]", value: "curve:8" },
+                  see: L("这就是有损压缩。9/7 的细节全变成 0，不用存，还原后最大误差也只有 1。5/3 要存 3 个，误差 3；Haar 要存 8 个，误差 2。",
+                    "This is lossy coding. All of the 9/7's details become 0, so none need storing, and the max error is still only 1. The 5/3 stores 3 with error 3, Haar 8 with error 2.") },
+              ],
+              reassure: L("只看两件事：柱子有多短，还原后误差是不是 0。", "Watch just two things: how short the bars are, and whether the error after undoing is 0."),
+            })}
+            <input type="hidden" data-three-preset>
+            <div class="toy-row">
+              <label><span>${L("像素", "Pixels")}</span><select data-three-row>
+                <option value="curve">${L("平滑曲线", "Smooth curve")}</option><option value="line">${L("斜坡", "Slope")}</option>
+                <option value="edge">${L("边缘", "Edge")}</option><option value="noise">${L("噪声", "Noise")}</option>
+                <option value="own" hidden>${L("你改过的", "Your own")}</option></select></label>
+              <label><span>${L("细节 d 取整到", "Round details d to")}</span><select data-three-step>
+                <option value="1">${L("整数", "whole numbers")}</option><option value="8">${L("8 的倍数", "multiples of 8")}</option>
+                <option value="24">${L("24 的倍数", "multiples of 24")}</option></select></label>
+            </div>
+            <div class="tw-pixels" data-three-pixels>${compareRows.curve.map((_, i) =>
+              '<div role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="255" aria-label="' + L("第 " + (i + 1) + " 个像素", "Pixel " + (i + 1)) + '"><i></i><small></small></div>').join("")}</div>
+            <div data-three-out></div>
+            <p class="toy-hint">${L("平均 s 总是取整到整数。这里只做一层，真正的编码器会对平均再做几层。", "Averages s are always rounded to whole numbers. This shows one level; a real coder repeats it on the averages.")}</p>
+          </div>
+          ${note("key", "<p>" + L(
+            "<b>为什么 5/3 无损、9/7 有损？</b>5/3 的每一步都算出整数，存下来什么也没丢。9/7 的系数是无理数（如 −1.586134…），结果是小数，存之前必须取整，还原时就可能差一点。有的行碰巧也能还原（比如“平滑曲线”取整到整数时），但没有保证。丢信息的是<b>取整保存</b>这一步，不是 9/7 本身：不取整的话，它在数学上也能完全还原。反过来，5/3 的细节如果取整到 8 的倍数，也会变成有损。",
+            "<b>Why is the 5/3 lossless and the 9/7 lossy?</b> Every step of the 5/3 gives whole numbers, so storing them loses nothing. The 9/7 has irrational coefficients (such as −1.586134…) and gives fractions, which must be rounded before they are stored, so undoing it can be slightly off. Some rows happen to survive (the smooth curve with whole-number rounding does), but nothing guarantees it. What loses information is <b>rounding for storage</b>, not the 9/7 itself, which in exact math inverts perfectly. And the 5/3 becomes lossy too once its details are rounded to multiples of 8.") + "</p>")}
+          <p>${L(
+            "JPEG 2000 两种都带上，就能用同一套流程兼顾两头：要一点不差选 5/3，要更小的文件选 9/7。",
+            "JPEG 2000 carries both, so one design covers both needs: the 5/3 when nothing may change, the 9/7 when the file should be smaller.")}
+            <a class="text-link" href="#method/jpeg-2000">${L("看 JPEG 2000 怎样用它们 →", "See how JPEG 2000 uses them →")}</a></p>`;
+  }
 
   registerModule({
     id: "wavelet",
@@ -382,12 +485,14 @@ defineTerms({
               ])}
               <p class="explain" data-walk-explain></p></div>
             ${pseudo(pseudoLines)}
-          </div>`,
+          </div>
+          ${filtersSection()}`,
 
         remember: [
           L("小波 = 反复把“平均”拆成更粗的平均和细节；细节小而且局部。", "A wavelet transform repeatedly splits the averages into coarser averages and details; the details are small and local."),
           L("先传粗层再传细层，就能先显示预览再逐步变清晰。", "Sending coarse levels first allows a preview that sharpens progressively."),
           L("Lifting（预测 + 更新）即使在每步取整也能精确逆转，所以小波可以做无损压缩。", "Lifting (predict, then update) inverts exactly even with rounding in every step, which lets wavelets do lossless coding."),
+          L("5/3 用左右邻居的平均来猜，结果是整数，用于无损；9/7 对平滑画面猜得更准，但结果是小数，用于有损。", "The 5/3 guesses from the mean of both neighbors and gives whole numbers, for lossless coding; the 9/7 guesses smooth pictures better but gives fractions, for lossy coding."),
         ],
 
         check: [
@@ -405,6 +510,15 @@ defineTerms({
             ],
             answer: 0,
             why: L("可逆性来自“只用另一半数据修改这一半”：被加上的量在逆变换时可以原样重算。", "Reversibility comes from changing one half using only the other half: whatever was added can be recomputed exactly and removed."),
+          },
+          {
+            q: L("用 9/7 小波时，信息主要丢在哪一步？", "With the 9/7 wavelet, where is information mainly lost?"),
+            options: [
+              L("小波变换本身", "In the wavelet transform itself"),
+              L("把小数系数取整保存的时候", "When the fractional coefficients are rounded for storage"),
+            ],
+            answer: 1,
+            why: L("9/7 的每个 lifting 步骤都能撤销。丢信息的是把小数取整（量化）；取整得越粗，丢得越多。", "Every lifting step of the 9/7 can be undone. Rounding its fractions (quantization) is what loses information, and coarser rounding loses more."),
           },
         ],
       };
@@ -517,6 +631,51 @@ defineTerms({
         labRange.value = levels;
         labRange.dispatchEvent(new Event("input"));
       });
+
+      // Build: Haar, 5/3 and 9/7 on the same row.
+      const three = root.querySelector("[data-three]"), threeRow = three.querySelector("[data-three-row]"), threeStep = three.querySelector("[data-three-step]");
+      const pixels = three.querySelector("[data-three-pixels]");
+      let row = [...compareRows.curve];
+      const drawThree = () => {
+        row.forEach((v, i) => {
+          pixels.children[i].setAttribute("aria-valuenow", v);
+          pixels.children[i].querySelector("i").style.height = v / 255 * 100 + "%";
+          pixels.children[i].querySelector("small").textContent = v;
+        });
+        const results = [["Haar", WAVELETS.haar], ["5/3", WAVELETS.w53], ["9/7", WAVELETS.w97]].map(([name, w]) => ({ name, ...compareWavelet(row, w, Number(threeStep.value)) }));
+        const top = Math.max(20, ...results.flatMap(r => r.details.map(Math.abs)));
+        three.querySelector("[data-three-out]").innerHTML = results.map(r => {
+          const sum = r.details.reduce((t, v) => t + Math.abs(v), 0);
+          return '<div class="tw-row"><b>' + r.name + '</b><div class="tw-details">' + r.details.map(v => {
+            const shown = Math.abs(v) < 0.05 ? "0" : fmt(v, 1).replace("-", "−"), size = Math.abs(v) / top * 50;
+            return '<span><i class="' + (v < 0 ? "neg" : "") + '" style="height:' + size + "%;" + (v < 0 ? "top" : "bottom") + ':50%"></i><small>' + shown + "</small></span>";
+          }).join("") + '</div><p>' + L("细节大小之和 ", "Detail sizes add up to ") + "<b>" + fmt(sum, sum < 100 ? 1 : 0) + "</b><br>" +
+            L("取整后要存的非零细节 ", "Nonzero details left to store: ") + "<b>" + r.kept + "</b><br>" +
+            L("还原后最大误差 ", "Max error after undoing: ") + '<b class="' + (r.error ? "tw-off" : "tw-exact") + '">' + r.error + "</b></p></div>";
+        }).join("");
+      };
+      const setPixel = (i, v) => { row[i] = Math.max(0, Math.min(255, Math.round(v))); threeRow.value = "own"; drawThree(); };
+      const dragPixel = event => {
+        const box = pixels.getBoundingClientRect();
+        const i = Math.max(0, Math.min(15, Math.floor((event.clientX - box.left) / box.width * 16)));
+        setPixel(i, (1 - (event.clientY - box.top) / box.height) * 255);
+      };
+      pixels.addEventListener("pointerdown", event => { pixels.setPointerCapture(event.pointerId); dragPixel(event); });
+      pixels.addEventListener("pointermove", event => { if (event.buttons) dragPixel(event); });
+      pixels.addEventListener("keydown", event => {
+        const i = [...pixels.children].indexOf(event.target), by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[event.key];
+        if (i < 0 || !by) return;
+        event.preventDefault();
+        setPixel(i, row[i] + by);
+      });
+      threeRow.addEventListener("change", () => { row = [...compareRows[threeRow.value]]; drawThree(); });
+      threeStep.addEventListener("change", drawThree);
+      three.querySelector("[data-three-preset]").addEventListener("change", event => {
+        [threeRow.value, threeStep.value] = event.target.value.split(":");
+        row = [...compareRows[threeRow.value]];
+        drawThree();
+      });
+      drawThree();
 
       // Build: step-through walk with highlighted pseudocode.
       const rows = root.querySelector("[data-walk-rows]");

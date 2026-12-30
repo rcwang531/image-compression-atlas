@@ -232,8 +232,8 @@ defineTerms({
         L("一对样本的整数 lifting", "Integer lifting on one pair of samples"));
     },
     caption: [
-      "一对相邻像素 (101, 104) 变成平均 102 和差 3，全是整数。取整丢掉的半个单位并没有真正丢失：解码器先用同一个 d 算出同一个 ⌊3/2⌋ = 1，减回去得到 101，再加回 d 得到 104。这里的 P 和 U 是最简单的 Haar；JPEG 2000 的 5/3 小波只是 P 改用左右两个偶数邻居的平均，U 也看左右两个差。",
-      "A pair of neighboring pixels (101, 104) becomes an average 102 and a difference 3, all integers. The half unit dropped by rounding is not really lost: the decoder uses the same d to compute the same ⌊3/2⌋ = 1, subtracts it to get 101, then adds d back to get 104. These P and U are the simplest, Haar; JPEG 2000's 5/3 wavelet only changes P to the mean of the two neighboring even samples and lets U look at the two neighboring differences.",
+      "一对相邻像素 (101, 104) 变成平均 102 和差 3，全是整数。取整丢掉的半个单位并没有真正丢失：解码器先用同一个 d 算出同一个 ⌊3/2⌋ = 1，减回去得到 101，再加回 d 得到 104。这里的 P 和 U 是最简单的 Haar；JPEG 2000 的 5/3 小波只是 P 改用左右两个偶数邻居的平均，U 也看左右两个差。 <a class=\"text-link\" href=\"#learn/wavelet/filters\">动手比较 Haar、5/3 和 9/7 →</a>",
+      "A pair of neighboring pixels (101, 104) becomes an average 102 and a difference 3, all integers. The half unit dropped by rounding is not really lost: the decoder uses the same d to compute the same ⌊3/2⌋ = 1, subtracts it to get 101, then adds d back to get 104. These P and U are the simplest, Haar; JPEG 2000's 5/3 wavelet only changes P to the mean of the two neighboring even samples and lets U look at the two neighboring differences. <a class=\"text-link\" href=\"#learn/wavelet/filters\">Compare Haar, the 5/3 and the 9/7 hands-on →</a>",
     ],
     how: [
       ["把一行样本按位置分成偶数位和奇数位两半。", "Split a row of samples into the even positions and the odd positions."],
@@ -314,7 +314,7 @@ defineTerms({
     ],
     how: [
       ["（可选）把图像切成大的图块，并把 RGB 转成亮度加两个色差分量；无损时用可逆的整数版本。", "(Optional) cut the image into large tiles and convert RGB to brightness plus two color-difference channels, using a reversible integer version for lossless coding."],
-      () => [`做多层小波变换：无损用整数 5/3，有损用 9/7 并对系数做带${term("dead-zone", "死区")}的${term("quantization", "量化")}。`, `Apply a multilevel wavelet transform: the integer 5/3 for lossless, or the 9/7 followed by ${term("quantization")} with a ${term("dead-zone")} for lossy.`],
+      () => [`做多层小波变换：无损用整数 5/3，有损用 9/7 并对系数做带${term("dead-zone", "死区")}的${term("quantization", "量化")}。<a class="text-link" href="#learn/wavelet/filters">为什么两种都要 →</a>`, `Apply a multilevel wavelet transform: the integer 5/3 for lossless, or the 9/7 followed by ${term("quantization")} with a ${term("dead-zone")} for lossy. <a class="text-link" href="#learn/wavelet/filters">Why it needs both →</a>`],
       () => [`把每个子带切成码块，每块从最高位平面开始，每个位平面分三遍扫描，每个比特都根据邻居是否已显著选一个${term("context-model", "上下文")}，交给 MQ 算术编码器。`, `Cut each subband into code blocks. Each block is coded from its top bit-plane down, in three scans per bit-plane; every bit gets a ${term("context-model", "context")} based on whether its neighbors are already significant and goes to the MQ arithmetic coder.`],
       () => [`编码完成后，记录每块在每个截断点的码长和误差，按${term("rate-distortion", "率失真")}最优为每块选截断点，组装成若干质量层。`, `After coding, record each block's length and error at every possible cut, choose the cuts that are optimal for ${term("rate-distortion")}, and assemble several quality layers.`],
       ["把各块的片段装进码流，可以按质量、分辨率、位置或颜色分量排列顺序；解码器只读需要的部分。", "Pack the pieces into the stream ordered by quality, resolution, position, or color component; a decoder reads only what it needs."],
