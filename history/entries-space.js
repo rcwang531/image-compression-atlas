@@ -33,7 +33,7 @@ const ccsdsSection = {
 };
 
 defineEntry("rice", {
-  short: ["Rice 编码", "Rice coding"],
+  short: ["Rice / CCSDS 121", "Rice / CCSDS 121"],
   parentNotes: {
     huffman: [
       "和 Huffman 码一样是前缀码：没有一个码字是另一个的开头，所以不用分隔符也能读回。但它不按统计好的频率造树，而是从几种现成的码里挑；对每个样本 1.5 比特以上的数据，它的效果和 Huffman 码相当。",
