@@ -356,14 +356,10 @@ table.data tr.hit td { background: #edf6e5; }
 
 /* Family tree over time */
 .lineage-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
-.lineage { display: block; min-width: 1100px; width: 100%; height: auto; }
+.lineage { display: block; width: 100%; height: auto; }
 .lin-band { fill: var(--wash); opacity: .55; }
 .lin-area { font-size: 15px; font-weight: 750; fill: var(--label); }
 .lin-branch { font-size: 12.5px; font-weight: 650; fill: var(--ink); }
-.lin-gist { font-size: 11.5px; fill: var(--muted); }
-.lin-area + .lin-gist, .lin-topic + .lin-gist { fill: var(--ink); }
-.lin-learn { font-size: 12px; fill: var(--muted); }
-.lin-learn a { fill: var(--label); text-decoration: underline; }
 .lin-topic { cursor: pointer; }
 .lin-topic:hover text, .lin-topic:focus-visible text { text-decoration: underline; }
 .lin-topic .lin-hit { fill: transparent; }
@@ -371,7 +367,6 @@ table.data tr.hit td { background: #edf6e5; }
 .lin-leader { stroke: #8fa098; stroke-width: 1; }
 .fam-hook { width: 100%; color: var(--white); line-height: 1.5; }
 .lin-labels text { paint-order: stroke; stroke: rgba(255,255,255,.85); stroke-width: 4px; stroke-linejoin: round; }
-.lin-labels.floating text { stroke: #fff; stroke-width: 5px; }
 .lin-tick { stroke: #e1e8e4; stroke-width: 1; }
 .lin-year { font: 11px var(--mono); fill: var(--muted); text-anchor: middle; }
 .lin-edge { fill: none; stroke: #9fb0a8; stroke-width: 1.3; opacity: .55; transition: opacity .15s; }
@@ -852,7 +847,31 @@ table.data tr.hit td { background: #edf6e5; }
 /* A lesson split into its methods: small tree plus one card per method */
 .lineage-small { min-width: 700px; }
 .lineage-small .lin-edge { stroke: #4670a7; stroke-width: 1.8; opacity: .8; }
-.lineage-small .lin-topic { cursor: default; }
+
+/* Home map: grows out from the center (history/map.js) */
+.map-filters { margin: 0 0 12px; }
+.map-filters small { color: var(--muted); font: .8rem var(--mono); }
+.map-sector { fill: var(--wash); opacity: .55; stroke: var(--white); stroke-width: 3; }
+.map-gap { stroke: var(--white); stroke-width: 9; }
+.map-title { font-size: 17px; font-weight: 750; fill: var(--ink); }
+.map-name { fill: var(--white); stroke: var(--dot); stroke-width: 1; opacity: .92; }
+.map .lin-area { font-size: 13.5px; text-anchor: middle; }
+.map .lin-node text { font-size: 12.5px; }
+.map .lin-node .lin-dot { fill: color-mix(in srgb, var(--dot) var(--age), white); stroke: var(--dot); stroke-width: 1.6; }
+.map .lin-node:hover .lin-dot, .map .lin-node:focus .lin-dot, .map .lin-node.self .lin-dot { r: revert-layer; stroke: var(--dark); stroke-width: 3; }
+.map .map-hub text { font-size: 16px; font-weight: 750; }
+.map .map-guest .lin-dot { fill: var(--white); stroke-dasharray: 3 2; }
+.map .map-guest text { fill: var(--muted); }
+.map .lin-edge { stroke: #9fb0a8; stroke-width: 1; opacity: .2; }
+.map .lin-edge.main { stroke: var(--dot); stroke-width: 1.7; opacity: .6; }
+.map .lin-edge.cross { stroke: #59706a; stroke-width: 1.2; stroke-dasharray: 2 4; opacity: .55; }
+.map.focus .lin-edge { opacity: .06; }
+.map.focus .lin-edge.up { opacity: 1; stroke: #4670a7; stroke-width: 2.2; stroke-dasharray: none; }
+.map.focus .lin-edge.down { opacity: 1; stroke: #3f8a5a; stroke-width: 2.2; stroke-dasharray: 5 4; }
+.legend-item i.lg-size { width: 16px; height: 16px; border-radius: 50%; border: 0; background: var(--muted); box-shadow: 13px 5px 0 -5px var(--muted); margin-right: 9px; }
+.legend-item i.lg-age { width: 40px; border: 0; background: linear-gradient(90deg, #7762ad, #e7e2f1); }
+.legend-item i.lg-guest { border-radius: 50%; border: 1.5px dashed var(--muted); }
+.legend-item i.lg-cross { width: 22px; height: 0; border: 0; border-radius: 0; border-top: 2px dotted #59706a; }
 .method-family > h4 { margin: 20px 0 8px; }
 .method-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 .method-cards > li, .method-cards > li + li { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--dot); border-radius: 9px; background: var(--white); font-size: .92rem; }

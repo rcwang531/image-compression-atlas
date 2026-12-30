@@ -30,11 +30,13 @@ or tap them for a one-sentence definition. The glossary page (`#glossary`,
 or `#glossary/<term>` for one entry) lists every term and the modules that
 use it.
 
-The **history map** lays 74 milestones out over time as a family tree, in bands
-for seven areas (entropy coding, prediction, transform coding, error-bounded
-coding, learned compression, raw radar and lidar data, and computing on
-compressed data, which so far covers the mean). Each band says what the area and its branches are
-about and links the lessons. Hovering a milestone draws what it built on and
+The **history map** shows 74 milestones growing outward from the ones that most
+later methods build on. A bigger dot nearer the center has more direct
+descendants, and a darker dot is older. Milestones fall in three dimensions
+(image compression, remote-sensing data, and computing on compressed data) with
+their own branches; buttons show one dimension at a time and keep, as hollow
+dots, the outside methods it builds on. The groups are in `historyDimensions`
+(`history/core.js`) and the layout in `history/map.js`. Hovering a milestone draws what it built on and
 what it led to. Each milestone page opens with a one-minute TL;DR, then explains the
 problem it solved, its key idea with a diagram, how it works, its trade-offs,
 what came next, and which learning modules to read. Original papers and

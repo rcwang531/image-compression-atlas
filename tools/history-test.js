@@ -18,10 +18,18 @@ for (const file of scripts) {
   try { vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context, { filename: file }); }
   catch (error) { bad("ERROR    " + file + ": " + error.message); }
 }
-vm.runInContext("this.__x = { chapters, historyEntries, historyPlacement, historyAreas, glossary, say, modules };", context);
-const { chapters, historyEntries, historyPlacement, historyAreas, glossary, say, modules } = context.__x;
+vm.runInContext("this.__x = { chapters, historyEntries, historyPlacement, historyAreas, historyDimensions, glossary, say, modules };", context);
+const { chapters, historyEntries, historyPlacement, historyAreas, historyDimensions, glossary, say, modules } = context.__x;
 const ids = new Set(chapters.map(c => c.id));
 const branches = new Set(historyAreas.flatMap(a => a.branches.map(b => a.key + "." + b.key)));
+// The home map: every milestone falls in exactly one group.
+const groups = historyDimensions.flatMap(d => d.groups);
+for (const id of groups.flatMap(g => g.ids ?? [])) if (!ids.has(id)) bad("MAP      unknown milestone " + id);
+for (const c of chapters) {
+  const branch = historyPlacement[c.id]?.branch + ".";
+  const listed = groups.filter(g => g.ids?.includes(c.id)).length, inArea = groups.filter(g => g.area && branch.startsWith(g.area + ".")).length;
+  if (listed > 1 || (!listed && inArea !== 1)) bad("MAP      " + c.id + ": must fall in exactly one group");
+}
 const required = ["short", "hook", "problem", "idea", "figure", "caption", "how", "tradeoff", "legacy", "modules"];
 for (const c of chapters) {
   const place = historyPlacement[c.id];

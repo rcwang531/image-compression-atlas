@@ -1,6 +1,6 @@
 "use strict";
 
-/* The history section: the family tree over time, and milestone pages. */
+/* The history section around the map (history/map.js), the small trees in lessons, and milestone pages. */
 
 let historyPin = null;   // the milestone whose family stays shown (picked in the menu, tapped, or set from a milestone page)
 let activeFamily = null; // controller of the tree on screen: { pin(id, reveal), refresh() }
@@ -26,22 +26,31 @@ function historyPicker() {
 
 function historyLegend() {
   return legend([
-    ['<i class="lg-dot"></i>', L("圆点颜色 = 它所属的领域", "dot color = its area")],
-    ['<i class="lg-line-up"></i>', L("蓝色实线：全部祖先", "solid blue line: all its ancestors")],
-    ['<i class="lg-line-down"></i>', L("绿色虚线：全部后代", "dashed green line: all its descendants")],
-    ["<span></span>", L("年份间距不均匀：1985 年以前被压缩，2012 年以后被拉宽。", "Years are not evenly spaced: before 1985 is squeezed, after 2012 is stretched.") +
-      (narrowScreen() ? L("可以左右滑动这张图；点领域名或分支名可以看它的说明。", " Swipe the picture sideways; tap an area or branch name to read what it is about.") : "")]
+    ['<i class="lg-size"></i>', L("圆点越大、越靠中心：被越多后来的方法直接借用", "bigger and nearer the center: more later methods build on it directly")],
+    ['<i class="lg-age"></i>', L("颜色越深：年份越早（1948 → 2025）", "darker: older (1948 → 2025)")],
+    ['<i class="lg-dot"></i>', L("色相 = 技术领域", "hue = technical area")],
+    ['<i class="lg-cross"></i>', L("虚线：跨维度的借用", "dashed: borrowed across dimensions")],
+    ...(mapFilter === "all" ? [] : [['<i class="lg-guest"></i>', L("空心：来自其他维度的源头", "hollow: a source from another dimension")]]),
+    ['<i class="lg-line-up"></i>', L("选中后，蓝线：祖先", "when picked, blue: ancestors")],
+    ['<i class="lg-line-down"></i>', L("绿虚线：后代", "dashed green: descendants")]
   ]);
+}
+
+function historyFilters() {
+  const button = (key, name, count) => '<button type="button" data-map-filter="' + key + '" aria-pressed="' + (mapFilter === key) + '">' + name + " <small>" + count + "</small></button>";
+  return button("all", L("全部", "All"), chapters.length) +
+    historyDimensions.map(d => button(d.key, pick(d.name), chapters.filter(c => dimensionOf(c.id).key === d.key).length)).join("");
 }
 
 function historySectionMarkup() {
   return `
     <div class="timeline-head">
-      <h2 class="section-heading" id="timeline-title">${L("历史图谱：时间上的家族树", "History: the family tree over time")}</h2>
+      <h2 class="section-heading" id="timeline-title">${L("历史图谱：从核心方法向外生长", "History: growing out from the core methods")}</h2>
     </div>
     <p class="section-lead">${L(
-      `${chapters.length} 个里程碑，分在 ${historyAreas.length} 个领域里，每个圆点都通向一页讲解。领域可以组合：例如 JPEG = 变换编码 + 熵编码。`,
-      `${chapters.length} milestones in ${historyAreas.length} areas; every dot leads to a page that explains it. Areas combine: JPEG, for example, is transform coding plus entropy coding.`)}</p>
+      `${chapters.length} 个里程碑，分成图像压缩、遥感数据压缩和压缩域计算三个维度。被借用最多的方法在中心，后来的方法向外长出去；每个圆点都通向一页讲解。`,
+      `${chapters.length} milestones in three dimensions: image compression, remote-sensing data, and computing on compressed data. The most borrowed-from methods sit at the center and later ones grow outward; every dot leads to a page that explains it.`)}</p>
+    <div class="filters map-filters" role="group" aria-label="${L("按维度过滤", "Filter by dimension")}" data-map-filters></div>
     <div class="hist-tools">${historyPicker()}<div data-history-legend></div></div>
     <div data-history-view></div>`;
 }
@@ -50,20 +59,32 @@ function mountHistory(root) {
   const holder = root.querySelector("[data-history-view]");
   const legendHolder = root.querySelector("[data-history-legend]");
   const picker = root.querySelector(".hist-pick");
+  const filters = root.querySelector("[data-map-filters]");
+  const bringIn = id => { mapFilter = "all"; historyPin = id; draw(); activeFamily.pin(id, true); };
   const draw = () => {
     legendHolder.innerHTML = historyLegend();
+    filters.innerHTML = historyFilters();
     // A fresh element each time, so listeners from an earlier drawing go away with it.
     const view = document.createElement("div");
-    view.innerHTML = lineageMarkup();
+    view.innerHTML = mapMarkup();
     holder.replaceChildren(view);
-    activeFamily = mountLineage(view, picker);
+    activeFamily = mountMap(view, picker, bringIn);
   };
   picker.addEventListener("change", () => activeFamily?.pin(picker.value, true));
+  filters.addEventListener("click", event => {
+    const button = event.target.closest("[data-map-filter]");
+    if (!button) return;
+    mapFilter = button.dataset.mapFilter;
+    if (historyPin && !mapShows(historyPin)) historyPin = null;
+    draw();
+    filters.querySelector('[data-map-filter="' + mapFilter + '"]').focus({ preventScroll: true });
+  });
+  if (historyPin && !mapShows(historyPin)) mapFilter = "all";
   draw();
   // Arriving from "See it in the family tree": scroll on to the picked dot (after the page's own jump to the section).
   if (historyRevealOnMount && historyPin) setTimeout(() => activeFamily?.pin(historyPin, true), 0);
   historyRevealOnMount = false;
-  // The narrow picture leaves the descriptions to the dark box, so it is drawn differently.
+  // The narrow picture is taller than wide, so it is laid out again.
   let wasNarrow = narrowScreen();
   window.addEventListener("resize", () => {
     if (!holder.isConnected || narrowScreen() === wasNarrow) return;
@@ -93,12 +114,18 @@ const panelTitle = name => "<strong>" + name +
   (familyBoxSmall ? L("▴ 展开", "▴ show") : L("▾ 收起", "▾ hide")) + "</button></strong>";
 
 // Topics are areas ("transform") and branches ("transform.wavelet").
+// The map adds dimensions ("remote") and groups of its own ("remote-transform").
 const branchAt = path => {
+  const extra = historyDimensions.find(d => d.key === path && d.key !== "compute") ?? historyDimensions.flatMap(d => d.groups).find(g => g.key === path);
+  if (extra) return extra;
   const [areaKey, branchKey] = path.split(".");
   const area = historyAreas.find(a => a.key === areaKey);
   return branchKey ? area?.branches.find(b => b.key === branchKey) : area;
 };
 const milestonesIn = topic => byYear(chapters.filter(c => {
+  const group = historyDimensions.flatMap(d => d.groups).find(g => g.key === topic);
+  if (group) return group.ids.includes(c.id);
+  if (topic === "image" || topic === "remote") return dimensionOf(c.id).key === topic;
   const branch = historyPlacement[c.id]?.branch;
   return branch === topic || branch?.startsWith(topic + ".");
 }));
@@ -107,7 +134,7 @@ const areaLessons = area => area.modules.map(moduleById).filter(Boolean);
 
 // The dark box for an area or a branch: what it is about, and what is in it.
 function topicPanel(topic) {
-  const item = branchAt(topic), isArea = !topic.includes(".");
+  const item = branchAt(topic), isArea = Boolean(item.branches), onMap = item.groups || item.ids;
   const title = panelTitle(pick(item.name));
   if (familyBoxSmall) return title;
   return title + '<span class="fam-hook">' + pick(item.gist) + "</span>" +
@@ -116,7 +143,7 @@ function topicPanel(topic) {
         '<span class="fam-row"><em>' + L("学习", "Learn") + "</em> " + areaLessons(item).map(m => '<a class="fam-open" href="#learn/' + m.id + '">' + pick(m.title) + "</a>").join(L("、", ", ")) + "</span>"
       : '<span class="fam-row"><em>' + L("里程碑", "Milestones") + "</em> " + milestonesIn(topic).map(c =>
           '<button type="button" class="fam-jump" data-id="' + c.id + '">' + c.year + " " + named(c.id).name + "</button>").join(" ") + "</span>" +
-        '<span class="fam-row"><em>' + L("领域", "Area") + "</em> " + topicButton(topic.split(".")[0]) + "</span>") +
+        (onMap ? "" : '<span class="fam-row"><em>' + L("领域", "Area") + "</em> " + topicButton(topic.split(".")[0]) + "</span>")) +
     '<span class="fam-actions"><button type="button" class="fam-clear">' + L("取消选中", "Clear") + "</button></span>";
 }
 
@@ -129,6 +156,7 @@ function familyPanel(id, { pinned, touch }) {
   const list = items => items.map(p => '<button type="button" class="fam-jump" data-id="' + p.id + '">' + named(p.id).name + "</button>").join(" ");
   const { up, down } = lineageOf(id);
   const place = historyPlacement[id].branch;
+  const hidden = [...up, ...down].filter(x => !mapShows(x)).length;
   return title + '<span class="fam-hook">' + hookOf(id) + "</span>" +
     '<span class="fam-row"><em>' + L("位置", "Where") + "</em> " + topicButton(place.split(".")[0]) + " › " + topicButton(place) + "</span>" +
     '<span class="fam-row"><em class="fam-up">' + L("借用了", "Built on") + "</em> " +
@@ -139,6 +167,7 @@ function familyPanel(id, { pinned, touch }) {
       ? '<span class="fam-note">' + L("图上亮起的是整条家族线：" + up.size + " 个祖先、" + down.size + " 个后代（不只是直接的父母和孩子）。",
         "The picture lights up the whole line: " + up.size + (up.size === 1 ? " ancestor" : " ancestors") + " and " + down.size +
           (down.size === 1 ? " descendant" : " descendants") + ", not only the direct ones listed here.") + "</span>" : "") +
+    (hidden ? '<span class="fam-note">' + L("其中 " + hidden + " 个被过滤器隐藏了；选“全部”就能看到。", hidden + " of the family " + (hidden === 1 ? "is" : "are") + " hidden by the filter; choose “All” to see everything.") + "</span>" : "") +
     '<span class="fam-actions"><a class="fam-open" href="' + methodLink(id) + '">' + L("打开它的页面 →", "Open its page →") + "</a>" +
       (pinned && touch ? "<small>" + L("（或再点一次这个圆点）", "(or tap the dot again)") + "</small>" : "") +
       (pinned ? '<button type="button" class="fam-clear">' + L("取消选中", "Clear") + "</button>" : "") + "</span>";
@@ -149,7 +178,7 @@ const byYear = items => [...items].sort((a, b) => chapterById(a.id).year - chapt
 // Hover or keyboard focus previews a family; the menu, a tap
 // (touch screens have no hover) or a name in the dark box pins it. A second tap opens the page.
 // Clicking an area or branch name pins that topic instead.
-function wireFamily({ holder, picker, nodeSelector, inspector, paint, paintTopic, unpaint, reveal, idle }) {
+function wireFamily({ holder, picker, nodeSelector, inspector, paint, paintTopic, unpaint, reveal, bringIn, idle }) {
   let pointer = "mouse", timer = 0;
   const exists = id => id && holder.querySelector(nodeSelector + '[data-id="' + id + '"]');
   let current = null;     // the milestone the dark box describes right now
@@ -171,6 +200,7 @@ function wireFamily({ holder, picker, nodeSelector, inspector, paint, paintTopic
   };
   const settle = () => render(historyPin);
   const pin = (id, show) => {
+    if (id && !exists(id)) return bringIn(id); // hidden by the filter
     pinnedTopic = null;
     historyPin = exists(id) ? id : null;
     picker.value = historyPin ?? "";
@@ -232,7 +262,7 @@ function wireFamily({ holder, picker, nodeSelector, inspector, paint, paintTopic
   return { pin, refresh: settle };
 }
 
-/* ---------- The family tree over time ---------- */
+/* ---------- The small tree over time, for lessons ---------- */
 
 // Piecewise time scale: early decades are compressed; the busy 2012–2026 period gets the most room.
 function yearX(year, left, width) {
@@ -271,20 +301,9 @@ function textWidth(text, size, weight = 400) {
   return measureContext.measureText(text).width;
 }
 
-// Break text into lines that fit maxWidth: between words, or between any two Chinese characters.
-function wrapLines(text, maxWidth, size) {
-  const lines = [""];
-  for (const piece of text.match(/[⺀-￯][，。、；：！？”）]*|[^\s⺀-￯]+\s*|\s+/g) ?? []) {
-    const last = lines.length - 1;
-    if (lines[last] && textWidth((lines[last] + piece).trimEnd(), size) > maxWidth) lines.push(piece);
-    else lines[last] += piece;
-  }
-  return lines.map(line => line.trim());
-}
-
 // Place one row's dots and labels. Labels go just above or below their dot, or one or more
 // levels further out (joined by a thin line) when a neighbor is in the way.
-function layoutRow(items, left, width, total, gap = 0) {
+function layoutRow(items, left, width, total) {
   const dots = items.map(c => ({ id: c.id, year: c.year, x: yearX(c.year, left, width) }));
   // Milestones of the same year would share one dot: set them side by side.
   dots.forEach(d => {
@@ -292,8 +311,8 @@ function layoutRow(items, left, width, total, gap = 0) {
     d.dx = (same.indexOf(d) - (same.length - 1) / 2) * 20;
   });
   dots.forEach(d => { d.x += d.dx; });
-  // The small tree is so narrow that dots a year apart would overlap: keep them `gap` apart.
-  dots.sort((a, b) => a.x - b.x).forEach((d, n) => { if (n) d.x = Math.max(d.x, dots[n - 1].x + gap); });
+  // The small tree is so narrow that dots a year apart would overlap: keep them 17 units apart.
+  dots.sort((a, b) => a.x - b.x).forEach((d, n) => { if (n) d.x = Math.max(d.x, dots[n - 1].x + 17); });
   for (const d of dots) {
     d.label = treeLabel(d.id);
     d.half = textWidth(d.label, 13, 600) / 2 + 5;
@@ -328,37 +347,27 @@ function layoutRow(items, left, width, total, gap = 0) {
   return { dots, up: levels(-1), down: levels(1) };
 }
 
-// With `only` (a list of milestone ids) it draws a small tree of just those, for use inside a lesson.
-function lineageMarkup(only = null) {
-  const narrow = only || narrowScreen();
-  const shown = topic => milestonesIn(topic).filter(c => !only || only.includes(c.id));
-  const left = narrow ? 175 : 320, width = only ? 600 : narrow ? 1000 : 900, total = left + width + (only ? 75 : narrow ? 125 : 90);
-  const top = 40, headH = narrow ? 26 : 46, levelH = 17, gistSize = 11.5;
+// A small tree of the milestones in `only` (a list of ids), laid out over time, for use inside a lesson.
+function lineageMarkup(only) {
+  const shown = topic => milestonesIn(topic).filter(c => only.includes(c.id));
+  const left = 175, width = 600, total = left + width + 75;
+  const top = 40, headH = 26, levelH = 17;
   const pos = {};
   let y = top, bands = "", names = "";
   for (const area of historyAreas) {
     if (!shown(area.key).length) continue;
     const bandTop = y;
-    const lessons = areaLessons(area);
-    // On a wide screen each band says what the area is about and links its lessons.
-    const nameW = textWidth(pick(area.name), 15, 750);
-    names += '<g data-track="' + area.track + '"><g class="lin-topic" data-topic="' + area.key + '" role="button" tabindex="0"><rect class="lin-hit" x="4" y="' + (y + 2) + '" width="' + (nameW + 14) + '" height="24"/>' +
-      '<text class="lin-area" x="10" y="' + (y + 19) + '">' + esc(pick(area.name)) + "</text></g>" +
-      (narrow ? "" : '<text class="lin-gist" x="' + (nameW + 26) + '" y="' + (y + 19) + '">' + esc(pick(area.gist)) + "</text>" +
-        '<text class="lin-learn" x="10" y="' + (y + 37) + '">' + L("学习：", "Learn: ") + lessons.map(m => '<a href="#learn/' + m.id + '">' + esc(pick(m.title)) + "</a>").join(L("、", ", ")) + "</text>") + "</g>";
+    names += '<g data-track="' + area.track + '"><text class="lin-area" x="10" y="' + (y + 19) + '">' + esc(pick(area.name)) + "</text></g>";
     y += headH;
     for (const branch of area.branches) {
       const path = area.key + "." + branch.key;
       if (!shown(path).length) continue;
-      const row = layoutRow(shown(path), left, width, total, only ? 17 : 0);
-      const gist = narrow ? [] : wrapLines(pick(branch.gist), left - 40, gistSize);
-      const need = row.up * levelH + row.down * levelH + 30, textH = 22 + gist.length * 14 + 6;
-      const rowH = Math.max(need, textH, 44);
+      const row = layoutRow(shown(path), left, width, total);
+      const need = row.up * levelH + row.down * levelH + 30;
+      const rowH = Math.max(need, 44);
       const dotY = y + (rowH - need) / 2 + row.up * levelH + 15;
       bands += '<line class="lin-row" x1="0" x2="' + total + '" y1="' + y + '" y2="' + y + '"/>';
-      names += '<g class="lin-topic" data-topic="' + path + '" role="button" tabindex="0"><rect class="lin-hit" x="4" y="' + (y + 3) + '" width="' + (textWidth(pick(branch.name), 12.5, 650) + 14) + '" height="22"/>' +
-        '<text class="lin-branch" x="10" y="' + (y + 18) + '">' + esc(pick(branch.name)) + "</text></g>" +
-        gist.map((line, i) => '<text class="lin-gist" x="10" y="' + (y + 33 + i * 14) + '">' + esc(line) + "</text>").join("");
+      names += '<text class="lin-branch" x="10" y="' + (y + 18) + '">' + esc(pick(branch.name)) + "</text>";
       row.dots.forEach(d => { pos[d.id] = { ...d, y: dotY, ty: d.side < 0 ? dotY - 12 - (d.level - 1) * levelH : dotY + 22 + (d.level - 1) * levelH, track: area.track }; });
       y += rowH;
     }
@@ -373,8 +382,8 @@ function lineageMarkup(only = null) {
   const edges = chapters.flatMap(c => parentsOf(c.id).map(p => [p.id, c.id])).filter(([a, b]) => pos[a] && pos[b]).map(([a, b]) => {
     const p = pos[a], q = pos[b];
     const mx = (p.x + q.x) / 2;
-    // In the small tree every line shows, so a link that would run through another dot of its row bows around it.
-    if (only && p.y === q.y && Object.values(pos).some(o => o.y === p.y && o.x > p.x && o.x < q.x)) {
+    // Every line shows, so a link that would run through another dot of its row bows around it.
+    if (p.y === q.y && Object.values(pos).some(o => o.y === p.y && o.x > p.x && o.x < q.x)) {
       const bow = p.y + Math.min(30, 20 + (q.x - p.x) * 0.03);
       return '<path class="lin-edge" data-from="' + a + '" data-to="' + b + '" d="M' + p.x + " " + p.y + " C" + (p.x + 12) + " " + bow + " " + (q.x - 12) + " " + bow + " " + q.x + " " + q.y + '"/>';
     }
@@ -388,20 +397,12 @@ function lineageMarkup(only = null) {
       '<circle class="lin-dot" cx="' + p.x + '" cy="' + p.y + '" r="7"/>' +
       '<text x="' + p.tx + '" y="' + p.ty + '">' + esc(p.label) + "</text><title>" + full + "</title></a>";
   }).join("");
-  // On a narrow screen the names slide over the picture, so they go on top.
   const labels = '<g class="lin-labels">' + names + '<text class="lin-axis" x="10" y="' + (top - 14) + '">' + L("年份 →", "Year →") + "</text></g>";
-  if (only) {
-    // Here the area and branch names are plain labels, not buttons.
-    const plain = labels.replaceAll(' role="button" tabindex="0"', "");
-    return `<div class="lineage-wrap"><svg class="lineage lineage-small" viewBox="0 0 ${total} ${height}" role="group"
-      aria-label="${L("这些方法的家族树", "Family tree of these methods")}">${bands}${ticks}${edges}${plain}${nodes}</svg></div>`;
-  }
-  return `<div class="lineage-wrap"><svg class="lineage" viewBox="0 0 ${total} ${height}" role="group"
-      aria-label="${L("里程碑家族树", "Family tree of milestones")}">${bands}${ticks}${edges}${narrow ? nodes + labels : labels + nodes}</svg></div>
-    <div class="lineage-inspector" aria-live="polite"></div>`;
+  return `<div class="lineage-wrap"><svg class="lineage lineage-small" viewBox="0 0 ${total} ${height}" role="group"
+      aria-label="${L("这些方法的家族树", "Family tree of these methods")}">${bands}${ticks}${edges}${labels}${nodes}</svg></div>`;
 }
 
-function mountLineage(holder, picker) {
+function mountMap(holder, picker, bringIn) {
   const svg = holder.querySelector(".lineage");
   const nodeFor = id => svg.querySelector('.lin-node[data-id="' + id + '"]');
   const unpaint = () => {
@@ -427,26 +428,15 @@ function mountLineage(holder, picker) {
     });
   };
   const family = wireFamily({
-    holder, picker, nodeSelector: ".lin-node", inspector: holder.querySelector(".lineage-inspector"), paint, paintTopic, unpaint,
+    holder, picker, nodeSelector: ".lin-node", inspector: holder.querySelector(".lineage-inspector"), paint, paintTopic, unpaint, bringIn,
     reveal: id => revealNode(nodeFor(id), { block: "center", inline: "center" }),
-    idle: L("在上面的菜单里选一个里程碑，或把鼠标移到一个圆点上（手机上：点一下圆点）。左边的领域名和分支名也可以点。",
-      "Pick a milestone in the menu above, or hover over a dot (on a phone: tap a dot). The area and branch names on the left can be clicked too.")
+    idle: L("在上面的菜单里选一个里程碑，或把鼠标移到一个圆点上（手机上：点一下圆点）。图边上的分支名也可以点。",
+      "Pick a milestone in the menu above, or hover over a dot (on a phone: tap a dot). The branch names around the edge can be clicked too.")
   });
-  // On a narrow screen the picture scrolls sideways. Keep the area and row names at the left edge,
-  // so a learner always knows which band a dot is in.
-  const wrap = holder.querySelector(".lineage-wrap"), labels = svg.querySelector(".lin-labels");
-  const keepLabels = () => {
-    const scale = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width;
-    labels.setAttribute("transform", "translate(" + (wrap.scrollLeft * scale) + " 0)");
-    labels.classList.toggle("floating", wrap.scrollLeft > 4);
-  };
-  wrap.addEventListener("scroll", keepLabels, { passive: true });
-  // Start with the picked milestone in view.
-  if (historyPin && nodeFor(historyPin)) {
-    const dot = nodeFor(historyPin).querySelector(".lin-dot").getBoundingClientRect(), box = wrap.getBoundingClientRect();
-    wrap.scrollLeft += dot.left - box.left - box.width / 2;
-  }
-  keepLabels();
+  // On a narrow screen the picture scrolls sideways: start at the picked milestone, or at the center.
+  const wrap = holder.querySelector(".lineage-wrap"), box = wrap.getBoundingClientRect();
+  const dot = (nodeFor(historyPin) ?? svg.querySelector(".map-hub")).querySelector(".lin-dot").getBoundingClientRect();
+  wrap.scrollLeft += dot.left + dot.width / 2 - box.left - box.width / 2;
   return family;
 }
 

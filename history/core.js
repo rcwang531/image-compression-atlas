@@ -93,6 +93,35 @@ const historyAreas = [
   },
 ];
 
+/*
+ * The map on the home page groups the same milestones by what they are for. Each dimension has its
+ * own groups. A group is either an area above (`area`) or a list of milestones (`ids`); a milestone
+ * listed by `ids` leaves its area's group on the map, but keeps its area, color and page.
+ */
+const historyDimensions = [
+  {
+    key: "image", name: ["图像压缩", "Image compression"],
+    gist: ["压缩一张图片的通用方法：从熵编码和预测，到变换、误差控制和神经网络。", "General methods for compressing a picture: entropy coding, prediction, transforms, error bounds and neural networks."],
+    groups: ["entropy", "prediction", "transform", "residual", "learned"].map(area => ({ area })),
+  },
+  {
+    key: "remote", name: ["遥感数据压缩", "Remote-sensing data"],
+    gist: ["卫星在星上压缩、在地面存档时用的方法，多数由图像压缩改造而来。", "Methods satellites use on board and archives use on the ground, mostly adapted from image compression."],
+    groups: [
+      { key: "remote-learned", track: "learned", name: ["学习型", "Learned"], gist: ["一个网络同时读入所有波段。", "One network reads every band at once."], ids: ["terracodec"] },
+      { key: "remote-transform", track: "transform", name: ["小波与余弦变换", "Wavelets and cosines"], gist: ["星上能实时运行的变换编码。", "Transform coding simple enough to run on board in real time."], ids: ["icer", "ccsds-122", "ccsds-122-1", "dove-jpeg"] },
+      { key: "remote-predict", track: "prediction", name: ["预测与差值", "Prediction and differences"], gist: ["猜下一个值，只发猜错的部分。", "Guess the next value and send only the miss."], ids: ["rice", "ccsds-123", "kodak-adpcm"] },
+      { key: "remote-archive", track: "entropy", name: ["地面存档", "Ground archives"], gist: ["换一种排列方式，让老的压缩方法更好用。", "Rearrange the data so that older compressors work better."], ids: ["hdf5-shuffle", "cog"] },
+      { area: "sensor" },
+    ],
+  },
+  {
+    key: "compute", name: ["压缩域计算", "Computing on compressed data"],
+    gist: ["不把数据完整解压，直接在压缩后的数上计算。", "Compute on the compressed numbers without fully decompressing them."],
+    groups: ["within", "together", "apart"].map(branch => ({ area: "compute." + branch })),
+  },
+];
+
 const historyEntries = {};
 const historyPlacement = {};
 
