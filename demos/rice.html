@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Rice 编码演示</title>
+<meta name="description" content="拖动样本、选择 k，看 Rice 编码（CCSDS 121）怎样把小的数写短，再一步步读回来。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;800&family=Spline+Sans+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#a6e2df,#0b3b40);--bg:light-dark(#fff,#08262a);--ink:light-dark(#08282c,#e6f7f5);--soft:light-dark(#3b5c5f,#a3c7c6);--zero:light-dark(#fff,#0b3b40);--one:light-dark(#d9361a,#ff7a5c);--on:light-dark(#fff,#2a0a03);--low:light-dark(#08282c,#c9efec);--lowt:light-dark(#fff,#08282c);--line:light-dark(#08282c55,#e6f7f555)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.sky{background:var(--sky)}
+.in{max-width:1160px;margin:auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.1;font-weight:800;margin:0 0 10px}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.2;font-weight:800;margin:0 0 8px}
+p{margin:0 0 14px;max-width:66ch}
+.note{color:var(--soft);font-size:14px}
+.sky .note{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:inherit;min-height:44px;padding:6px 16px;border:1.5px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true],.go{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--one);outline-offset:2px}
+.play{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+#bars{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;height:230px;touch-action:none;cursor:ns-resize;border-bottom:2px solid var(--ink)}
+.bar{position:relative;display:flex;align-items:flex-end}
+.bar i{display:block;width:100%;background:var(--ink);border-radius:3px 3px 0 0}
+.nums{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;font:500 13px/1.8 "Spline Sans Mono",monospace;text-align:center;letter-spacing:-.05em}
+.opt{display:grid;grid-template-columns:76px minmax(0,1fr) 76px;gap:10px;align-items:center;width:100%;min-height:44px;padding:2px 8px;border-color:transparent;text-align:left}
+.opt b{height:18px;background:var(--ink);border-radius:3px;display:block;min-width:2px}
+.opt[aria-pressed=true]{background:var(--bg);color:var(--ink);border-color:var(--ink)}
+.opt.best b{background:var(--one)}
+.opt span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#sum{font-size:clamp(20px,2.4vw,26px);line-height:1.35;font-weight:800;margin:22px 0 0;max-width:none}
+#rows{columns:2;column-gap:clamp(24px,4vw,56px);margin-top:18px}
+.code{display:grid;grid-template-columns:56px 42px 48px minmax(0,1fr);align-items:center;break-inside:avoid;border-bottom:1px solid var(--line);min-height:36px;font-variant-numeric:tabular-nums}
+.head{color:var(--soft);font-size:14px}
+.bits{display:flex;flex-wrap:wrap;gap:1px}
+.c{font:500 13px/20px "Spline Sans Mono",monospace;min-width:15px;text-align:center;border-radius:2px;border:1px solid var(--line);background:var(--zero);padding:0 1px}
+.c1{background:var(--one);color:var(--on);border-color:var(--one)}
+.c2{background:var(--low);color:var(--lowt);border-color:var(--low)}
+.wide{padding:0 8px}
+.big .c{font-size:20px;line-height:38px;min-width:28px}
+label{display:block;font-weight:500}
+input[type=range]{width:100%;max-width:520px;height:44px;accent-color:var(--one);display:block}
+#piles{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 20px;min-height:44px;align-items:flex-end}
+.pile{display:grid;gap:2px;padding:4px;border:1.5px solid var(--ink);border-radius:5px}
+.pile i{width:11px;height:11px;background:var(--bg);border:1px solid var(--ink);border-radius:2px}
+.pile.rest{border-style:dashed}.pile.rest .f{background:var(--low)}
+.pile.rest i:not(.f){opacity:.25}
+#eq{font-size:20px;font-weight:800;max-width:none}
+#stream{display:flex;flex-wrap:wrap;gap:1px;margin:16px 0;max-height:190px;overflow:auto}
+#stream .c{line-height:24px;min-width:17px}
+#stream .off{background:transparent;color:var(--soft);border-color:var(--line)}
+#stream .now{outline:2px solid var(--ink)}
+#said{min-height:3.2em;font-size:18px;font-weight:500}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,4vw,48px);margin-top:18px}
+.facts strong{display:block;font-size:30px;line-height:1.2}
+a{color:inherit;text-underline-offset:3px}
+@media(max-width:760px){.play,.facts{grid-template-columns:minmax(0,1fr)}#rows{columns:1}#bars{height:170px}.nums{font-size:13px;letter-spacing:-.12em}.nums span:nth-child(even){visibility:hidden}.code{grid-template-columns:42px 50px 40px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band sky"><div class="in">
+<h1>Rice 编码：小的数，用短的码</h1>
+<p>相邻的像素通常很接近，所以只存“比前一个多多少”，剩下的大多是小数。Rice 编码给一小组数挑一个参数 k，让这些小数变短。拖动柱子改变数据，看哪个 k 最省。</p>
+<div class="row" id="presets" role="group" aria-label="示例数据"></div>
+<div class="play">
+<div><div id="bars" aria-label="16 个样本，可拖动"></div><div class="nums" id="nums"></div>
+<p class="note" style="margin-top:8px">16 个像素，每个 0–255，直接存要 128 比特。数据是编的示例。</p></div>
+<div><div id="opts" role="group" aria-label="选择 k"></div>
+<p class="note" style="margin-top:8px">每种 k 的总长（比特）。红色最短，编码器就是这样挑的：全部试一遍。</p></div>
+</div>
+<p id="sum" aria-live="polite"></p>
+</div></header>
+
+<main>
+<section class="band"><div class="in">
+<h2>每个差值变成了哪几个比特</h2>
+<p>先把差值折成不带负号的 m：0, −1, 1, −2, 2 变成 0, 1, 2, 3, 4。再把 m 写成三段：<span class="c">0</span> 有几个，表示有几个整份；<span class="c c1">1</span> 表示数完了；<span class="c c2">01</span> 是剩下的零头，固定 k 位。差值太大、有一个方向已经到了 0 或 255 时，m 按标准的规则接着往上数。</p>
+<div id="rows"></div>
+</div></section>
+
+<section class="band sky"><div class="in">
+<h2>拆开一个数</h2>
+<p>k 决定一份有多大：2 的 k 次方。k 太小，要写很多个 0；k 太大，零头每次都占很多位。</p>
+<label for="m">m = <output id="mv"></output></label><input type="range" id="m" min="0" max="40">
+<label for="k">k = <output id="kv"></output></label><input type="range" id="k" min="0" max="5">
+<div id="piles" aria-hidden="true"></div>
+<p id="eq"></p><div class="bits big" id="one"></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>没有分隔符，也能读回来</h2>
+<p>比特连成一串发出去。接收方只要知道 k，就知道每个数在哪里结束。这一串就是上面选中的编码。</p>
+<div id="stream"></div>
+<p id="said" aria-live="polite"></p>
+<div class="row"><button class="go" id="next">读下一个数</button><button id="again">从头开始</button></div>
+</div></section>
+
+<section class="band sky"><div class="in">
+<h2>为什么卫星喜欢它</h2>
+<p>不用存码表，也不用先统计频率。拆 m 只是移位，很小的星上芯片也能算，而且完全无损。</p>
+<div class="facts">
+<div><strong>1997 年</strong>成为航天无损压缩标准 CCSDS 121.0-B-1，核心就是 Rice 编码。</div>
+<div><strong>约 1.5 : 1</strong>Landsat 8 和 9 在星上用它压缩主相机数据的压缩比。噪声压不掉，所以不会更高。</div>
+<div><strong>JPEG-LS、CCSDS 123</strong>后来的这两种标准，也用了会自动调整 k 的同类编码。</div>
+</div>
+<p class="note" style="margin-top:26px">和标准的差别：标准把所有的“0…01”放在前面，零头统一放在后面，总长不变。标准还能把全是 0 的组合并、把很小的数两两合并，这里没有演示，所以平坦数据的实际结果会更短。</p>
+<p><a href="../?lang=zh#method/rice">在图像压缩图谱里看它的来历和后代</a></p>
+</div></section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const presets = [
+  ["缓坡", [92,95,94,98,99,97,101,104,102,104,108,107,109,108,113,114]],
+  ["平静的湖面", [60,60,60,61,61,60,60,60,59,60,60,60,60,61,61,61]],
+  ["山地", [80,91,104,98,112,131,125,117,136,149,140,128,119,133,146,138]],
+  ["城市边缘", [70,71,70,72,71,70,190,192,191,193,192,190,74,73,72,73]],
+  ["纯噪声", [12,201,88,240,35,150,5,177,96,251,60,133,222,18,169,74]],
+];
+const ID = 3, FIRST = 8, RAW = 6; // option number, first sample as it is, "send as is"
+let s = { x: presets[0][1].slice(), pick: null, m: 13, k: 2, read: 0 };
+
+// The standard's folding: near 0 or 255 one sign runs out, so the rest is counted straight.
+const fold = (d, prev) => { const t = Math.min(prev, 255 - prev), a = Math.abs(d); return a > t ? t + a : d >= 0 ? 2 * d : 2 * a - 1; };
+const bin = (v, n) => n ? v.toString(2).padStart(n, "0") : "";
+const code = (m, k) => k === RAW ? { q: 0, one: false, low: bin(m, 8) } : { q: m >> k, one: true, low: bin(m & (1 << k) - 1, k) };
+const len = c => c.q + c.one + c.low.length;
+const cells = (c, cap) => (c.q > cap ? `<span class="c wide">${c.q} 个 0</span>` : '<span class="c">0</span>'.repeat(c.q)) +
+  (c.one ? '<span class="c c1">1</span>' : "") + [...c.low].map(b => `<span class="c c2">${b}</span>`).join("");
+const signed = d => d > 0 ? "+" + d : d < 0 ? "−" + -d : "0";
+const optName = k => k === RAW ? "原样发" : "k = " + k;
+
+function work() {
+  const list = s.x.slice(1).map((v, i) => ({ v, d: v - s.x[i], m: fold(v - s.x[i], s.x[i]) }));
+  const totals = [0,1,2,3,4,5,RAW].map(k => ID + FIRST + list.reduce((t, e) => t + len(code(e.m, k)), 0));
+  const best = totals.indexOf(Math.min(...totals)), k = s.pick ?? best;
+  return { list, totals, best, k };
+}
+
+function draw() {
+  const { list, totals, best, k } = work();
+  s.x.forEach((v, i) => {
+    const b = $("bars").children[i];
+    b.firstChild.style.height = Math.max(1, v / 255 * 100) + "%";
+    b.setAttribute("aria-valuenow", v);
+    $("nums").children[i].textContent = v;
+  });
+  [...$("presets").children].forEach((b, i) => b.setAttribute("aria-pressed", String(presets[i][1]) === String(s.x)));
+  const top = Math.max(131, Math.min(260, Math.max(...totals)));
+  [...$("opts").children].forEach((b, i) => {
+    b.setAttribute("aria-pressed", i === k);
+    b.classList.toggle("best", i === best);
+    b.children[1].firstChild.style.width = Math.min(100, totals[i] / top * 100) + "%";
+    b.children[2].textContent = totals[i];
+  });
+  const ratio = 128 / totals[k];
+  $("sum").textContent = `${optName(k)}：128 比特变成 ${totals[k]} 比特，` + (ratio >= 1 ? `压缩比 ${ratio.toFixed(2)} : 1` : "反而变长了") +
+    (k === best ? "。" : `；选 ${optName(best)} 只要 ${totals[best]}。`);
+  $("rows").innerHTML = '<div class="code head"><span>像素</span><span>差</span><span>m</span><span>比特</span></div>' +
+    `<div class="code"><span>${s.x[0]}</span><span></span><span></span><span class="note">第一个原样存，8 比特</span></div>` +
+    list.map(e => `<div class="code"><span>${e.v}</span><span>${signed(e.d)}</span><span>${e.m}</span><span class="bits">${cells(code(e.m, k), 7)}</span></div>`).join("");
+  drawStream(list, k);
+}
+
+function drawOne() {
+  const { m, k } = s, size = 1 << k, q = m >> k, r = m % size, c = code(m, k);
+  $("m").value = m; $("k").value = k; $("mv").textContent = m; $("kv").textContent = `${k}（一份 = ${size}）`;
+  const wide = Math.min(size, 4);
+  const pile = (n, cls) => `<div class="pile ${cls}" style="grid-template-columns:repeat(${wide},11px)">${Array.from({ length: size }, (_, i) => `<i class="${i < n ? "f" : ""}"></i>`).join("")}</div>`;
+  $("piles").innerHTML = pile(size, "").repeat(q) + (k ? pile(r, "rest") : "");
+  $("eq").textContent = `${m} = ${q} 份 × ${size} + 零头 ${r}，一共 ${len(c)} 比特`;
+  $("one").innerHTML = cells(c, 40);
+}
+
+function drawStream(list, k) {
+  $("stream").innerHTML = list.map((e, i) => {
+    const c = code(e.m, k), html = cells(c, 12);
+    return i < s.read - 1 ? html : i === s.read - 1 ? html.replaceAll('class="c', 'class="now c') : html.replace(/class="c( c[12])?/g, 'class="off c');
+  }).join("");
+  const e = list[s.read - 1];
+  if (!e) $("said").textContent = `已知 ${optName(k)}，第一个像素是 ${s.x[0]}。`;
+  else {
+    const c = code(e.m, k), prev = s.x[s.read - 1];
+    $("said").textContent = (k === RAW ? `直接读 8 位，得到 m = ${e.m}` :
+      `数到 ${c.q} 个 0，遇到 1` + (k ? `，再读 ${k} 位“${c.low}”` : "") + `：m = ${c.q} × ${1 << k}` + (k ? ` + ${e.m & (1 << k) - 1}` : "") + ` = ${e.m}`) +
+      `。差值是 ${signed(e.d)}，所以像素 = ${prev} ${e.d < 0 ? "−" : "+"} ${Math.abs(e.d)} = ${e.v}。`;
+  }
+  $("next").disabled = s.read >= list.length;
+}
+
+function start() {
+  $("presets").innerHTML = presets.map(p => `<button>${p[0]}</button>`).join("");
+  $("bars").innerHTML = s.x.map((v, i) => `<div class="bar" role="slider" tabindex="0" aria-label="第 ${i + 1} 个像素" aria-valuemin="0" aria-valuemax="255"><i></i></div>`).join("");
+  $("nums").innerHTML = "<span></span>".repeat(16);
+  $("opts").innerHTML = [0,1,2,3,4,5,RAW].map(k => `<button class="opt"><span>${optName(k)}</span><span><b></b></span><span></span></button>`).join("");
+  const change = (i, v) => { s.x[i] = Math.max(0, Math.min(255, Math.round(v))); s.read = 0; draw(); };
+  [...$("presets").children].forEach((b, i) => b.onclick = () => { s.x = presets[i][1].slice(); s.pick = null; s.read = 0; draw(); });
+  [...$("opts").children].forEach((b, i) => b.onclick = () => { s.pick = i; s.read = 0; draw(); });
+  const drag = e => {
+    const r = $("bars").getBoundingClientRect();
+    const i = Math.max(0, Math.min(15, Math.floor((e.clientX - r.left) / r.width * 16)));
+    s.pick = null;
+    change(i, (1 - (e.clientY - r.top) / r.height) * 255);
+  };
+  $("bars").onpointerdown = e => { $("bars").setPointerCapture(e.pointerId); drag(e); };
+  $("bars").onpointermove = e => { if (e.buttons) drag(e); };
+  $("bars").onkeydown = e => {
+    const i = [...$("bars").children].indexOf(e.target), step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (i < 0 || !step) return;
+    e.preventDefault(); s.pick = null; change(i, s.x[i] + step);
+  };
+  $("m").oninput = e => { s.m = +e.target.value; drawOne(); };
+  $("k").oninput = e => { s.k = +e.target.value; drawOne(); };
+  $("next").onclick = () => { s.read++; draw(); };
+  $("again").onclick = () => { s.read = 0; draw(); };
+  draw(); drawOne();
+}
+start();
+}
+</script>
+</body>
+</html>

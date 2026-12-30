@@ -70,8 +70,8 @@ defineEntry("rice", {
     return figSvg(540, top + 8 * rowH + 32, body, L("Rice 码字：同一个数，三种 k", "Rice codewords: the same values with three choices of k"));
   },
   caption: [
-    "每个码字 = 若干个 0（m 右移 k 位的值），一个 1，再加 m 的低 k 位。编码器对每组 8 或 16 个值试遍所有的 k，留下总长最短的那个。",
-    "Each codeword is some zeros (m shifted right by k), a 1, then the low k bits of m. For each block of 8 or 16 values, the coder tries every k and keeps the one with the shortest total.",
+    "每个码字 = 若干个 0（m 右移 k 位的值），一个 1，再加 m 的低 k 位。编码器对每组 8 或 16 个值试遍所有的 k，留下总长最短的那个。<a class=\"text-link\" href=\"demos/rice.html\" target=\"_blank\">打开互动演示：自己改数据、选 k →</a>",
+    "Each codeword is some zeros (m shifted right by k), a 1, then the low k bits of m. For each block of 8 or 16 values, the coder tries every k and keeps the one with the shortest total. <a class=\"text-link\" href=\"demos/rice.html\" target=\"_blank\">Open the interactive demo (in Chinese) to change the data and pick k →</a>",
   ],
   how: [
     ["用前一个值预测，只留差值；把正负号折成 0, 1, 2, 3, …", "Predict each value from the one before and keep the difference; fold the sign so the results are 0, 1, 2, 3, …"],
