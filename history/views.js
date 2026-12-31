@@ -589,12 +589,14 @@ function showEntry(chapter) {
       ${entry?.tldr
         ? '<section class="tldr" aria-label="' + L("一分钟读完", "One-minute summary") + '"><strong>' + L("一分钟读完", "TL;DR") + "</strong><p>" + linkLessons(say(entry.tldr)) + "</p></section>"
         : '<p class="lead">' + (entry ? say(entry.hook) : item.lead) + "</p>"}
+      ${insightLine(insightsOf(chapter.id))}
       ${codeLabJump(chapter.id, "#method/" + chapter.id + "/code")}
       ${family}
       ${rich}
       ${hasPython(chapter.id) ? '<section id="chapter-code"><h2>' + pythonTitle() + "</h2>" + codeLabMarkup(chapter.id) + "</section>" : ""}
       ${demo ? `<section class="lab" id="chapter-lab"><h2>${L("动手试试：", "Try it: ")}${demo.title}</h2><div data-lab></div>
         ${linkedExample.length ? listMarkup(linkedExample) : ""}</section>` : linkedExample.length ? section(L("外部演示", "Demo elsewhere"), listMarkup(linkedExample)) : ""}
+      ${section(L("它用到的洞见，何时成立", "Its insights, and when they hold"), insightConditions(insightsOf(chapter.id), chapter.id))}
       ${moduleIds.length ? `<section class="blocks"><h2>${L("要真正读懂，先学这些模块", "To really understand it, learn these modules")}</h2>
         <ul class="module-links">${moduleIds.map(moduleById).filter(Boolean).map(m => '<li data-track="' + m.track + '"><a href="#learn/' + m.id + '"><span class="path-num">' +
           String(moduleNumber(m)).padStart(2, "0") + "</span>" + pick(m.title) + "</a></li>").join("")}</ul></section>` : ""}

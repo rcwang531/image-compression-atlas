@@ -4,44 +4,44 @@
  * The research page (#frontier): recent and influential papers, grouped into directions.
  *
  * Each direction lists its core papers (milestones with their own page and a place on the map) and the
- * older milestones it grew from. history/papers-*.js adds, per direction, how the line of work
+ * older milestones it grew from. "problems" are keys from history/overview.js. history/papers-*.js adds, per direction, how the line of work
  * developed, its core papers as milestones, and the related papers of each core paper:
  *   definePapers(key, { milestones: [{ id, year, track, zh, en, papers }], story: [zh, en], refs: [{ of, role, authors, year, title, venue, url, note: [zh, en] }] })
  *   of = core paper id; role = "before" (it builds on this), "beside" (similar, same time), "after" (newer)
  */
 const frontierDirections = [
   {
-    key: "machines", track: "compute", name: ["给机器看的压缩", "Compression for machines"],
+    key: "machines", problems: ["discard", "unknown-task"], track: "compute", name: ["给机器看的压缩", "Compression for machines"],
     question: ["如果看图的是算法，压缩时该保留什么？", "If an algorithm is the one looking, what should compression keep?"],
     core: ["vcm-2020", "scalable-hm-2021", "invariant-2021", "coviar-2017", "feature-coding-2024"],
     roots: ["dc-image", "hyperprior", "latent-inference"],
   },
   {
-    key: "apart", track: "compute", name: ["分开编码，合起来用", "Coded apart, used together"],
+    key: "apart", problems: ["similar", "which-operations"], track: "compute", name: ["分开编码，合起来用", "Coded apart, used together"],
     question: ["几份数据各自压缩、互相看不到，接收方怎样利用它们的相似？", "Several sources are compressed without seeing each other. How can the receiver use what they share?"],
     core: ["wyner-ziv", "where2comm-2022", "ldmic-2023", "ndpca-2023", "latent-ops-2025"],
     roots: ["korner-marton", "v2vnet", "latent-inference"],
   },
   {
-    key: "science", track: "residual", name: ["科学数据的误差有界压缩", "Error-bounded scientific data"],
+    key: "science", problems: ["guarantee", "one-file", "error-to-answer"], track: "residual", name: ["科学数据的误差有界压缩", "Error-bounded scientific data"],
     question: ["怎样大幅压缩浮点数据，又保证每个值、甚至算出来的结果都够准？", "How can floating-point data shrink a lot while every value, or even every result, stays accurate enough?"],
     core: ["sz3-2021", "bitinfo-2021", "ipcomp-2025", "hsz-2026"],
     roots: ["szops", "hzccl", "pyblaz", "qoi-retrieval"],
   },
   {
-    key: "enough", track: "compute", name: ["只读到够回答为止", "Read only enough to answer"],
+    key: "enough", problems: ["how-much"], track: "compute", name: ["只读到够回答为止", "Read only enough to answer"],
     question: ["要多少数据，才足以确定一个答案？", "How much data is enough to be sure of an answer?"],
     core: ["threshold-algorithm", "selection-queries", "bitweaving-2013", "certify-topk-2026"],
     roots: ["bit-median", "sma", "median-uncertainty", "qoi-retrieval"],
   },
   {
-    key: "earth", track: "sensor", name: ["遥感影像", "Satellite imagery"],
+    key: "earth", problems: ["weak-sender", "similar"], track: "sensor", name: ["遥感影像", "Satellite imagery"],
     question: ["卫星影像有许多波段、反复拍同一个地方、还常常有云，这些特点怎样利用？", "Satellites record many bands, revisit the same place and often see clouds. How can compression use that?"],
     core: ["onboard-cnn-2019", "earthplus-2024", "tessera-2025", "clear-weighted-2026"],
     roots: ["ccsds-123", "terracodec", "alphaearth", "geondc"],
   },
   {
-    key: "codec", track: "learned", name: ["更快、可逐步解码的学习型编码器", "Faster, progressive learned codecs"],
+    key: "codec", problems: ["speed", "one-file"], track: "learned", name: ["更快、可逐步解码的学习型编码器", "Faster, progressive learned codecs"],
     question: ["神经网络压得更小，怎样让它解码也快，还能先出粗略图？", "Neural networks compress better. How can they also decode fast, and show a rough picture first?"],
     core: ["checkerboard-2021", "dpict-2021", "fmt-2026", "perlic-2026"],
     roots: ["minnen-2018", "l3c", "elic-2022", "jpeg-ai"],
@@ -84,6 +84,7 @@ function showFrontier() {
       <p class="direction-question">${pick(d.question)}</p>
       <p>${papers ? pick(papers.story) : ""}</p>
       <ol class="core-papers">${core.map(id => `<li data-track="${chapterById(id).track}"><a href="${methodLink(id)}"><time>${chapterById(id).year}</time><b>${named(id).name}</b></a><p>${hookOf(id)}</p></li>`).join("")}</ol>
+      ${directionProblemsMarkup(d)}
       <p class="direction-roots">${L("图谱里的相关里程碑：", "Related milestones in the atlas: ")}${d.roots.map(id => '<a class="text-link" href="' + methodLink(id) + '">' + named(id).name + "</a>").join(L("、", ", "))}</p>
       <details><summary>${L(`相关文献（${papers?.refs.length ?? 0} 篇）`, `Related papers (${papers?.refs.length ?? 0})`)}</summary>
         ${core.map(id => "<h3>" + L("围绕", "Around ") + '<a href="' + methodLink(id) + '">' + named(id).name + "</a></h3>" + relatedPapersMarkup(id, "h4")).join("")}

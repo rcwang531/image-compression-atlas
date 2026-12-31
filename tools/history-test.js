@@ -18,7 +18,7 @@ for (const file of scripts) {
   try { vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context, { filename: file }); }
   catch (error) { bad("ERROR    " + file + ": " + error.message); }
 }
-vm.runInContext("this.__x = { chapters, historyEntries, historyPlacement, historyAreas, historyDimensions, glossary, say, modules };", context);
+vm.runInContext("this.__x = { chapters, historyEntries, historyPlacement, historyAreas, historyDimensions, glossary, say, modules, overviewProblems, overviewInsights, overviewTensions, lessonInsights, frontierDirections };", context);
 const { chapters, historyEntries, historyPlacement, historyAreas, historyDimensions, glossary, say, modules } = context.__x;
 const ids = new Set(chapters.map(c => c.id));
 const branches = new Set(historyAreas.flatMap(a => a.branches.map(b => a.key + "." + b.key)));
@@ -71,5 +71,27 @@ for (const c of chapters) {
     if ((entry.how ?? []).length < 3 || (entry.how ?? []).length > 5) bad("HOW      " + c.id + ": needs 3–5 steps");
   }
 }
+// The big-picture page: links resolve, and every milestone supports at least one insight.
+const { overviewProblems, overviewInsights, overviewTensions, lessonInsights, frontierDirections } = context.__x;
+const insightKeys = new Set(overviewInsights.map(i => i.key)), covered = new Set(overviewInsights.flatMap(i => i.ids));
+for (const id of covered) if (!ids.has(id)) bad("OVERVIEW unknown milestone " + id);
+for (const id of ids) if (!covered.has(id)) bad("OVERVIEW " + id + ": supports no insight");
+for (const p of overviewProblems) {
+  for (const key of p.insights) if (!insightKeys.has(key)) bad("OVERVIEW " + p.key + ": unknown insight " + key);
+  for (const m of JSON.stringify(p).matchAll(/\[\[([\w-]+)/g)) if (!ids.has(m[1])) bad("OVERVIEW " + p.key + ": unknown milestone " + m[1]);
+}
+// The standards: conditions in both languages, two sides per disagreement, every lesson and direction placed.
+const pairs = (owner, item, keys) => { for (const k of keys) if (item[k]?.length !== 2 || item[k].some(t => !t)) bad("OVERVIEW " + owner + ": " + k + " needs two languages"); };
+for (const p of overviewProblems) pairs(p.key, p, ["name", "hard", "now", "still"]);
+for (const i of overviewInsights) { pairs(i.key, i, ["name", "why", "holds", "fails"]); if (i.ids.length < 3) bad("OVERVIEW " + i.key + ": needs at least 3 milestones"); }
+for (const t of overviewTensions) {
+  pairs(t.name?.[1], t, ["name", "a", "b", "when"]);
+  for (const side of [t.a, t.b]) for (const text of side) if (!/\[\[/.test(text)) bad("OVERVIEW " + t.name[1] + ": a side has no source");
+  for (const m of JSON.stringify(t).matchAll(/\[\[([\w-]+)/g)) if (!ids.has(m[1])) bad("OVERVIEW " + t.name[1] + ": unknown milestone " + m[1]);
+}
+for (const m of modules) if (!["why-compress", "practice"].includes(m.id) && !lessonInsights[m.id]?.length) bad("OVERVIEW lesson " + m.id + ": teaches no insight");
+for (const [id, keys] of Object.entries(lessonInsights)) for (const key of keys) if (!modules.some(m => m.id === id) || !insightKeys.has(key)) bad("OVERVIEW lesson " + id + ": unknown lesson or insight " + key);
+for (const d of frontierDirections) if (!d.problems?.length || d.problems.some(k => !overviewProblems.some(p => p.key === k))) bad("OVERVIEW direction " + d.key + ": problems missing or unknown");
+for (const key of insightKeys) if (!overviewProblems.some(p => p.insights.includes(key))) bad("OVERVIEW " + key + ": answers no problem");
 console.log((failed ? "FAILED" : "ok") + " · " + Object.keys(historyEntries).length + "/" + chapters.length + " entries written");
 process.exit(failed ? 1 : 0);

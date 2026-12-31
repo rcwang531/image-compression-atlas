@@ -11,12 +11,13 @@ The **learning path** opens with an introduction, "Why compress?": a
 storage-pressure monitor with headline figures, the published sizes and
 daily intake of large archives by sector (climate, remote sensing, physics,
 AI, life sciences, web), and a dated, sourced news timeline. It then teaches
-the building blocks of a codec in 18 modules, grouped into five parts: foundations (the pipeline, entropy, Huffman,
+the building blocks of a codec in 21 modules, grouped into five parts: foundations (the pipeline, entropy, Huffman,
 arithmetic coding, ANS), the lossless toolbox (prediction, context modeling,
-LZ77), transforms and error control (DCT, quantization, wavelets,
+LZ77, and references to a similar picture), transforms and error control (DCT, quantization, wavelets,
 near-lossless, and a history of the JPEG family from 1974 to JPEG AI that
-shows which members are lossless and how), and learned compression (ending with how entropy, decision
-trees and autoencoders are connected), and real-world examples (how satellites
+shows which members are lossless and how), and learned compression (including how entropy, decision
+trees and autoencoders are connected, which side should do the work, and decoders that
+draw missing detail), and real-world examples (how satellites
 compress images before sending them to the ground, how archive thumbnails
 are made, and how many pictures of one place become a single median, mean or
 representative picture). A closing page, "Test your learning", has a scored quiz across the
@@ -30,6 +31,15 @@ self-check questions. Technical terms have a dotted underline; hover, focus,
 or tap them for a one-sentence definition. The glossary page (`#glossary`,
 or `#glossary/<term>` for one entry) lists every term and the modules that
 use it.
+
+The **big-picture page** (`#overview`) reads the whole atlas as 14 problems and 20
+insights in three fields: coding, compression, and computing on compressed data. Each
+insight says why it works, when it holds and when it fails, and links the milestones
+that support it; each problem says what is hard, what works now and what stays hard.
+It also explains findings that seem to disagree, and lists the standards used.
+The rest of the site follows the same structure: the home page opens with the problems,
+lessons and milestones name their insights and conditions, and each research direction
+names the problems it works on.
 
 The **history map** shows 115 milestones growing outward from the ones that most
 later methods build on. A bigger dot nearer the center has more direct
@@ -100,6 +110,10 @@ python3 -m http.server 8000
   its story and its related papers; `history/entries-<direction>.js` holds the
   write-ups. To add a paper, add it to `core` in `frontier.js`, to `milestones` in
   the papers file, and to `history/placement.js`, then write its entry.
+- `history/overview.js` holds the problems and insights and draws the big-picture page.
+  A new milestone must be added to the `ids` of at least one insight;
+  a new lesson goes in `lessonInsights`, and a research direction lists its `problems`.
+  `node tools/history-test.js` checks this.
 - `python/<id>.py` is the example for the lesson or milestone with that id. `# %%`
   starts a step (title), `# > ` is the sentence above the code, and
   `English ¦ 中文` in a comment or string gives each reader one side.

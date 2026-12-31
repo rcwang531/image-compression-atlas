@@ -15,7 +15,8 @@ function learnPathMarkup() {
     return '<div class="path-part"><h3>' + pick(name) + '</h3><ol class="path-cards">' +
       inPart.map(module => '<li data-track="' + module.track + '"><a href="' + learnLink(module.id) + '">' +
         '<span class="path-num">' + String(moduleNumber(module)).padStart(2, "0") + "</span>" +
-        "<strong>" + pick(module.title) + "</strong><span>" + pick(module.summary) + "</span></a></li>").join("") +
+        "<strong>" + pick(module.title) + "</strong><span>" + pick(module.summary) + "</span>" +
+        (lessonInsights[module.id] ? '<span class="path-insight">' + L("洞见：", "Insight: ") + pick(insightByKey(lessonInsights[module.id][0]).name) + "</span>" : "") + "</a></li>").join("") +
       "</ol></div>";
   }).join("");
 }
@@ -85,7 +86,9 @@ function showModule(module) {
   let n = 0;
   const num = () => ++n;
 
+  const insights = (lessonInsights[module.id] ?? []).map(insightByKey);
   const remember = (content.remember?.length ? '<ul class="remember">' + content.remember.map(point => "<li>" + point + "</li>").join("") + "</ul>" : "") +
+    (insights.length ? "<h3>" + L("这些洞见何时成立", "When these insights hold") + "</h3>" + insightConditions(insights) : "") +
     (content.check?.length ? "<h3>" + L("自测一下", "Check yourself") + "</h3>" + quizMarkup(content.check) : "");
   const pager = (neighbor, label) => neighbor
     ? "<div><span>" + label + '</span><a class="text-link" href="' + learnLink(neighbor.id) + '">' + pick(neighbor.title) + "</a></div>"
@@ -100,6 +103,7 @@ function showModule(module) {
       </div>
       <h1>${pick(module.title)}</h1>
       ${tldrMarkup(module)}
+      ${insightLine(insights)}
       ${needs.length ? '<p class="needs">' + L("建议先读：", "Read first: ") + needs.map(m =>
         '<a class="text-link" href="' + learnLink(m.id) + '">' + String(moduleNumber(m)).padStart(2, "0") + " · " + pick(m.title) + "</a>").join(L("、", ", ")) + "</p>" : ""}
       ${codeLabJump(module.id, learnLink(module.id) + "/code")}

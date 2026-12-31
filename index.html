@@ -6,7 +6,7 @@
   <meta name="description" content="从基础模块学习图像压缩：直觉、交互小例子和伪代码。">
   <title>图像压缩图谱</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316282d'/%3E%3Crect x='6' y='6' width='9' height='9' fill='%23d3efa8'/%3E%3Crect x='17' y='6' width='9' height='9' fill='%23d3efa8' opacity='.65'/%3E%3Crect x='6' y='17' width='9' height='9' fill='%23d3efa8' opacity='.35'/%3E%3Crect x='17' y='17' width='9' height='9' fill='%23d3efa8' opacity='.16'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=2027-02-04">
+  <link rel="stylesheet" href="style.css?v=2027-02-07">
   <script defer src="content.js?v=2027-02-03"></script>
   <script defer src="content-en.js?v=2027-02-03"></script>
   <script defer src="i18n.js?v=2027-01-27"></script>
@@ -21,6 +21,7 @@
   <script defer src="learn/lz77.js?v=2027-01-17"></script>
   <script defer src="learn/prediction.js?v=2027-01-27"></script>
   <script defer src="learn/context.js?v=2027-01-17"></script>
+  <script defer src="learn/reference.js?v=2027-02-08"></script>
   <script defer src="learn/dct.js?v=2027-01-27"></script>
   <script defer src="learn/quantization.js?v=2027-01-27"></script>
   <script defer src="learn/wavelet.js?v=2027-02-01"></script>
@@ -28,16 +29,18 @@
   <script defer src="learn/bayes.js?v=2027-01-24"></script>
   <script defer src="learn/learned.js?v=2027-01-24"></script>
   <script defer src="learn/trees.js?v=2027-01-17"></script>
+  <script defer src="learn/asymmetric.js?v=2027-02-07"></script>
+  <script defer src="learn/generative.js?v=2027-02-07"></script>
   <script defer src="learn/jpeg.js?v=2027-01-17"></script>
   <script defer src="learn/satellite.js?v=2027-01-26"></script>
   <script defer src="learn/fusion.js?v=2027-02-03"></script>
   <script defer src="learn/practice.js?v=2027-01-19"></script>
-  <script defer src="python/index.js?v=2027-02-03"></script>
-  <script defer src="code-lab.js?v=2027-02-03"></script>
-  <script defer src="learn-pages.js?v=2027-01-21"></script>
+  <script defer src="python/index.js?v=2027-02-07"></script>
+  <script defer src="code-lab.js?v=2027-02-07"></script>
+  <script defer src="learn-pages.js?v=2027-02-06"></script>
   <script defer src="history/core.js?v=2027-02-04"></script>
   <script defer src="history/placement.js?v=2027-02-04"></script>
-  <script defer src="history/frontier.js?v=2027-02-04"></script>
+  <script defer src="history/frontier.js?v=2027-02-06"></script>
   <script defer src="history/papers-machines.js?v=2027-02-04"></script>
   <script defer src="history/papers-apart.js?v=2027-02-04"></script>
   <script defer src="history/papers-science.js?v=2027-02-04"></script>
@@ -69,8 +72,9 @@
   <script defer src="history/entries-codec.js?v=2027-02-04"></script>
   <script defer src="history/tldr.js?v=2027-01-24"></script>
   <script defer src="history/map.js?v=2027-02-04"></script>
-  <script defer src="history/views.js?v=2027-02-04"></script>
-  <script defer src="app.js?v=2027-02-04"></script>
+  <script defer src="history/views.js?v=2027-02-06"></script>
+  <script defer src="history/overview.js?v=2027-02-07"></script>
+  <script defer src="app.js?v=2027-02-06"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳至正文</a>
@@ -78,6 +82,7 @@
     <div class="shell top-inner">
       <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span data-brand>图像压缩图谱</span></a>
       <nav aria-label="网站导航">
+        <a href="#overview" data-nav="overview">全貌</a>
         <a href="#learn" data-nav="learn">学习路径</a>
         <a href="#timeline" data-nav="timeline">历史图谱</a>
         <a href="#frontier" data-nav="frontier">研究前沿</a>

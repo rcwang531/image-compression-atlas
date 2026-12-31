@@ -1,7 +1,7 @@
 "use strict";
 
 const main = document.querySelector("main");
-const timelineSections = new Set(["learn", "timeline", "labs", "references", "main"]);
+const timelineSections = new Set(["problems", "learn", "timeline", "labs", "references", "main"]);
 let activePage;
 
 // A method that has both a lesson and a milestone has one page: the lesson, whose History
@@ -35,6 +35,7 @@ function updateNavigation() {
     element.textContent = brand();
   }
   const labels = {
+    overview: localized("全貌", "Big picture"),
     learn: localized("学习路径", "Learn"),
     frontier: localized("研究前沿", "Research"),
     glossary: localized("术语表", "Glossary"),
@@ -69,6 +70,7 @@ function showHome() {
           "Every image codec is built from the same few blocks: prediction or transforms, quantization, probability modeling, and entropy coding. Build the intuition, play with a toy example, then read the pseudocode."
         )}</p>
         <div class="hero-actions"><a class="primary" href="#learn">${localized("开始学习", "Start learning")}</a>
+          <a class="text-link" href="#overview">${localized("先看全貌", "See the big picture")}</a>
           <a class="text-link" href="#timeline">${localized("浏览历史图谱", "Browse the history map")}</a></div>
       </div>
       <figure class="hero-figure">
@@ -77,6 +79,16 @@ function showHome() {
         </figcaption>
         <div data-hero-lab></div>
       </figure>
+    </section>
+    <section class="shell learn-path" id="problems" aria-labelledby="problems-title">
+      <h2 class="section-heading" id="problems-title">${localized("先看难题", "Start from the problems")}</h2>
+      <p class="section-lead">${localized(
+        "整个网站按专家整理领域的方式组织：从难题出发，用洞见回答，用里程碑作依据。下面是三个领域的 " + overviewProblems.length + " 个难题。",
+        "This site is organized the way experts organize a field: start from problems, answer them with insights, and support those with milestones. Here are the " + overviewProblems.length + " problems in three fields.")}</p>
+      ${homeProblemsMarkup()}
+      <p class="ov-routes">${localized(
+        '<a class="text-link" href="#overview">全貌</a>讲难题与洞见的关系，<a class="text-link" href="#learn">学习路径</a>教洞见，<a class="text-link" href="#timeline">历史图谱</a>是依据，<a class="text-link" href="#frontier">研究前沿</a>讲仍然难的部分。',
+        'The <a class="text-link" href="#overview">big picture</a> connects problems and insights, the <a class="text-link" href="#learn">learning path</a> teaches the insights, the <a class="text-link" href="#timeline">history map</a> is the evidence, and <a class="text-link" href="#frontier">research</a> covers what is still hard.')}</p>
     </section>
     <section class="shell learn-path" id="learn" aria-labelledby="learn-title">
       <h2 class="section-heading" id="learn-title">${localized("学习路径", "Learning path")}</h2>
@@ -116,14 +128,15 @@ function route({ preservePosition = false } = {}) {
   }
   const item = section === "method" && chapters.find(chapter => chapter.id === method);
   const lesson = section === "learn" && moduleById(method);
-  const glossaryPage = section === "glossary", frontierPage = section === "frontier";
-  const page = item ? item.id : lesson ? "learn/" + lesson.id : glossaryPage ? "glossary" : frontierPage ? "frontier" : "home";
+  const glossaryPage = section === "glossary", frontierPage = section === "frontier", overviewPage = section === "overview";
+  const page = item ? item.id : lesson ? "learn/" + lesson.id : glossaryPage ? "glossary" : frontierPage ? "frontier" : overviewPage ? "overview" : "home";
   const changed = page !== activePage;
   if (changed) {
     if (item) showEntry(item);
     else if (lesson) showModule(lesson);
     else if (glossaryPage) showGlossary();
     else if (frontierPage) showFrontier();
+    else if (overviewPage) showOverview();
     else showHome();
     activePage = page;
   }
@@ -138,11 +151,17 @@ function route({ preservePosition = false } = {}) {
       return;
     }
   }
+  if (overviewPage && document.getElementById("overview-" + method)) {
+    const target = document.getElementById("overview-" + method);
+    target.scrollIntoView();
+    target.focus({ preventScroll: true });
+    return;
+  }
   if (frontierPage && document.getElementById("direction-" + method)) {
     document.getElementById("direction-" + method).scrollIntoView();
   } else if (lesson && anchor && document.getElementById("lesson-" + anchor)) {
     document.getElementById("lesson-" + anchor).scrollIntoView();
-  } else if (lesson || glossaryPage || frontierPage) {
+  } else if (lesson || glossaryPage || frontierPage || overviewPage) {
     window.scrollTo(0, 0);
   } else if (item && anchor && document.getElementById("chapter-" + anchor)) {
     document.getElementById("chapter-" + anchor).scrollIntoView();

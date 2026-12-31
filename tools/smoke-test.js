@@ -13,6 +13,10 @@ vm.createContext(context);
 const run = file => vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context, { filename: file });
 vm.runInContext("var language = 'zh'; const localized = (zh, en) => language === 'en' ? en : zh;", context);
 run("content.js");
+// The research papers are milestones too, defined in their own files.
+run("content-en.js");
+run("history/frontier.js");
+for (const file of fs.readdirSync(path.join(root, "history")).filter(f => f.startsWith("papers-"))) run("history/" + file);
 run("learn-core.js");
 let failed = false;
 for (const file of files) {
