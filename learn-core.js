@@ -270,9 +270,9 @@ const grayShade = value => {
   return "rgb(" + v + "," + v + "," + v + ")";
 };
 
-// A simple table: table(["a","b"], [[1,2],[3,4]])
+// A simple table: table(["a","b"], [[1,2],[3,4]]). opts.prose sets cells of words in the text font.
 function table(head, rows, opts = {}) {
-  return '<div class="table-wrap"><table class="data' + (opts.compact ? " compact" : "") + '"><thead><tr>' +
+  return '<div class="table-wrap"><table class="data' + (opts.compact ? " compact" : "") + (opts.prose ? " prose" : "") + '"><thead><tr>' +
     head.map(h => "<th>" + h + "</th>").join("") + "</tr></thead><tbody>" +
     rows.map((row, r) => '<tr' + (opts.highlight === r ? ' class="hit"' : "") + ">" +
       row.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("") +

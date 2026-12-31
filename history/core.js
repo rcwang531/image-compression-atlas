@@ -83,12 +83,16 @@ const historyAreas = [
   {
     key: "compute", track: "compute",
     name: ["压缩域计算", "Computing on compressed data"],
-    gist: ["不把数据完整解压，直接在压缩后的数上计算。先从求均值开始。", "Compute on the compressed numbers without fully decompressing them. The first topic is the mean."],
-    modules: ["dct", "quantization", "nearlossless"],
+    gist: ["不把数据完整解压，直接在压缩后的数上计算：求均值、求中位数、只读需要的部分。", "Compute on the compressed numbers without fully decompressing them: means, medians, and reading only what is needed."],
+    modules: ["fusion", "dct", "quantization", "nearlossless"],
     branches: [
       { key: "within", name: ["一张图内的均值", "Mean inside one image"], gist: ["得到一个数，或每个小块一个数。", "The result is one number, or one per block."] },
       { key: "together", name: ["均值图：一起压缩", "Mean image, coded together"], gist: ["编码器看得到所有图，把均值写成单独一层。", "The encoder sees every picture and stores the mean as its own layer."] },
       { key: "apart", name: ["均值图：各自压缩", "Mean image, coded apart"], gist: ["各自压好以后再相加，只解码一次。", "Pictures are compressed separately, added later, and decoded once."] },
+      { key: "order", name: ["中位数与分位数", "Medians and quantiles"], gist: ["靠比较和计数，不靠相加。", "Compare and count instead of adding."] },
+      { key: "enough", name: ["够准就停", "Stop when sure"], gist: ["先读粗略的值，只继续读还会影响答案的部分。", "Read rough values first, then only what can still change the answer."] },
+      { key: "pick", name: ["选一份，不平均", "Pick, don't average"], gist: ["在几份数据里选最合适的一份，直接复制。", "Choose the most suitable of several and copy it."] },
+      { key: "latent", name: ["在 latent 上计算", "Working on latents"], gist: ["网络直接读压缩后的特征，不还原图像。", "A network reads the compressed features without restoring the image."] },
     ],
   },
 ];
@@ -118,7 +122,7 @@ const historyDimensions = [
   {
     key: "compute", name: ["压缩域计算", "Computing on compressed data"],
     gist: ["不把数据完整解压，直接在压缩后的数上计算。", "Compute on the compressed numbers without fully decompressing them."],
-    groups: ["within", "together", "apart"].map(branch => ({ area: "compute." + branch })),
+    groups: ["within", "together", "apart", "order", "enough", "pick", "latent"].map(branch => ({ area: "compute." + branch })),
   },
 ];
 

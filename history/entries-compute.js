@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * Computing on compressed data. First topic: the mean. Three cases are kept apart:
+ * Computing on compressed data: the mean. (Medians and other ways to merge: entries-fusion.js.) Three cases are kept apart:
  * the mean inside one image, the mean image of a set compressed together, and the mean
  * image of pictures compressed separately and combined later.
  * Facts checked against the papers (or, where a paper was not readable, later papers
@@ -26,9 +26,11 @@ const meanCasesSection = current => ({
       table([L("情况", "Case"), L("得到什么", "Result"), L("怎么做", "How"), L("里程碑", "Milestones")], rows) +
       L(
         `<p>如果所有图都在手边，而且只要均值，最省的办法是先平均、再用任意编码器压缩，不需要这里的任何方法。<a class="text-link" href="#method/swot-obp">SWOT</a> 在星上就是先平均再下传。只有图片已经分别压好、或分散在不同地方时，第三种情况才有意义。</p>
-        <p><b>哪些编码器可以直接相加？</b>变换必须是线性的，各图的步长必须一致（不一致就先按各自的步长换算）。<a class="text-link" href="#method/jpeg">JPEG</a> 的 DCT 系数满足；<a class="text-link" href="#method/hyperprior">学习型编码器</a>的解码网络是非线性的，平均潜变量一般得不到平均图像。2025 年有工作在<a class="text-link" href="https://arxiv.org/abs/2510.23530" target="_blank" rel="noopener">音频</a>上把自编码器训练得近似线性；图像上带真实码流的版本，我们在 2026 年 12 月的检索中没有找到。</p>`,
+        <p><b>哪些编码器可以直接相加？</b>变换必须是线性的，各图的步长必须一致（不一致就先按各自的步长换算）。<a class="text-link" href="#method/jpeg">JPEG</a> 的 DCT 系数满足；<a class="text-link" href="#method/hyperprior">学习型编码器</a>的解码网络是非线性的，平均潜变量一般得不到平均图像。2025 年有工作在<a class="text-link" href="https://arxiv.org/abs/2510.23530" target="_blank" rel="noopener">音频</a>上把自编码器训练得近似线性；图像上带真实码流的版本，我们在 2026 年 12 月的检索中没有找到。</p>
+        <p>想要的不是均值，而是中位数或一张代表图？见课程<a class="text-link" href="#learn/fusion">把多张图合成一张</a>。</p>`,
         `<p>If every picture is at hand and only the mean matters, the cheapest route is to average first and compress the result with any codec; none of these methods is needed. <a class="text-link" href="#method/swot-obp">SWOT</a> does this on board: average, then send. The third case matters only when the pictures are already compressed, or live in different places.</p>
-        <p><b>Which codecs can be added directly?</b> The transform must be linear and the step sizes must match, or each picture must be scaled by its own step first. <a class="text-link" href="#method/jpeg">JPEG</a>'s DCT coefficients qualify. A <a class="text-link" href="#method/hyperprior">learned codec</a> decodes with a nonlinear network, so averaging its latents does not in general give the average picture. In 2025 an <a class="text-link" href="https://arxiv.org/abs/2510.23530" target="_blank" rel="noopener">audio</a> autoencoder was trained to be roughly linear; our search in December 2026 found no version for images with a real bitstream.</p>`);
+        <p><b>Which codecs can be added directly?</b> The transform must be linear and the step sizes must match, or each picture must be scaled by its own step first. <a class="text-link" href="#method/jpeg">JPEG</a>'s DCT coefficients qualify. A <a class="text-link" href="#method/hyperprior">learned codec</a> decodes with a nonlinear network, so averaging its latents does not in general give the average picture. In 2025 an <a class="text-link" href="https://arxiv.org/abs/2510.23530" target="_blank" rel="noopener">audio</a> autoencoder was trained to be roughly linear; our search in December 2026 found no version for images with a real bitstream.</p>
+        <p>Need a median or a representative picture instead of a mean? See the lesson <a class="text-link" href="#learn/fusion">Many pictures into one</a>.</p>`);
   },
 });
 

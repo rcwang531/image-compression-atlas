@@ -264,6 +264,7 @@ table.data { border-collapse: collapse; font-size: .9rem; min-width: 60%; }
 table.data th, table.data td { padding: 5px 12px; border-bottom: 1px solid var(--line); text-align: left; }
 table.data th { font-size: .8rem; color: var(--muted); font-weight: 650; }
 table.data td { font-family: var(--mono); }
+table.data.prose td { font-family: inherit; vertical-align: top; }
 table.data.compact td, table.data.compact th { padding: 3px 9px; }
 table.data tr.hit td { background: #edf6e5; }
 
@@ -929,3 +930,11 @@ table.data tr.hit td { background: #edf6e5; }
 .method-cards dl { margin: 8px 0; }
 .method-cards dt { font-size: .78rem; font-weight: 700; color: var(--muted); }
 .method-cards dd { margin: 0 0 6px; }
+
+/* Lesson "Many pictures into one": one bit per round */
+.fusion-rows { display: grid; gap: 4px; margin: 14px 0; }
+.fusion-row { display: grid; grid-template-columns: 64px auto 1fr; align-items: center; gap: 12px; font-size: .9rem; }
+.fusion-row.off { color: var(--muted); }
+.fusion-bits { display: inline-flex; gap: 3px; min-width: 153px; }
+.fusion-bits i { width: 23px; height: 25px; border-radius: 4px; background: #eceeeb; color: #8b938e; font-style: normal; text-align: center; line-height: 25px; font-variant-numeric: tabular-nums; }
+.fusion-bits i.on { background: #dbe5f7; color: #26396f; }

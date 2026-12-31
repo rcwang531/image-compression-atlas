@@ -27,7 +27,7 @@ function historyPicker() {
 function historyLegend() {
   return legend([
     ['<i class="lg-size"></i>', L("圆点越大、越靠中心：被越多后来的方法直接借用", "bigger and nearer the center: more later methods build on it directly")],
-    ['<i class="lg-age"></i>', L("颜色越深：年份越早（1948 → 2025）", "darker: older (1948 → 2025)")],
+    ['<i class="lg-age"></i>', L("颜色越深：年份越早（1948 → 2026）", "darker: older (1948 → 2026)")],
     ['<i class="lg-dot"></i>', L("色相 = 技术领域", "hue = technical area")],
     ['<i class="lg-cross"></i>', L("虚线：跨维度的借用", "dashed: borrowed across dimensions")],
     ...(mapFilter === "all" ? [] : [['<i class="lg-guest"></i>', L("空心：来自其他维度的源头", "hollow: a source from another dimension")]]),
