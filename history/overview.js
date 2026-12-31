@@ -179,7 +179,7 @@ const overviewInsights = [
     why: ["每块都能单独解码，就能只取需要的一块，也能并行；一块坏了，不影响别的块。", "If each piece decodes alone, a reader can fetch just one, decode in parallel, and lose only the piece that is damaged."],
     holds: ["每次只用到一小部分数据。", "Only a small part of the data is used at a time."],
     fails: ["块与块之间的相似用不上；总要读全部时没有好处。", "Similarity between pieces goes unused, and there is no gain if everything is read anyway."],
-    ids: ["sma", "jpeg-2000", "icer", "ccsds-122", "cog"] },
+    ids: ["sma", "jpeg-2000", "icer", "ccsds-122", "cog", "seacow-2022"] },
 
   { key: "linear", group: "compute", name: ["加法能穿过线性的压缩", "Addition passes through linear compression"],
     why: ["如果编码是线性的，“先相加、再解码”等于“先解码、再相加”。N 份数据只需解码一次。", "If the code is linear, adding then decoding equals decoding then adding. N sources need only one decode."],
@@ -200,7 +200,7 @@ const overviewInsights = [
     why: ["不必知道每个数的准确值。只要范围已经分开，剩下的数据就不会改变答案，可以不读。", "Exact values are not required. Once the ranges are apart, the remaining data cannot change the answer and need not be read."],
     holds: ["上下限可靠，而且候选之间差距明显。", "The limits are reliable and the candidates are clearly apart."],
     fails: ["范围大量重叠时，几乎要全部读完，还白付了记账的开销。", "If many ranges overlap, almost everything is read and the bookkeeping is wasted."],
-    ids: ["sma", "median-uncertainty", "threshold-algorithm", "selection-queries", "bitweaving-2013", "qoi-retrieval", "certify-topk-2026"] },
+    ids: ["sma", "median-uncertainty", "threshold-algorithm", "selection-queries", "bitweaving-2013", "seacow-2022", "qoi-retrieval", "certify-topk-2026"] },
 ];
 
 // Which insights each lesson teaches. The introduction and the closing test teach no single insight.

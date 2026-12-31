@@ -117,6 +117,7 @@ placeEntries({
   "threshold-algorithm": ["compute.enough", []],
   "selection-queries": ["compute.enough", ["median-uncertainty"]],
   "bitweaving-2013": ["compute.enough", []],
+  "seacow-2022": ["compute.enough", ["mallat", "huffman"]],
   "certify-topk-2026": ["compute.enough", []],
   "onboard-cnn-2019": ["prediction.adaptive", ["ccsds-123"]],
   "earthplus-2024": ["transform.wavelet", ["jpeg-2000"]],

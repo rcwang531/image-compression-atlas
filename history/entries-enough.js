@@ -286,6 +286,91 @@ defineEntry("bitweaving-2013", {
   modules: ["fusion", "entropy"],
 });
 
+defineEntry("seacow-2022", {
+  short: ["SEACOW 带摘要的压缩", "SEACOW"],
+  tldr: [
+    "科学家常在很大的数组里找东西，例如天文图里的亮点，或某一小块区域。一般的压缩文件要全部解开才能找。Kim、Lee 和 Chung 在 2022 年提出 SEACOW：用最简单的 Haar 小波无损压缩整数数组，切成能单独解码的小块，并在文件里附上两份摘要。一份是分层的最小值和最大值，用来判断哪些块不可能有要找的数，直接跳过；另一份是小波本来就会产生的缩略图。八个数据集上，两份摘要平均只占压缩后大小的约 1.5% 和 5%。相似的数聚在一起时，查找可以比不压缩还快；亮暗到处混杂时，一块也跳不过，就没有好处。它只支持整数。",
+    "Scientists often search very large arrays, for bright spots in a telescope image or for one small region. An ordinary compressed file must be unpacked completely first. SEACOW, by Kim, Lee and Chung (2022), compresses integer arrays losslessly with the simplest wavelet, Haar, cuts them into blocks that can be decoded alone, and puts two summaries in the file. One holds minimum and maximum values in layers, to rule out blocks that cannot contain the value sought. The other is the thumbnail that the wavelet produces anyway. Across eight datasets the two take on average about 1.5% and 5% of the compressed size. When similar values sit together, a search can be faster than on uncompressed data; when bright and dark are mixed everywhere, no block can be skipped and nothing is gained. It handles integers only.",
+  ],
+  hook: ["压缩文件自带每块的最小、最大值和缩略图，查找时跳过不可能的块。", "The compressed file carries each block's min and max and a thumbnail, so a search skips blocks that cannot match."],
+  problem: ["数组数据库存放望远镜、卫星和气象雷达的数据，当时大多只用通用压缩方法。压得紧的，解码太慢；解码快的，压得不够。为某种查询专门设计的索引格式虽然快，但要做别的运算，就得先还原成普通数组。",
+    "Array databases hold data from telescopes, satellites and weather radar, and at the time mostly relied on general-purpose compression. Methods that compress well decode slowly, and fast ones compress less. Index formats designed for one kind of query are quick, but other operations first need the ordinary array back."],
+  idea: () => [`要压缩一块数，本来就得知道<b>这一块的数有多大</b>，才能决定每个数用几${term("bit", "位")}。SEACOW 把这份信息做成一棵最小、最大值的树存进文件，于是同一份信息用两次：压缩时决定位数，查找时排除不可能的块。`,
+    `To pack a block of numbers you already need to know <b>how large they are</b>, because that decides how many ${term("bit", "bits")} each one gets. SEACOW stores this as a tree of minimum and maximum values, so the same information works twice: it sets the bit lengths when compressing and rules out blocks when searching.`],
+  figure: () => {
+    const x = [20, 154, 288, 422], node = (cx, w, y, text, cls) => fig.box(cx - w / 2, y, w, 34, text, cls);
+    return figSvg(560, 250,
+      fig.line(280, 58, 140, 82) + fig.line(280, 58, 420, 82) + fig.line(140, 116, 79, 140) + fig.line(140, 116, 213, 140) + fig.line(420, 116, 347, 140) + fig.line(420, 116, 481, 140) +
+      fig.text(280, 16, L("找大于 90 的数（每格写着最小–最大值）", "find values above 90 (each box shows min–max)"), "fig-small") +
+      node(280, 118, 24, "12–102", "fig-box-blue") + node(140, 118, 82, "12–44", "fig-box-muted") + node(420, 118, 82, "13–102", "fig-box-blue") +
+      ["12–14", "40–44", "100–102", "13–15"].map((t, i) => node(x[i] + 59, 118, 140, t, i === 2 ? "fig-box-accent" : "fig-box-muted")).join("") +
+      [L("不用看", "never checked"), L("不用看", "never checked"), L("解码这块", "decode this one"), L("跳过", "skip")].map((t, i) => fig.text(x[i] + 59, 200, t, i === 2 ? "fig-strong" : "fig-small")).join("") +
+      fig.text(280, 236, L("左半边最大只有 44，下面两块一起排除", "the left half never exceeds 44, so both its blocks are ruled out"), "fig-small"),
+      L("从上往下查最小值和最大值，只剩一块要解码", "Checking minimum and maximum from the top leaves one block to decode"));
+  },
+  caption: ["示意图，用一维数据；二维数组里每个节点分成四个。只有第三块需要解码。", "A sketch with one-dimensional data; in a 2D array each node splits into four. Only the third block has to be decoded."],
+  how: [
+    ["把数组切成大块（chunk），这是一次读盘的单位；大块里再分小块（block），这是解码的单位。", "Cut the array into chunks, the unit read from disk, and each chunk into blocks, the unit that is decoded."],
+    ["从小块往上，逐层合并出最小值和最大值，建成一棵树，压缩后放在文件头。", "From the blocks upwards, merge minimum and maximum layer by layer into a tree, compress it and put it in the file header."],
+    ["对每个大块做 Haar 小波，得到一张取平均的缩略图和几层细节。", "Apply a Haar wavelet to every chunk, giving an averaged thumbnail and several layers of detail."],
+    ["用树估计每个小块需要几位，再把块里的数按这个位数紧密排好。", "Use the tree to estimate how many bits each block needs, and pack its numbers tightly at that length."],
+    ["可选的最后一步（论文叫 BR）：游程编码加固定码表的 Huffman 编码，更小但更慢。", "An optional last step, called BR: run-length coding plus Huffman coding with fixed tables, smaller but slower."],
+  ],
+  deep: [
+    {
+      id: "example",
+      title: ["用小例子走一遍", "A small worked example"],
+      body: () => L(
+        `<p>数字是我们编的，就是上面的图。八个数，两个一块：<code>12 14 | 40 44 | 100 102 | 13 15</code>。</p><ol><li><b>查找。</b>要找大于 90 的数。整个数组是 12–102，可能有；左半是 12–44，不可能，两块一起跳过；右半是 13–102，继续往下；100–102 要解码，13–15 跳过。四块只解一块。</li><li><b>小波。</b>每两个数换成平均和差：平均是 13、42、101、14，差是 2、4、2、2。</li><li><b>位数。</b>把左右两半各当成一个大块，做一层小波，每个大块就有一个平均块和一个细节块，每块两个数。同一块里的数用同样的位数：最大的数要几位，再加 1 位符号。左半的平均最大是 42，要 6 + 1 = 7 位，差最大是 4，要 3 + 1 = 4 位；右半的平均最大是 101，要 7 + 1 = 8 位，差是 2，要 2 + 1 = 3 位。</li><li>一共 2 × (7 + 4 + 8 + 3) = 44 位，原来是 8 × 8 = 64 位。这里没算树和块头，真实数据里要算进去。</li></ol><p>如果把 102 和第一块的 14 对调，第一块成为 <code>12 102</code>，第一块也要解码，它的差变成 90，位数随之变多。<b>相近的数聚在一起，查找和压缩才会同时受益。</b></p>`,
+        `<p>The numbers are ours and match the figure. Eight values, two per block: <code>12 14 | 40 44 | 100 102 | 13 15</code>.</p><ol><li><b>Search.</b> Find values above 90. The whole array spans 12–102, so perhaps. The left half spans 12–44, impossible, and both its blocks are skipped. The right half spans 13–102, so go down: 100–102 must be decoded, 13–15 is skipped. One block in four is decoded.</li><li><b>Wavelet.</b> Replace each pair by its average and difference: averages 13, 42, 101, 14 and differences 2, 4, 2, 2.</li><li><b>Bit lengths.</b> Treat each half as one chunk with one wavelet level, so each chunk has one block of averages and one of details, two numbers in each. All numbers in a block get the same length: the bits of the largest one plus 1 for the sign. In the left half the largest average, 42, needs 6 + 1 = 7 bits and the largest difference, 4, needs 3 + 1 = 4. In the right half the largest average, 101, needs 7 + 1 = 8 and the differences, 2, need 2 + 1 = 3.</li><li>That is 2 × (7 + 4 + 8 + 3) = 44 bits against 8 × 8 = 64. The tree and the block headers are left out here; in real data they count.</li></ol><p>Swap the 102 with the 14, so the first block is <code>12 102</code>, and that block must be decoded too, while its difference becomes 90 and needs more bits. <b>Searching and compressing gain together only when similar values sit together.</b></p>`),
+    },
+    {
+      id: "architecture",
+      title: ["树怎样存得很小，位数怎样定", "How the tree stays small and the bit lengths are set"],
+      body: () => L(
+        `<p><b>最小、最大值树（HMMT）。</b>二维数组里每个节点有 4 个孩子，三维有 8 个，最底层一个节点对应一个小块。节点太多会占空间，所以：</p><ul><li>只有根节点存准确的最小值和最大值。</li><li>其他节点只记<b>最高的 1 在第几位</b>。例如 100 的二进制是 1100100，最高的 1 在第 7 位。</li><li>孩子的最小值不会比父亲小，最大值不会比父亲大，所以父子记的是同一个位次时，只存和父亲的差，也不用存正负号；换到更低的位时（见下一条），直接存新的位置。</li><li>最小值和最大值的最高位相同时，把两者相同的后续几位也记下来，再往更低的位看，范围就更准。</li></ul><p>因此这棵树给出的是<b>近似范围</b>。按我们的理解，这个范围只会偏宽，不会偏窄：最坏是多解码几块，不会漏掉结果。</p><p><b>缩略图块需要几位。</b>平均值一定落在原来的最小值和最大值之间，所以直接由树算出：</p>
+        <div class="math"><span class="lbl">估计位数</span>max( B(min), B(max) ) + 1</div><p>B 是一个数的二进制位数，加的 1 位是符号。</p><p><b>细节块需要几位。</b>细节通常比原数小。论文大致假设，小波层数每加 1，就少 1 位：</p>
+        <div class="math"><span class="lbl">估计位数</span>max( 0, max( B(min), B(max) ) + 1 − L )</div><p>L 是小波的层号。这只是估计，所以每个小块的开头还记下“估计和实际差几位”。估计不准只会多花一点空间，<b>不影响无损还原</b>。</p><p><b>Huffman 码表是固定的。</b>作者只在 Star 数据集上统计了一次，按“这块用几位”分别拟合正态分布，得到一组码表，所有数据集共用，所以文件里不必另存码表。这些都是人工设计的规则，没有神经网络，也没有训练的 loss。</p>`,
+        `<p><b>The tree of minimum and maximum values (HMMT).</b> A node has 4 children in a 2D array and 8 in 3D, and each bottom node belongs to one block. Many nodes would take space, so:</p><ul><li>Only the root stores its exact minimum and maximum.</li><li>Other nodes record only <b>the position of the highest 1</b>. In binary 100 is 1100100, so its highest 1 is at position 7.</li><li>A child's minimum is never below its parent's and its maximum never above, so while parent and child refer to the same bit, only the difference from the parent is stored, without a sign. After moving to a lower bit (next point), the new position itself is stored.</li><li>When minimum and maximum have the same highest position, the further bits they share are written too, and the tree moves on to lower bits, which makes the range tighter.</li></ul><p>The tree therefore gives <b>approximate ranges</b>. As we read it, they can only be too wide, never too narrow: at worst a few extra blocks are decoded, and no result is missed.</p><p><b>Bits for the thumbnail block.</b> An average always lies between the original minimum and maximum, so the tree gives it directly:</p>
+        <div class="math"><span class="lbl">Estimated bits</span>max( B(min), B(max) ) + 1</div><p>B is the number of binary digits of a value; the added 1 is for the sign.</p><p><b>Bits for the detail blocks.</b> Details are usually smaller than the original values. The paper roughly assumes one bit less for each further wavelet level:</p>
+        <div class="math"><span class="lbl">Estimated bits</span>max( 0, max( B(min), B(max) ) + 1 − L )</div><p>L is the wavelet level. This is only an estimate, so each block starts with the difference between the estimated and the real length. A poor estimate costs a little space and <b>does not affect lossless recovery</b>.</p><p><b>The Huffman tables are fixed.</b> The authors gathered statistics once, on the Star dataset, fitting a normal distribution for each block bit length, and use the resulting tables for every dataset, so no table has to be stored. All of this is hand-designed: there is no neural network and no training loss.</p>`),
+    },
+    {
+      id: "results",
+      title: ["论文测出了什么", "What the paper measured"],
+      body: () => L(
+        `<p>数据是八个整数数组：望远镜和太阳图像、火星影像、水星和月球的高程，以及四维的气象雷达数据。全部无损。表里是<b>压缩率</b>（原大小除以压缩后大小，越大越好），已计入树和缩略图。</p>`,
+        `<p>The data are eight integer arrays: telescope and solar images, a Mars mosaic, elevation maps of Mercury and the Moon, and four-dimensional weather radar. Everything is lossless. The table gives the <b>compression ratio</b> (original size over compressed size, larger is better), with tree and thumbnail included.</p>`) +
+        table([L("数据集", "Dataset"), "SEACOW", "SEACOW+BR", "Huffman", "LZW+Huffman", "SPIHT", "ZFP"], [
+          [L("Star（星空）", "Star"), "1.19", "1.36", "<b>1.62</b>", "1.20", "1.17", "1.00"],
+          [L("Jupiter（木星）", "Jupiter"), "4.13", "<b>4.57</b>", "2.38", "2.27", "2.83", "2.18"],
+          [L("Mercury（水星高程）", "Mercury elevation"), "1.77", "2.11", "1.19", "<b>2.22</b>", "1.69", "1.12"],
+          [L("Lunar（月球高程）", "Lunar elevation"), "1.76", "1.78", "1.13", "1.11", "1.57", "<b>2.45</b>"],
+          [L("GridRad（雷达，大多是 0）", "GridRad radar, mostly 0"), "20.44", "41.21", "7.39", "<b>49.94</b>", "7.66", "10.45"],
+        ]) +
+        L(`<p>（八个中的五个，粗体是这几列里最好的。）加上 BR 后，它在八个里的四个（Jupiter、Solar、Mars、SDO）领先于其他无损方法。论文说它的平均压缩率最高，这要看怎么平均：我们按表直接求算术平均，LZW+Huffman 是 7.63，高于它的 7.17，因为 GridRad 一个数据集的数字特别大；去掉 GridRad，或改用几何平均，SEACOW+BR 都是最高。</p>
+        <p><b>查找速度。</b>没有 BR 的版本，在 Mars、Mercury、Lunar 上找一个数的时间和不压缩差不多，在 Solar 和 SDO 上快一些；Jupiter 上相近的数聚在一起，只用不到一半的时间；GridRad 大多是 0，几乎都能跳过，快了十倍以上（都从论文的柱状图估读）。最差的是 Star：黑底上到处是亮星，每一块都有 0 到 255，一块也跳不过，比不压缩慢。加上 BR 后，查找平均慢 36%。</p>
+        <p><b>写入。</b>压缩 6 GB 的月球数据，连建树共 360 秒（不带 BR），原样存放是 296 秒。</p>
+        <p><b>这些数字没有说明的事。</b>论文没有和 PNG、JPEG 2000 无损、JPEG XL 这类图像格式比较。查找实验测的是找某个数和在一个区域里找数；用缩略图加快求和、求平均是论文提出的用途，没有给出测量。</p>`,
+          `<p>(Five of the eight; bold marks the best in these columns.) With BR it leads the other lossless methods on four of the eight: Jupiter, Solar, Mars and SDO. The paper says its average ratio is the highest, but that depends on the average. Taking the plain mean of the table ourselves, LZW+Huffman gets 7.63 against 7.17, because the one number for GridRad is so large; without GridRad, or with a geometric mean, SEACOW+BR does come first.</p>
+          <p><b>Search speed.</b> Without BR, finding a value takes about as long as on uncompressed data for Mars, Mercury and Lunar, and somewhat less for Solar and SDO. On Jupiter, where similar values sit together, it takes less than half the time. GridRad is mostly 0 and nearly all of it can be skipped, making it over ten times faster (all read off the paper's bar charts). Star is the worst case: bright stars lie all over a black background, every block spans 0 to 255, nothing can be skipped, and it is slower than uncompressed. Adding BR makes searches 36% slower on average.</p>
+          <p><b>Writing.</b> Compressing the 6 GB lunar data takes 360 seconds including the tree (without BR), against 296 seconds to store it as it is.</p>
+          <p><b>What the numbers do not show.</b> There is no comparison with image formats such as PNG, lossless JPEG 2000 or JPEG XL. The search tests look for a value, in the whole array or inside a region. Speeding up sums and averages with the thumbnail is proposed as a use, but no measurement is given.</p>`),
+    },
+  ],
+  parentNotes: {
+    mallat: ["变换部分就是逐层分解的小波，选了最简单的 Haar：低频部分正好是取平均的缩略图，可以直接当摘要用。",
+      "The transform is the layer-by-layer wavelet decomposition with the simplest filter, Haar, whose low-frequency part is exactly an averaged thumbnail and so serves as a summary."],
+    huffman: ["可选的最后一步用 Huffman 编码，码表事先定好，按每块的位数选用。",
+      "The optional last step uses Huffman coding with tables fixed in advance and chosen by each block's bit length."],
+  },
+  tradeoff: ["论文说明的限制：只支持整数，小数要先乘上 10 的若干次方变成整数。小波层数增加，文件一般会变小（水星数据到第五层反而变大），但从四层起解码明显变慢，所以实验用三层；大块切得小也有类似的取舍。我们的理解：跳过数据靠的是相近的数聚在一起，这一点和其他存最小、最大值的方法一样；另外 Haar 加简单编码偏重速度；它在论文比较的方法里压缩率不差，但和专门的图像无损格式相比如何，论文没有测。",
+    "Limits stated in the paper: integers only, so decimals must first be multiplied by a power of ten. More wavelet levels generally make the file smaller (though on Mercury the fifth level makes it larger), but decoding slows sharply from four levels on, so the tests use three; smaller chunks bring a similar trade-off. Our reading: skipping depends on similar values sitting together, as with any method that stores minimum and maximum, and Haar with simple coding favours speed. Its ratios hold up well among the methods compared, but how they compare with dedicated lossless image formats was not tested."],
+  legacy: () => [`给每块数据存最小值和最大值的想法早就有，见<a class="text-link" href="#method/sma">SMA</a>（论文没有引用它）；多层的版本见相关论文里的 MRA-tree。SEACOW 的做法是把树和小波缩略图放进压缩文件，并让树同时服务于压缩。能只解一小块、又自带缩略图，这一点和<a class="text-link" href="#method/jpeg-2000">JPEG 2000</a> 相似，但 JPEG 2000 没有这种供查找用的最小、最大值树。`,
+    `Storing a minimum and maximum per block is an old idea; see <a class="text-link" href="#method/sma">SMA</a>, which the paper does not cite, and for a layered version the MRA-tree among the related papers. What SEACOW does is put the tree and the wavelet thumbnail inside the compressed file and let the tree serve compression as well. Decoding a small part alone and having a thumbnail built in also resembles <a class="text-link" href="#method/jpeg-2000">JPEG 2000</a>, which however has no such minimum–maximum tree for searching.`],
+  modules: ["wavelet", "fusion"],
+});
+
 defineEntry("certify-topk-2026", {
   short: ["只证明决定", "Certify the choice"],
   tldr: [

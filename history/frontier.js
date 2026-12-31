@@ -31,7 +31,7 @@ const frontierDirections = [
   {
     key: "enough", problems: ["how-much"], track: "compute", name: ["只读到够回答为止", "Read only enough to answer"],
     question: ["要多少数据，才足以确定一个答案？", "How much data is enough to be sure of an answer?"],
-    core: ["threshold-algorithm", "selection-queries", "bitweaving-2013", "certify-topk-2026"],
+    core: ["threshold-algorithm", "selection-queries", "bitweaving-2013", "seacow-2022", "certify-topk-2026"],
     roots: ["bit-median", "sma", "median-uncertainty", "qoi-retrieval"],
   },
   {

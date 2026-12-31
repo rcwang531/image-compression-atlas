@@ -41,7 +41,7 @@ The rest of the site follows the same structure: the home page opens with the pr
 lessons and milestones name their insights and conditions, and each research direction
 names the problems it works on.
 
-The **history map** shows 115 milestones growing outward from the ones that most
+The **history map** shows 116 milestones growing outward from the ones that most
 later methods build on. A bigger dot nearer the center has more direct
 descendants, and a darker dot is older. Milestones fall in three dimensions
 (image compression, remote-sensing data, and computing on compressed data) with
@@ -55,7 +55,7 @@ standards are linked. A method that is both a milestone and a lesson (Huffman,
 arithmetic coding, ANS, LZ77, the DCT, JPEG) has one page: its lesson, whose
 History section holds the milestone.
 
-The **research page** (`#frontier`) groups 26 influential or recent papers into six
+The **research page** (`#frontier`) groups 27 influential or recent papers into six
 directions: compression for machines; sources coded apart and used together;
 error-bounded scientific data; reading only enough to answer; satellite imagery;
 and faster, progressive learned codecs. Each paper is a milestone whose page was
