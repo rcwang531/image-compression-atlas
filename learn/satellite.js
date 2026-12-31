@@ -66,6 +66,12 @@ defineTerms({
     ccsds1221: ["CCSDS 122.1-B-1 (2017)", "https://ccsds.org/Pubs/122x1b1e1.pdf"],
     terracodec: ["Costa Watanabe et al. · TerraCodec (2025)", "https://arxiv.org/abs/2510.12670"],
     shuffle: ["HDF Group · shuffle filter report", "https://support.hdfgroup.org/archive/support/HDF5/doc_resource/H5Shuffle_Perf.pdf"],
+    gorelick: ["Gorelick et al. · Google Earth Engine (2017)", "https://doi.org/10.1016/j.rse.2017.06.031"],
+    eefaq: ["Earth Engine · FAQ", "https://developers.google.com/earth-engine/faq"],
+    eescale: ["Earth Engine · Scale", "https://developers.google.com/earth-engine/guides/scale"],
+    eezarr: ["Earth Engine · Zarr guide", "https://developers.google.com/earth-engine/guides/zarr_overview"],
+    eecog: ["Earth Engine · COG guide", "https://developers.google.com/earth-engine/guides/cog_overview"],
+    eeimport: ["Earth Engine · Import raster data", "https://developers.google.com/earth-engine/guides/image_upload"],
     l1c: ["Copernicus · Sentinel-2 Level-1C product", "https://sentinels.copernicus.eu/sentinel-data-access/sentinel-products/sentinel-2-data-products/collection-1-level-1c"],
   };
   const cite = (...keys) => '<span class="sat-src">' + keys.map(k => '<a href="' + SRC[k][1] + '" target="_blank" rel="noopener">' + esc(SRC[k][0]) + "</a>").join(" · ") + "</span>";
@@ -119,6 +125,137 @@ defineTerms({
     return img;
   }
 
+  /* ---------- Earth Engine: tiles and a pyramid, linked as #learn/satellite/earth-engine ---------- */
+  // <core>
+  const EE_TILE = 256, EE_SIZE = 2048, EE_NATIVE = 10;
+  // Which tiles a 256×256-pixel view reads. scale is metres per screen pixel; (x, y) is the
+  // view's top-left corner in full-resolution pixels.
+  function eeRead(scale, x, y) {
+    const wide = EE_TILE * scale / EE_NATIVE;
+    // The coarsest stored level that is not coarser than the scale asked for.
+    const best = Math.floor(Math.log2(scale / EE_NATIVE));
+    const tilesAt = level => {
+      const step = EE_TILE * 2 ** level, found = [];
+      for (let r = Math.floor(y / step); r * step < y + wide; r++)
+        for (let c = Math.floor(x / step); c * step < x + wide; c++) found.push([r, c]);
+      return found;
+    };
+    return { wide, level: best, tiles: tilesAt(best), without: tilesAt(0).length };
+  }
+  // </core>
+
+  function earthEngineSection() {
+    return `
+          <h3 class="sat-q" id="lesson-earth-engine">${L("问题 5：Google Earth Engine 怎样存这些图像？", "Question 5: how does Google Earth Engine store these images?")}</h3>
+          <p class="sat-answer">${L(
+            "<b>切成小块，另存几层缩小的图，再无损压缩。</b>它要的不是文件最小，而是能很快取出任意一小块。",
+            "<b>Cut into tiles, with several reduced copies, compressed losslessly.</b> The aim is not the smallest file but fetching any small piece quickly.")}</p>
+          <p>${L(
+            "Earth Engine 是在线分析卫星数据的平台。你给它的图像会先“导入”，换成它自己的存法：",
+            "Earth Engine is an online platform for analyzing satellite data. Images are first “ingested”, which means rewritten in its own arrangement:")}</p>
+          <ul>
+            <li>${L(
+              "<b>小块。</b>图像保持原来的投影、分辨率和位深（每个数用几位），切成 256×256 像素的小块。块太大，会读到用不着的数据；块太小，读取的次数又太多。",
+              "<b>Tiles.</b> The image keeps its original projection, resolution and bit depth (bits per number) and is cut into tiles of 256×256 pixels. Larger tiles would read data nobody needs; smaller ones would take too many reads.")}</li>
+            <li>${L(
+              "<b>金字塔。</b>每层把 2×2 个像素并成 1 个，直到整张图装进一个小块。连续的数值（如亮度）取平均；类别（如“森林”“水”）不能平均，就取最常见的、最大的、最小的，或固定位置的那个。",
+              "<b>A pyramid.</b> Each level merges 2×2 pixels into 1, until the whole image fits in one tile. Continuous values such as brightness are averaged. Classes such as “forest” or “water” cannot be averaged, so the level keeps the most common, largest or smallest value, or the one at a fixed position.")}</li>
+            <li>${L(
+              `<b>${term("lossless", "无损")}压缩。</b>官方说，整个数据目录“计入无损压缩后”仍占 90 PB 以上（2023 年的数字）。科学计算要用原来的数值，所以不能丢。`,
+              `<b>${term("lossless", "Lossless")} compression.</b> Google says its catalog takes over 90 petabytes on disk “after taking into account lossless compression” (a 2023 figure). Science needs the original values, so none may be lost.`)}</li>
+          </ul>
+          ${cite("gorelick", "eescale", "eefaq")}
+          <div class="toy" data-ee>
+            <h3>${L("看一眼地图，要读哪几块？", "Which tiles does one look at the map read?")}</h3>
+            ${guide({
+              shows: L(
+                "四幅画的是同一片地，每层的像素只有前一层的四分之一。屏幕总是 256×256 像素。虚线框是屏幕看到的范围，橙色块是要读的小块。",
+                "All four pictures show the same land, each with a quarter of the pixels of the one before. The screen is always 256×256 pixels. The dashed box is what the screen shows; orange tiles are the ones read."),
+              tries: [
+                { do: L("选 80 米，看全貌。", "Choose 80 m to see everything."), set: { target: '[data-ee-scale="80"]', value: "click" },
+                  see: L("只读最粗那层的 1 块。没有金字塔，就要读原图的全部 64 块，再缩小。", "It reads the single tile of the coarsest level. Without the pyramid it would read all 64 tiles of the original and shrink them.") },
+                { do: L("选 10 米，看细节。", "Choose 10 m to see detail."), set: { target: '[data-ee-scale="10"]', value: "click" },
+                  see: L("改读原图，但只读虚线框碰到的那几块。", "Now it reads the original, but only the tiles the dashed box touches.") },
+                { do: L("选 30 米，金字塔里没有这一层。", "Choose 30 m, a level the pyramid does not have."), set: { target: '[data-ee-scale="30"]', value: "click" },
+                  see: L("它读更细一点的 20 米层，再从中取样成 30 米。", "It reads the slightly finer 20 m level and samples that down to 30 m.") },
+              ],
+            })}
+            <div class="toy-row">
+              <div class="seg" role="group" aria-label="${L("屏幕上一个像素代表多大", "Ground size of one screen pixel")}">${[10, 20, 30, 40, 80].map(s => '<button type="button" data-ee-scale="' + s + '">' + s + L(" 米", " m") + "</button>").join("")}</div>
+              <label>${L("左右移动", "Move left or right")}<input type="range" min="0" max="100" value="38" data-ee-x></label>
+              <label>${L("上下移动", "Move up or down")}<input type="range" min="0" max="100" value="55" data-ee-y></label>
+            </div>
+            <div class="zoom-row">${[0, 1, 2, 3].map(level => '<div class="zoom-panel" data-ee-level="' + level + '"><strong>' +
+              (level ? L("第 " + level + " 层", "Level " + level) : L("原图", "Original")) + L("：", ": ") + EE_NATIVE * 2 ** level + L(" 米", " m") + "</strong>" +
+              '<div class="zoom-view ee-view"><canvas width="' + SCENE / 2 ** level + '" height="' + SCENE / 2 ** level + '"></canvas><svg viewBox="0 0 ' + EE_SIZE + " " + EE_SIZE + '" aria-hidden="true"></svg></div><p>' +
+              L((EE_SIZE / EE_TILE / 2 ** level) ** 2 + " 块", (EE_SIZE / EE_TILE / 2 ** level) ** 2 + (level === 3 ? " tile" : " tiles")) + "</p></div>").join("")}</div>
+            <p class="explain" data-ee-explain aria-live="polite"></p>
+            ${legend([["#f3c78b", L("要读的小块", "tiles read")], ['<i class="ee-key"></i>', L("屏幕看到的范围", "what the screen shows")]])}
+            <p class="toy-hint">${L("示意图：地面是虚构的，大小设为 2048×2048 像素。块数按上面的规则算出。", "Illustration: the land is invented and set to 2048×2048 pixels. Tile counts follow the rules above.")}</p>
+          </div>
+          <p>${L(
+            "<b>金字塔的代价。</b>每层的像素是前一层的四分之一：1/4 + 1/16 + 1/64 + …，加起来约为原图的三分之一。设计者认为这不算多。小波的做法更省：<a class=\"text-link\" href=\"#method/ezw\">EZW</a> 那样的分层只存“小图 + 细节”，总数不变，但要看原图就得一层层还原。Earth Engine 每层都是完整的图，多占空间，换来直接读取。",
+            "<b>What the pyramid costs.</b> Each level has a quarter of the pixels of the one before: 1/4 + 1/16 + 1/64 + … comes to about a third of the original, which its designers do not consider significant. Wavelets are thriftier: layers like those in <a class=\"text-link\" href=\"#method/ezw\">EZW</a> store a small picture plus details, with no extra numbers, but the original must be rebuilt layer by layer. Every Earth Engine level is a complete picture, which takes more space and can be read directly.")}</p>
+          <div class="sat-prose">${table(["", L("导入 Earth Engine 的图像", "Image ingested into Earth Engine"), L('放在自己云盘里的 <a class="text-link" href="#method/cog">COG</a>', '<a class="text-link" href="#method/cog">COG</a> in your own cloud storage')], [
+            [L("小块", "Tiles"), "256×256", L("自己定：正方形，边长 16 到 2048，须是 2 的幂", "your choice: square, 16 to 2048 pixels a side, a power of two")],
+            [L("缩小的图", "Reduced copies"), L("导入时自动生成", "made during ingestion"), L("要事先存进文件", "must be stored in the file beforehand")],
+            [L("压缩", "Compression"), L("由 Earth Engine 管理，不能选", "managed by Earth Engine; you cannot choose"), L("自己选。官方推荐 ZSTD，也支持 DEFLATE、LZW、8 位 JPEG 等", "your choice. Google recommends ZSTD; DEFLATE, LZW, 8-bit JPEG and others also work")],
+          ])}</div>
+          ${cite("gorelick", "eezarr", "eecog")}
+          ${note("warn", "<p>" + L(
+            "<b>无损保不住已经丢掉的东西。</b>上传 JPEG 压缩过的图像，存下的是已经改过的像素，画质不会恢复。",
+            "<b>Lossless storage cannot bring back what is already gone.</b> If you upload a JPEG-compressed image, the pixels stored are the altered ones, and the quality does not return.") + "</p><p>" + L(
+            "<b>还不知道的：</b>内部用哪种压缩方法、平均能压多少倍。我们没有找到 Google 的公开说明，设计者 2017 年的论文也没有提到压缩。上面的 ZSTD 只是对 COG 文件的建议。",
+            "<b>What we do not know:</b> which compression method Earth Engine uses inside, and how much it saves on average. We found no public statement from Google, and its designers' 2017 paper does not mention compression. The ZSTD above is only advice for COG files.") + "</p>" + cite("eeimport"))}
+`;
+  }
+
+  // Draw the four levels and mark the tiles that one view reads.
+  function mountEarthEngine(root, scene) {
+    const toy = root.querySelector("[data-ee]");
+    const xIn = toy.querySelector("[data-ee-x]"), yIn = toy.querySelector("[data-ee-y]");
+    let scale = 40;
+    toy.querySelectorAll("[data-ee-level] canvas").forEach((canvas, level) => {
+      const b = 2 ** level, n = SCENE / b, context = canvas.getContext("2d"), frame = context.createImageData(n, n);
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const sum = [0, 0, 0];
+        for (let y = r * b; y < r * b + b; y++) for (let x = c * b; x < c * b + b; x++) scene[y][x].forEach((v, i) => (sum[i] += v));
+        frame.data.set([...sum.map(v => v / (b * b)), 255], (r * n + c) * 4);
+      }
+      context.putImageData(frame, 0, 0);
+    });
+    const draw = () => {
+      const room = EE_SIZE - EE_TILE * scale / EE_NATIVE;
+      const x = Math.round(room * xIn.value / 100), y = Math.round(room * yIn.value / 100);
+      xIn.disabled = yIn.disabled = room === 0;
+      const read = eeRead(scale, x, y), count = read.tiles.length;
+      toy.querySelectorAll("[data-ee-scale]").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.eeScale) === scale));
+      toy.querySelectorAll("[data-ee-level]").forEach((panel, level) => {
+        const step = EE_TILE * 2 ** level, used = level === read.level;
+        const marks = used ? read.tiles.map(([r, c]) => '<rect class="ee-read" x="' + c * step + '" y="' + r * step + '" width="' + step + '" height="' + step + '"/>').join("") : "";
+        let grid = "";
+        for (let at = 0; at <= EE_SIZE; at += step) grid += "M" + at + " 0V" + EE_SIZE + "M0 " + at + "H" + EE_SIZE;
+        panel.classList.toggle("ee-idle", !used);
+        panel.querySelector("svg").innerHTML = marks + '<path class="ee-grid" d="' + grid + '"/><rect class="ee-window" x="' + x + '" y="' + y + '" width="' + read.wide + '" height="' + read.wide + '"/>';
+      });
+      const from = EE_NATIVE * 2 ** read.level, exact = from === scale;
+      toy.querySelector("[data-ee-explain]").innerHTML = L(
+        "读 <b>" + from + " 米</b>那一层的 <b>" + count + " 块</b>" + (exact ? "。" : "，再取样成 " + scale + " 米。") +
+          (read.level ? "没有金字塔，就要读原图的 <b>" + read.without + " 块</b>，是现在的 " + fmt(read.without / count, 1) + " 倍。" : "这已经是最细的一层，金字塔帮不上忙；切块让它不用读其余 " + (64 - count) + " 块。"),
+        "It reads <b>" + count + (count === 1 ? " tile" : " tiles") + "</b> of the <b>" + from + " m</b> level" + (exact ? ". " : " and samples down to " + scale + " m. ") +
+          (read.level ? "Without the pyramid it would need <b>" + read.without + " tiles</b> of the original, " + fmt(read.without / count, 1) + " times as many." : "This is the finest level, so the pyramid cannot help; cutting into tiles saves reading the other " + (64 - count) + "."));
+    };
+    toy.addEventListener("click", event => {
+      const button = event.target.closest("[data-ee-scale]");
+      if (!button) return;
+      scale = Number(button.dataset.eeScale);
+      draw();
+    });
+    xIn.addEventListener("input", draw);
+    yIn.addEventListener("input", draw);
+    draw();
+  }
+
   const STYLE = `<style>
     .sat-chain { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; margin: 14px 0; list-style: none; padding: 0; }
     .sat-chain li { position: relative; margin: 0; border: 1px solid var(--line); border-top: 4px solid var(--dot, #7762ad); border-radius: 9px; background: var(--white); padding: 9px 10px; font-size: 13.5px; line-height: 1.45; }
@@ -141,6 +278,13 @@ defineTerms({
     .sat-thumbs figure { margin: 0; }
     .sat-thumbs canvas { display: block; width: 256px; height: 256px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; }
     .sat-thumbs figcaption { font-size: 12.5px; color: var(--muted); margin-top: 4px; max-width: 256px; }
+    .ee-view canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+    .ee-view svg { position: absolute; inset: 0; }
+    .ee-idle .ee-view canvas { opacity: .45; }
+    .ee-read { fill: #f3a64a; fill-opacity: .55; }
+    .ee-grid { fill: none; stroke: #fcfdfb; stroke-width: 12; }
+    .ee-window { fill: none; stroke: #16282d; stroke-width: 26; stroke-dasharray: 70 40; }
+    .legend-item i.ee-key { background: none; border: 2px dashed #16282d; border-radius: 0; }
     .sat-best { color: var(--green); }
     .sat-words { font: 12.5px/1.7 var(--mono); word-break: break-all; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
     .sat-words i { font-style: normal; color: var(--muted); }
@@ -276,6 +420,7 @@ defineTerms({
             "波段越多越窄，相邻波段越像，后三种就越划算。只有四个宽波段时，能省的要少一些：植被上的红光很暗，近红外却很亮。用压缩过的数据计算植被指数时，也要直接检查指数本身的误差，因为两个波段各自的小误差合起来可能变大。",
             "The more bands there are and the narrower they get, the more alike neighbors become and the better the last three approaches pay. With only four broad bands there is less to gain: over vegetation, red is dark while near-infrared is bright. If you compute a vegetation index from compressed data, check the error of the index itself, because small errors in two bands can combine into a larger one.")}</p>
 
+          ${earthEngineSection()}
           <h3 class="sat-q">${L("把它们拆开：15 种方法在家族树上的位置", "Taken apart: where the 15 methods sit in the family tree")}</h3>
           <p>${L(
             "上面的任务、标准和研究一共涉及图谱里的 15 种专门方法。小树上带深色圈的是这 15 种，没有圈的是它们直接借用过的更早方法，蓝线表示借用。用预测、小波、JPEG 或神经网络的八种，大多从普通图像压缩发展而来；Kodak ADPCM 的预测思路比图谱里的方法都早，所以没有画出来源。雷达和激光雷达另起一支，其中只有哨兵 1 号的 FDBAQ 还借用了 Huffman 编码。地面上的两种没有发明新的压缩算法，而是换了数据的排列方式，让 gzip 或 JPEG 这些老方法更好用。",
@@ -362,6 +507,7 @@ defineTerms({
           L("卫星的相机产生数据比下行链路快，所以压缩在卫星上就开始了，而且方法要简单、能实时运行、经得起传输错误。", "A satellite's camera makes data faster than its downlink can send, so compression starts on board, with methods that are simple, real-time and robust to transmission errors."),
           L("数据量和链路决定方法：Landsat 保持无损（约 1.5:1），哨兵 2 号要用有损小波（约 2.9:1）才发得完。", "Data volume and the link decide the method: Landsat stays lossless (about 1.5:1), while Sentinel-2 needs lossy wavelets (about 2.9:1) to fit its link."),
           L("缩略图是地面上另做的：先缩小，再有损压缩，只用来挑选影像；JPEG 2000 和 COG 甚至把小图直接存在大文件里。", "Thumbnails are made separately on the ground: shrink, then compress lossily, for choosing scenes only; JPEG 2000 and COG even keep the small picture inside the big file."),
+          L("在线平台（如 Google Earth Engine）把图切成小块、存好几层缩小的图，并无损压缩：多占约三分之一的像素，换来只读需要的几块。", "Online platforms such as Google Earth Engine cut images into tiles, keep reduced copies and compress losslessly: about a third more pixels, in return for reading only the few tiles needed."),
         ],
         check: [
           {
@@ -447,6 +593,7 @@ defineTerms({
       // Experiment 2: thumbnails by block averaging.
       const thumb = root.querySelector("[data-sat-thumb]");
       const scene = makeScene();
+      mountEarthEngine(root, scene);
       const paint = (canvas, at) => {
         const context = canvas.getContext("2d"), frame = context.createImageData(SCENE, SCENE);
         for (let y = 0; y < SCENE; y++) for (let x = 0; x < SCENE; x++) frame.data.set([...at(y, x), 255], (y * SCENE + x) * 4);

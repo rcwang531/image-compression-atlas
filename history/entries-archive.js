@@ -130,8 +130,8 @@ defineEntry("cog", {
     "Each overview has a quarter of the pixels of the one before, which adds up to about a third of the original, and all of it is stored twice. Tiles compressed separately also cannot exploit similarity between tiles. What a COG saves is downloading, not storage: if you always need every pixel, it brings no benefit. Whether it is lossy depends on the compression chosen, and overview values have been averaged or resampled, so they cannot replace the full image for analysis.",
   ],
   legacy: [
-    "切块和概览图在 2015 年都不是新东西，GDAL 早就支持；新的是把它们当成在网上发布影像的默认做法。Landsat on AWS 上线时有 8.5 万景 Landsat 8 图像。现在 GDAL 有专门的 COG 输出（3.1 版起），Landsat 的全分辨率浏览图和哨兵 1 号的 GRD 产品都提供 COG，哨兵 1 号那种用 ZSTD 无损压缩。",
-    "Neither tiles nor overviews were new in 2015, and GDAL already supported both; what was new was making them the default way to publish imagery online. Landsat on AWS opened with 85,000 Landsat 8 scenes. GDAL now has a dedicated COG output (since version 3.1), and Landsat's full-resolution browse images and Sentinel-1's GRD products come as COGs, the latter with lossless ZSTD compression.",
+    "切块和概览图在 2015 年都不是新东西，GDAL 早就支持；新的是把它们当成在网上发布影像的默认做法。Landsat on AWS 上线时有 8.5 万景 Landsat 8 图像。现在 GDAL 有专门的 COG 输出（3.1 版起），Landsat 的全分辨率浏览图和哨兵 1 号的 GRD 产品都提供 COG，哨兵 1 号那种用 ZSTD 无损压缩。Google Earth Engine 内部也用小块加金字塔，见<a class=\"text-link\" href=\"#learn/satellite/earth-engine\">它怎样存图像</a>。",
+    "Neither tiles nor overviews were new in 2015, and GDAL already supported both; what was new was making them the default way to publish imagery online. Landsat on AWS opened with 85,000 Landsat 8 scenes. GDAL now has a dedicated COG output (since version 3.1), and Landsat's full-resolution browse images and Sentinel-1's GRD products come as COGs, the latter with lossless ZSTD compression. Google Earth Engine also uses tiles and a pyramid inside; see <a class=\"text-link\" href=\"#learn/satellite/earth-engine\">how it stores images</a>.",
   ],
   modules: ["jpeg", "lz77", "satellite"],
 });
