@@ -597,6 +597,7 @@ function showEntry(chapter) {
       </nav>
     </article>`;
   mountEntryFamily(main, chapter);
+  entry?.mount?.(main);
   mountCodeLab(main);
   if (demo) siteLab(main.querySelector("[data-lab]"), item.lab);
 }

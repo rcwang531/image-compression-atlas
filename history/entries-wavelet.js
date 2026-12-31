@@ -113,6 +113,116 @@ defineTerms({
     [5, 11, 5, 6, 0, 3, -4, 4],
   ];
 
+  // Who covers what: one picture under a 1×1, a 2×2 and a 4×4 grid, then the same numbers packed into the 8×8 table.
+  // A family has a direction (v, h or d); its numbers for an n×n grid start at this corner of the table.
+  const ezwCorner = { v: n => [n, 0], h: n => [0, n], d: n => [n, n] };
+  const ezwLevels = [1, 2, 4];
+
+  // The picture these 64 numbers describe: undo three Haar levels (averages and half differences).
+  function ezwPicture() {
+    let a = [[ezwGrid[0][0]]];
+    for (let n = 1; n < 8; n *= 2) {
+      const next = Array.from({ length: 2 * n }, () => []);
+      a.forEach((row, r) => row.forEach((s, c) => {
+        const h = ezwGrid[r][c + n], v = ezwGrid[r + n][c], d = ezwGrid[r + n][c + n];
+        next[2 * r].push(s + h + v + d, s - h + v - d);
+        next[2 * r + 1].push(s + h - v - d, s - h - v + d);
+      }));
+      a = next;
+    }
+    return '<svg viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges">' + a.map((row, y) => row.map((v, x) =>
+      '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + grayShade(v + 50) + '"/>').join("")).join("") + "</svg>";
+  }
+
+  function ezwZoom() {
+    const panel = (title, body, k) => '<div class="zoom-panel"><b>' + title + '</b><div class="zoom-view">' + ezwPicture() + body + '</div><p' + (k === undefined ? "" : ' data-zoom-says="' + k + '"') + ">" +
+      (k === undefined ? L("8×8 个像素", "8×8 pixels") : "") + "</p></div>";
+    const grid = n => '<div class="zoom-grid" style="--n:' + n + '" data-zoom-grid="' + n + '"></div>';
+    return `
+      <div class="toy" data-ezw-zoom>
+        <h3>${L("同一张图，格子一步步变细", "One picture, finer and finer grids")}</h3>
+        <p>${L("四幅画的都是<b>同一张图</b>。每个数管一格：格子越细，管的地方越小。比如 47 很大，因为右上角那一小格上面亮、下面暗。点任何一个数，看它的上一辈和后代在哪里。",
+          "All four show <b>the same picture</b>. Each number looks after one cell: the finer the grid, the smaller its area. For example, 47 is large because that small cell at the top right is light above and dark below. Click any number to see its parent and its descendants.")}</p>
+        <div class="zoom-row">
+          ${panel(L("总图", "The picture"), "")}
+          ${panel(L("粗：1×1", "Coarse: 1×1"), grid(1), 0)}
+          ${panel(L("中：2×2", "Middle: 2×2"), grid(2), 1)}
+          ${panel(L("细：4×4", "Fine: 4×4"), grid(4), 2)}
+        </div>
+        <p class="readout" data-zoom-readout aria-live="polite"></p>
+        <div class="zoom-packed">
+          <div class="zoom-table" data-zoom-table></div>
+          <div><h3>${L("为什么在表里离得那么远？", "Why are they so far apart in the table?")}</h3>
+            <p>${L("保存时，这些小格子被拼进一张 8×8 的表：粗的放左上角，细的放外面。所以<b>表里的远近不算数</b>，在图上谁包含谁才算数。同样的颜色，就是上面同一个数。",
+              "For storage these small grids are packed into one 8×8 table, the coarse ones at the top left and the fine ones farther out. So <b>distance in the table means nothing</b>; what counts is who contains whom in the picture. The same color marks the same number as above.")}</p>
+            <p>${L("表里有三个这样的家族，各看一种变化：左下是上下的明暗差，右上是左右的，右下是斜向的。点表里的数，可以换一个家族。",
+              "The table holds three such families, each looking at one kind of change: bottom left for top against bottom, top right for left against right, bottom right for diagonals. Click a number in the table to switch family.")}</p></div>
+        </div>
+        ${legend([["#f3c78b", L("粗", "coarse")], ["#a9c4ea", L("中", "middle")], ["#b9de86", L("细", "fine")]])}
+      </div>`;
+  }
+
+  function mountEzwZoom(root) {
+    const box = root.querySelector("[data-ezw-zoom]"), table = box.querySelector("[data-zoom-table]");
+    const num = v => String(v).replace("-", "−");
+    let picked = { dir: "v", level: 2, r: 0, c: 3 }; // the 47
+    const value = (dir, k, r, c) => { const [y, x] = ezwCorner[dir](ezwLevels[k]); return ezwGrid[y + r][x + c]; };
+    // Same family line: one of the two cells contains the other in the picture.
+    const related = (k, r, c) => {
+      const up = Math.min(k, picked.level), a = k - up, b = picked.level - up;
+      return r >> a === picked.r >> b && c >> a === picked.c >> b;
+    };
+    const button = (dir, k, r, c, on) => '<button type="button" data-cell="' + [dir, k, r, c] + '" class="' + (on ? "on lv" + k : "") +
+      (on && k === picked.level ? " picked" : "") + '"><span>' + num(value(dir, k, r, c)) + "</span></button>";
+    const quarter = (r, c) => L((c ? "右" : "左") + (r ? "下" : "上") + "四分之一", "the " + (r ? "bottom" : "top") + " " + (c ? "right" : "left") + " quarter");
+
+    const draw = () => {
+      const { dir, level, r, c } = picked;
+      const says = [], line = [];
+      ezwLevels.forEach((n, k) => {
+        let html = "", kin = 0;
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+          const on = related(k, y, x);
+          kin += on;
+          html += button(dir, k, y, x, on);
+        }
+        box.querySelector('[data-zoom-grid="' + n + '"]').innerHTML = html;
+        if (k <= level) {
+          const y = r >> level - k, x = c >> level - k, v = num(value(dir, k, y, x));
+          line.push("<b>" + v + "</b>");
+          says.push(v + L("：管", ": covers ") + [L("整张图", "the whole picture"), quarter(y, x), L(" 2×2 个像素", "2×2 pixels")][k]);
+        } else says.push(level === k - 1 ? L(kin + " 个孩子", kin + " children") : L(kin + " 个孙子", kin + " grandchildren"));
+      });
+      box.querySelectorAll("[data-zoom-says]").forEach((p, k) => { p.textContent = says[k]; });
+      const me = line[level];
+      box.querySelector("[data-zoom-readout]").innerHTML = level === 2
+        ? L(me + " 那一小格，在 " + line[1] + " 的四分之一里面；" + line[1] + " 又在 " + line[0] + " 的整张图里面。所以 " + line[0] + " → " + line[1] + " → " + me + " 是祖孙三代。",
+          "The small cell of " + me + " lies inside the quarter of " + line[1] + ", which lies inside the whole picture of " + line[0] + ". So " + line.join(" → ") + " are three generations.")
+        : level === 1
+          ? L(me + " 管四分之一张图，它的上一辈是 " + line[0] + "。把它那一块横竖各分一半，得到 4 小格，就是它的 4 个孩子。",
+            me + " covers a quarter of the picture, and its parent is " + line[0] + ". Halving its area both ways gives 4 small cells: its 4 children.")
+          : L(me + " 管整张图。分一次得到 4 个孩子，再分一次得到 16 个孙子，一共 20 个后代。",
+            me + " covers the whole picture. Splitting once gives 4 children, splitting again 16 grandchildren: 20 descendants in all.");
+      let cells8 = "";
+      ezwGrid.forEach((row, y) => row.forEach((v, x) => {
+        const n = [4, 2, 1].find(m => y >= m || x >= m);
+        if (!n) { cells8 += '<span title="' + L("整张图的平均", "average of the whole picture") + '">' + num(v) + "</span>"; return; }
+        const d = y >= n ? (x >= n ? "d" : "v") : "h", [cy, cx] = ezwCorner[d](n), k = ezwLevels.indexOf(n);
+        cells8 += button(d, k, y - cy, x - cx, d === dir && related(k, y - cy, x - cx));
+      }));
+      table.innerHTML = cells8;
+    };
+    box.addEventListener("click", event => {
+      const cell = event.target.closest("[data-cell]");
+      if (!cell) return;
+      const [dir, level, r, c] = cell.dataset.cell.split(","), inTable = table.contains(cell);
+      picked = { dir, level: Number(level), r: Number(r), c: Number(c) };
+      draw();
+      (inTable ? table : box.querySelector(".zoom-row")).querySelector('[data-cell="' + cell.dataset.cell + '"]').focus({ preventScroll: true });
+    });
+    draw();
+  }
+
   defineEntry("ezw", {
     short: ["EZW / SPIHT", "EZW / SPIHT"],
     parentNotes: {
@@ -128,9 +238,11 @@ defineTerms({
       `After a wavelet split, most coefficients are near 0 and only a few, at edges and textures, are large. The hard part is saying “where the large ones are” in very few bits: marking each position spends most of the bits saying “this one is zero”. Also, coders like baseline JPEG fix the quality at encoding time; to get a smaller file you must encode again from scratch.`,
     ],
     idea: () => [
-      `两点观察。第一，<b>如果一个粗层系数很小，它下面各层同一位置的系数通常也很小</b>，因为平坦区域在每个尺度上都是平坦的。于是整棵“子孙树”都小于阈值时，用一个符号“零树”就能一次说清。第二，按${term("bit-plane", "位平面")}从高到低发送：阈值从 32 降到 16、8……每一轮先找出新变得“显著”（绝对值不小于阈值）的系数，再给已显著的系数补一位精度。结果是${term("embedded-code")}：先到的比特总是最重要的。`,
-      `Two observations. First, <b>if a coarse coefficient is small, the coefficients at the same place in the finer levels below it are usually small too</b>, because a flat area is flat at every scale. So when a whole tree of descendants is below the threshold, one “zerotree” symbol says it all at once. Second, send ${term("bit-plane", "bit-planes")} from the top down: the threshold falls from 32 to 16 to 8 and so on, and each pass first finds coefficients that have newly become “significant” (magnitude at least the threshold), then adds one bit of precision to those already found. The result is an ${term("embedded-code")}: the bits that arrive first are always the most important.`,
+      `小波把图拆成许多数：粗的数管一大片，细的数管一小块（见下面第一幅图）。EZW 用两个办法把它们写短。<b>第一，一片都小，就一句话带过。</b>平坦的地方，粗看平，细看通常也平，所以一个数小，它管的那块地方里更细的数（它的“后代”）多半也小。整片都小时，只写一个符号，叫“零树”。<b>第二，先说大概，再说细节。</b>先问谁的大小达到 32，再问 16、8……每一轮先找出新达到门槛的数（叫“显著”），再把以前找到的数猜得更准一点。这就是按${term("bit-plane", "位平面")}从高到低发送，得到的是${term("embedded-code")}：先到的比特总是最重要的，随时可以停。`,
+      `A wavelet turns the picture into many numbers: a coarse one looks after a large area, a fine one after a small patch (see the first picture below). EZW writes them briefly in two ways. <b>First, when a whole area is small, say so once.</b> A place that looks flat from afar is usually flat up close, so when a number is small, the finer numbers inside its area (its “descendants”) are mostly small too. If all of them are, a single symbol covers them: a “zerotree”. <b>Second, say roughly first and exactly later.</b> Ask whose size reaches 32, then 16, then 8. Each pass first finds the numbers that newly reach the threshold (they become “significant”), then narrows down those found before. That is sending ${term("bit-plane", "bit-planes")} from the top down, and it gives an ${term("embedded-code")}: the bits that arrive first always matter most, and you can stop anywhere.`,
     ],
+    example: ezwZoom,
+    mount: mountEzwZoom,
     figure: () => {
       const s = 30, x0 = 20, y0 = 34;
       const inTree = (r, c) => (r === 1 && c === 1) || (r >= 2 && r <= 3 && c >= 2 && c <= 3) || (r >= 4 && c >= 4);
@@ -149,10 +261,10 @@ defineTerms({
         grid + thick +
         fig.text(x0 + 4 * s, y0 + 8 * s + 20, L("3 层小波系数（左上最粗）", "3-level wavelet coefficients (coarsest top-left)"), "fig-small fig-muted-text") +
         fig.text(tx, 40, L("第 1 轮：阈值 T = 32", "Pass 1: threshold T = 32"), "fig-strong", "start") +
-        sw(70, "fig-box-accent") + line(70, L("|值| ≥ 32：显著，发送正负号", "|value| ≥ 32: significant, send its sign")) +
-        sw(102, "fig-box-warn") + line(102, L("−31 虽小，但后代里有 47：", "−31 is small, but descendant 47 is not:")) +
-        line(118, L("记为“孤立零”", "an “isolated zero”"), "fig-small fig-muted-text") +
-        sw(150, "fig-box-blue") + line(150, L("23 及其 20 个后代都 < 32：", "23 and all 20 descendants are < 32:")) +
+        sw(70, "fig-box-accent") + line(70, L("大小达到 32（“显著”）：发送正负号", "size reaches 32 (“significant”): send its sign")) +
+        sw(102, "fig-box-warn") + line(102, L("−31 不到 32，但它下面藏着 47：", "−31 is under 32, but hides 47 below:")) +
+        line(118, L("自己先当作 0，继续往下看（“孤立零”）", "call it 0 for now, keep looking (“isolated zero”)"), "fig-small fig-muted-text") +
+        sw(150, "fig-box-blue") + line(150, L("23 和它的 20 个后代都不到 32：", "23 and its 20 descendants are under 32:")) +
         line(166, L("一个“零树”符号顶 21 个数", "one “zerotree” symbol covers 21 numbers"), "fig-small fig-accent-text") +
         fig.text(tx, 210, L("之后：T = 16, 8, 4 …", "Then: T = 16, 8, 4, …"), "fig-strong", "start") +
         fig.text(tx, 232, L("每轮给显著系数再补一位精度；", "each pass adds one more bit to significant ones;"), "fig-small", "start") +
@@ -160,8 +272,8 @@ defineTerms({
         L("零树编码示例", "Zerotree coding example"));
     },
     caption: [
-      "粗线分出三层子带。蓝色是一棵完整的“零树”：HH 方向最粗层的 23，它在下一层的 4 个子系数和再下一层的 16 个孙系数，全部小于 32，第一轮只花一个符号。−31 不能这样省，因为它的后代里藏着一个 47。",
-      "Thick lines mark the three levels of subbands. Blue is one complete zerotree: the coarsest diagonal (HH) coefficient 23, its 4 children one level down, and its 16 grandchildren below that are all under 32, so the first pass spends just one symbol on them. −31 cannot be skipped this way because a 47 hides among its descendants.",
+      "还是上面那张表，现在做第一轮。粗线分出粗、中、细三层。蓝色是一棵完整的“零树”：HH 方向最粗层的 23，它在下一层的 4 个子系数和再下一层的 16 个孙系数，全部小于 32，第一轮只花一个符号。−31 不能这样省，因为它的后代里藏着一个 47。",
+      "The same table as above, now in its first pass. Thick lines mark the coarse, middle and fine levels. Blue is one complete zerotree: the coarsest diagonal (HH) coefficient 23, its 4 children one level down, and its 16 grandchildren below that are all under 32, so the first pass spends just one symbol on them. −31 cannot be skipped this way because a 47 hides among its descendants.",
     ],
     how: [
       ["做多层小波变换，把阈值 T 设为不超过最大系数绝对值的 2 的幂（这里是 32）。", "Do a multilevel wavelet transform and set the threshold T to the largest power of 2 not above the biggest magnitude (here 32)."],
