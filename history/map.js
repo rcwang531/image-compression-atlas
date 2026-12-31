@@ -41,7 +41,7 @@ function layoutMap(W, H) {
   const groups = mapGroups.filter(g => dims.includes(g.dimension)).map(g => ({ ...g, own: ids.filter(id => mapGroupOf(id) === mapGroups.find(m => m.ids ? m.ids === g.ids : m.area === g.area) && id !== hub) }));
   const share = g => (g.own.length + 1) ** 0.85;
   const sum = groups.reduce((s, g) => s + share(g), 0);
-  let angle = mapFilter === "all" ? Math.PI * 0.47 : -Math.PI * 0.75;
+  let angle = mapFilter === "all" ? Math.PI * 0.43 : -Math.PI * 0.75;
   for (const g of groups) {
     g.from = angle;
     angle += share(g) / sum * 2 * Math.PI;
@@ -70,6 +70,8 @@ function layoutMap(W, H) {
     const mid = (g.from + g.to) / 2, spot = at(mid, 0.985), text = pick((g.area ? branchAt(g.area) : g).name);
     g.box = { fixed: true, group: g, label: text, x: spot.x, y: spot.y, hw: textWidth(text, 13.5, 750) / 2 + 8, up: 13, down: 13 };
     g.box.x = Math.max(g.box.hw + 4, Math.min(W - g.box.hw - 4, g.box.x));
+    // Two names at the narrow top or bottom may collide: the later one moves toward the center.
+    for (const b of boxes) if (b.fixed && Math.abs(b.x - g.box.x) < b.hw + g.box.hw + 4 && Math.abs(b.y - g.box.y) < 28) g.box.y = b.y + (spot.y < cy ? 28 : -28);
     boxes.push(g.box);
   }
   // Outside milestones in a filtered map: near the center, on the side of what builds on them.
@@ -79,7 +81,7 @@ function layoutMap(W, H) {
     addBox(id, a, 0.36);
   });
 
-  const ROUNDS = 500;
+  const ROUNDS = 900;
   for (let round = 0; round < ROUNDS; round++) {
     const pull = 0.06 * (1 - round / ROUNDS);
     for (const b of boxes) if (!b.fixed && !b.hub) { b.x += (b.tx - b.x) * pull; b.y += (b.ty - b.y) * pull; }
@@ -116,7 +118,7 @@ function layoutMap(W, H) {
 
 function mapMarkup() {
   const all = mapFilter === "all", narrow = narrowScreen();
-  const W = narrow ? (all ? 760 : 560) : all ? 1120 : 960, H = narrow ? (all ? 1120 : 760) : all ? 860 : 620;
+  const W = narrow ? (all ? 900 : 620) : all ? 1240 : 1060, H = narrow ? (all ? 1480 : 1000) : all ? 1220 : 840;
   const { cx, cy, rx, ry, at, dims, groups, nodes } = layoutMap(W, H);
   const pos = Object.fromEntries(nodes.map(n => [n.id, n]));
   const n1 = v => v.toFixed(1);

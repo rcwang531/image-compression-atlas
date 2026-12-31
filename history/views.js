@@ -535,13 +535,24 @@ function entryHistoryMarkup(chapter) {
     part(L("原论文与标准", "Original papers and standards"), listMarkup(item.papers.map(([title, url]) => ({ title, url }))));
 }
 
+// Letters with a hat or tilde (x̂, x̃) come out badly in PingFang, so they get a Latin font (.hat).
+function wrapHats(root) {
+  const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), found = [];
+  while (texts.nextNode()) if (/[\u0302\u0303]/.test(texts.currentNode.data) && !texts.currentNode.parentElement.closest("svg, .math")) found.push(texts.currentNode);
+  for (const text of found) {
+    const span = document.createElement("span");
+    span.innerHTML = esc(text.data).replace(/[A-Za-z][\u0302\u0303]/g, '<span class="hat">$&</span>');
+    text.replaceWith(...span.childNodes);
+  }
+}
+
 function showEntry(chapter) {
-  const index = chapters.indexOf(chapter);
+  const inOrder = byYear(chapters), index = inOrder.indexOf(chapter);
   const item = chapterForLanguage(chapter);
   const entry = historyEntries[chapter.id];
   const place = areaOf(chapter.id);
-  const previous = chapterForLanguage(chapters[index - 1]);
-  const next = chapterForLanguage(chapters[index + 1]);
+  const previous = chapterForLanguage(inOrder[index - 1]);
+  const next = chapterForLanguage(inOrder[index + 1]);
   document.title = item.name + " · " + brand();
 
   const demo = item.lab ? labForLanguage(item.lab, labs[item.lab]) : null;
@@ -591,11 +602,14 @@ function showEntry(chapter) {
         <h2>${L("原论文与标准", "Original papers and standards")}</h2>
         ${listMarkup(item.papers.map(([title, url]) => ({ title, url })))}
       </section>
+      ${directionOf(chapter.id) ? '<section class="related-papers"><h2>' + L("相关论文", "Related papers") + "</h2>" + relatedPapersMarkup(chapter.id) +
+        '<p><a class="text-link" href="#frontier/' + directionOf(chapter.id).key + '">' + L("所属方向：", "Direction: ") + pick(directionOf(chapter.id).name) + "</a></p></section>" : ""}
       <nav class="chapter-nav" aria-label="${L("按时间相邻的里程碑", "Milestones before and after")}">
         ${pagination(previous, L("更早", "Earlier"))}
         ${pagination(next, L("更晚", "Later"))}
       </nav>
     </article>`;
+  wrapHats(main);
   mountEntryFamily(main, chapter);
   entry?.mount?.(main);
   mountCodeLab(main);

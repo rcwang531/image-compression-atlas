@@ -1,3 +1,6 @@
+/* PingFang draws ć, x̂ and other accented letters badly; take those from a Latin font. */
+@font-face { font-family: "Accents"; src: local("Helvetica Neue"), local("Segoe UI"), local("Arial"); unicode-range: U+0100-017F, U+0300-036F; }
+@font-face { font-family: "Accents"; font-weight: 600 900; src: local("Helvetica Neue Bold"), local("Segoe UI Bold"), local("Arial Bold"); unicode-range: U+0100-017F, U+0300-036F; }
 :root {
   color-scheme: light;
   --ink: #182530;
@@ -12,7 +15,7 @@
   --mono: "SFMono-Regular", "SF Mono", Consolas, monospace;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.65 "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.65 "Accents", "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
 h1, h2, h3, p, figure { margin: 0; }
 button, input, select { font: inherit; }
 a { color: inherit; }
@@ -938,3 +941,29 @@ table.data tr.hit td { background: #edf6e5; }
 .fusion-bits { display: inline-flex; gap: 3px; min-width: 153px; }
 .fusion-bits i { width: 23px; height: 25px; border-radius: 4px; background: #eceeeb; color: #8b938e; font-style: normal; text-align: center; line-height: 25px; font-variant-numeric: tabular-nums; }
 .fusion-bits i.on { background: #dbe5f7; color: #26396f; }
+
+/* The research page (#frontier) and the related papers on its milestones' pages. */
+.direction-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px; margin: 22px 0 8px; }
+.direction-nav a { display: flex; gap: 8px; padding: 9px 12px; border: 1px solid var(--line); border-left: 4px solid var(--dot); border-radius: 8px; background: var(--white); text-decoration: none; font-weight: 600; font-size: .94rem; }
+.direction-nav a:hover { text-decoration: underline; }
+.direction h2 .path-num { margin-right: 10px; }
+.direction-question { font-weight: 600; color: var(--label); margin-bottom: 8px; }
+.core-papers { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 8px; }
+.core-papers li { position: relative; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--dot); border-radius: 8px; background: var(--white); }
+.core-papers li:hover { box-shadow: 0 0 0 1px var(--dot); }
+.core-papers a { display: flex; gap: 10px; align-items: baseline; text-decoration: none; }
+.core-papers a::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+.core-papers a:hover b { text-decoration: underline; }
+.core-papers time { font: .8rem var(--mono); color: var(--muted); }
+.core-papers p { margin: 2px 0 0; font-size: .92rem; color: var(--muted); }
+.direction-roots { font-size: .92rem; }
+.direction details { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+.direction summary { cursor: pointer; font-weight: 650; }
+.direction h3 { font-size: 1rem; margin: 20px 0 4px; }
+.direction h4, .related-papers h3 { font-size: .84rem; color: var(--muted); margin: 12px 0 4px; }
+.paper-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.paper-list li { margin: 0; padding: 0 0 8px; border-bottom: 1px solid var(--line); font-size: .94rem; line-height: 1.5; }
+.paper-list small { display: block; color: var(--muted); font-size: .82rem; }
+.paper-list p { margin: 2px 0 0; }
+.frontier-page .lead + p { margin-top: 12px; }
+.hat { font-family: "Times New Roman", Times, serif; font-size: 1.06em; }

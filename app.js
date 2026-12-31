@@ -36,6 +36,7 @@ function updateNavigation() {
   }
   const labels = {
     learn: localized("学习路径", "Learn"),
+    frontier: localized("研究前沿", "Research"),
     glossary: localized("术语表", "Glossary"),
     timeline: localized("历史图谱", "History"),
     labs: localized("交互实验", "Labs"),
@@ -115,13 +116,14 @@ function route({ preservePosition = false } = {}) {
   }
   const item = section === "method" && chapters.find(chapter => chapter.id === method);
   const lesson = section === "learn" && moduleById(method);
-  const glossaryPage = section === "glossary";
-  const page = item ? item.id : lesson ? "learn/" + lesson.id : glossaryPage ? "glossary" : "home";
+  const glossaryPage = section === "glossary", frontierPage = section === "frontier";
+  const page = item ? item.id : lesson ? "learn/" + lesson.id : glossaryPage ? "glossary" : frontierPage ? "frontier" : "home";
   const changed = page !== activePage;
   if (changed) {
     if (item) showEntry(item);
     else if (lesson) showModule(lesson);
     else if (glossaryPage) showGlossary();
+    else if (frontierPage) showFrontier();
     else showHome();
     activePage = page;
   }
@@ -136,9 +138,11 @@ function route({ preservePosition = false } = {}) {
       return;
     }
   }
-  if (lesson && anchor && document.getElementById("lesson-" + anchor)) {
+  if (frontierPage && document.getElementById("direction-" + method)) {
+    document.getElementById("direction-" + method).scrollIntoView();
+  } else if (lesson && anchor && document.getElementById("lesson-" + anchor)) {
     document.getElementById("lesson-" + anchor).scrollIntoView();
-  } else if (lesson || glossaryPage) {
+  } else if (lesson || glossaryPage || frontierPage) {
     window.scrollTo(0, 0);
   } else if (item && anchor && document.getElementById("chapter-" + anchor)) {
     document.getElementById("chapter-" + anchor).scrollIntoView();

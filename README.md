@@ -31,7 +31,7 @@ or tap them for a one-sentence definition. The glossary page (`#glossary`,
 or `#glossary/<term>` for one entry) lists every term and the modules that
 use it.
 
-The **history map** shows 89 milestones growing outward from the ones that most
+The **history map** shows 115 milestones growing outward from the ones that most
 later methods build on. A bigger dot nearer the center has more direct
 descendants, and a darker dot is older. Milestones fall in three dimensions
 (image compression, remote-sensing data, and computing on compressed data) with
@@ -45,7 +45,16 @@ standards are linked. A method that is both a milestone and a lesson (Huffman,
 arithmetic coding, ANS, LZ77, the DCT, JPEG) has one page: its lesson, whose
 History section holds the milestone.
 
-Every lesson and every milestone has a **Write it in Python** section: the method
+The **research page** (`#frontier`) groups 26 influential or recent papers into six
+directions: compression for machines; sources coded apart and used together;
+error-bounded scientific data; reading only enough to answer; satellite imagery;
+and faster, progressive learned codecs. Each paper is a milestone whose page was
+written from the full text and then checked against it separately: a worked
+example, the architecture and loss (or the exact guarantee), what was measured,
+and what the numbers do not show. Each direction also tells how the work developed
+and lists related papers with one sentence each.
+
+Every lesson and every milestone outside the research page has a **Write it in Python** section: the method
 as a short, plain program in a few steps, with the intermediate result (numbers,
 bars, pictures) under each step. Readers can edit the code and run it on the page.
 The programs are teaching sketches on tiny data: where a paper trains a deep
@@ -86,6 +95,11 @@ python3 -m http.server 8000
   (`defineEntry(id, {...})`); `history/views.js` draws the family tree
   over time and milestone pages. Check entries with
   `node tools/history-test.js`.
+- `history/frontier.js` defines the research directions and draws the page.
+  `history/papers-<direction>.js` holds a direction's core papers (as milestones),
+  its story and its related papers; `history/entries-<direction>.js` holds the
+  write-ups. To add a paper, add it to `core` in `frontier.js`, to `milestones` in
+  the papers file, and to `history/placement.js`, then write its entry.
 - `python/<id>.py` is the example for the lesson or milestone with that id. `# %%`
   starts a step (title), `# > ` is the sentence above the code, and
   `English ¦ 中文` in a comment or string gives each reader one side.

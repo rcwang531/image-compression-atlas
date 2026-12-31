@@ -108,8 +108,8 @@ defineEntry("szops", {
   deep: [meanCasesSection("szops")],
   tradeoff: ["均值仍要还原到整数，只是部分解压；完全不解压的只有取反、加减常数这类运算。乘以常数还会带来新的取整。为了好算，压缩率也有代价：SZOps 论文说，它的基础压缩器 SZp 很快，但压缩率低于其他压缩器。",
     "The mean still goes back to integers, so it is partial decompression; only negation and adding or subtracting a constant need none. Multiplying by a constant adds a new rounding. Being easy to compute on also costs size: the SZOps paper says its base compressor, SZp, is very fast but compresses less than others."],
-  legacy: () => [`2026 年的预印本 <a class="text-link" href="https://arxiv.org/abs/2603.25206" target="_blank" rel="noopener">HSZ</a> 把解压分成四个阶段，每种运算尽早停下：有的均值只看每块的元数据就能估出来。HoSZp 的逐元素相加则被 <a class="text-link" href="#method/hzccl">hZCCL</a> 进一步加快，用来合并多份数据。`,
-    `A 2026 preprint, <a class="text-link" href="https://arxiv.org/abs/2603.25206" target="_blank" rel="noopener">HSZ</a>, splits decompression into four stages and lets each operation stop as early as it can; one version of the mean is estimated from per-block metadata alone. HoSZp's element-wise addition was made faster in <a class="text-link" href="#method/hzccl">hZCCL</a>, to combine many sets of data.`],
+  legacy: () => [`2026 年的 <a class="text-link" href="#method/hsz-2026">HSZ</a> 把解压分成四个阶段，每种运算尽早停下：有的均值只看每块的元数据就能估出来。HoSZp 的逐元素相加则被 <a class="text-link" href="#method/hzccl">hZCCL</a> 进一步加快，用来合并多份数据。`,
+    `<a class="text-link" href="#method/hsz-2026">HSZ</a> (2026) splits decompression into four stages and lets each operation stop as early as it can; one version of the mean is estimated from per-block metadata alone. HoSZp's element-wise addition was made faster in <a class="text-link" href="#method/hzccl">hZCCL</a>, to combine many sets of data.`],
   modules: ["nearlossless", "quantization", "prediction"],
 });
 

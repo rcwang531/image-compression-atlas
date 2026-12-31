@@ -51,6 +51,7 @@ const historyAreas = [
     modules: ["nearlossless", "quantization"],
     branches: [
       { key: "two-stage", name: ["底图 + 残差", "Base image plus residual"], gist: ["有损底图负责大致样子，残差负责把误差压到上限内。", "A lossy base handles the overall look; the residual brings every error within the bound."] },
+      { key: "scientific", name: ["科学数据", "Scientific data"], gist: ["模拟和观测得到的浮点数组，按误差上限压缩。", "Floating-point arrays from simulations and observations, compressed within an error bound."] },
     ],
   },
   {
@@ -93,6 +94,8 @@ const historyAreas = [
       { key: "enough", name: ["够准就停", "Stop when sure"], gist: ["先读粗略的值，只继续读还会影响答案的部分。", "Read rough values first, then only what can still change the answer."] },
       { key: "pick", name: ["选一份，不平均", "Pick, don't average"], gist: ["在几份数据里选最合适的一份，直接复制。", "Choose the most suitable of several and copy it."] },
       { key: "latent", name: ["在 latent 上计算", "Working on latents"], gist: ["网络直接读压缩后的特征，不还原图像。", "A network reads the compressed features without restoring the image."] },
+      { key: "machine", name: ["给机器看的压缩", "Coding for machines"], gist: ["压缩的结果给算法用，只保留任务需要的信息。", "The result goes to an algorithm, so keep what its task needs."] },
+      { key: "joint", name: ["分开编码，一起解码", "Coded apart, decoded together"], gist: ["编码器互相看不到，解码器利用几份数据之间的相似。", "The encoders never meet; the decoder uses what the sources share."] },
     ],
   },
 ];
@@ -112,9 +115,9 @@ const historyDimensions = [
     key: "remote", name: ["遥感数据压缩", "Remote-sensing data"],
     gist: ["卫星在星上压缩、在地面存档时用的方法，多数由图像压缩改造而来。", "Methods satellites use on board and archives use on the ground, mostly adapted from image compression."],
     groups: [
-      { key: "remote-learned", track: "learned", name: ["学习型", "Learned"], gist: ["一个网络同时读入所有波段。", "One network reads every band at once."], ids: ["terracodec"] },
-      { key: "remote-transform", track: "transform", name: ["小波与余弦变换", "Wavelets and cosines"], gist: ["星上能实时运行的变换编码。", "Transform coding simple enough to run on board in real time."], ids: ["icer", "ccsds-122", "ccsds-122-1", "dove-jpeg"] },
-      { key: "remote-predict", track: "prediction", name: ["预测与差值", "Prediction and differences"], gist: ["猜下一个值，只发猜错的部分。", "Guess the next value and send only the miss."], ids: ["rice", "ccsds-123", "kodak-adpcm"] },
+      { key: "remote-learned", track: "learned", name: ["学习型", "Learned"], gist: ["一个网络同时读入所有波段。", "One network reads every band at once."], ids: ["terracodec", "clear-weighted-2026"] },
+      { key: "remote-transform", track: "transform", name: ["小波与余弦变换", "Wavelets and cosines"], gist: ["星上能实时运行的变换编码。", "Transform coding simple enough to run on board in real time."], ids: ["icer", "ccsds-122", "ccsds-122-1", "dove-jpeg", "earthplus-2024"] },
+      { key: "remote-predict", track: "prediction", name: ["预测与差值", "Prediction and differences"], gist: ["猜下一个值，只发猜错的部分。", "Guess the next value and send only the miss."], ids: ["rice", "ccsds-123", "kodak-adpcm", "onboard-cnn-2019"] },
       { key: "remote-archive", track: "entropy", name: ["地面存档", "Ground archives"], gist: ["换一种排列方式，让老的压缩方法更好用。", "Rearrange the data so that older compressors work better."], ids: ["hdf5-shuffle", "cog"] },
       { area: "sensor" },
     ],
@@ -122,7 +125,7 @@ const historyDimensions = [
   {
     key: "compute", name: ["压缩域计算", "Computing on compressed data"],
     gist: ["不把数据完整解压，直接在压缩后的数上计算。", "Compute on the compressed numbers without fully decompressing them."],
-    groups: ["within", "together", "apart", "order", "enough", "pick", "latent"].map(branch => ({ area: "compute." + branch })),
+    groups: ["within", "together", "apart", "order", "enough", "pick", "latent", "machine", "joint"].map(branch => ({ area: "compute." + branch })),
   },
 ];
 
