@@ -20,8 +20,8 @@ defineEntry("pixelcnn", {
     "A neural network reads the pixels decoded so far and gives each of the 256 possible next values a probability.",
   ],
   problem: [
-    "CALIC、JPEG-LS 这类编码器靠人设计的几条规则猜像素：看梯度、把上下文分成几类、假设残差呈某种固定形状。这些规则抓得住平滑区和直边，却抓不住纹理、物体轮廓这类更复杂的规律。能不能让机器自己从大量图片里学会“下一个像素大概是多少”？",
-    "Coders such as CALIC and JPEG-LS guess pixels with a few human-designed rules: look at gradients, sort the context into a few classes, assume the residual has a fixed shape. Such rules capture smooth areas and straight edges but miss richer regularities like textures and object outlines. Could a machine learn “what the next pixel probably is” from a large collection of images by itself?",
+    "CALIC、JPEG-LS 这类编码器靠人设计的几条规则猜像素：看梯度、把上下文分成几类，JPEG-LS 还假设残差呈某种固定形状。这些规则抓得住平滑区和直边，却抓不住纹理、物体轮廓这类更复杂的规律。能不能让机器自己从大量图片里学会“下一个像素大概是多少”？",
+    "Coders such as CALIC and JPEG-LS guess pixels with a few human-designed rules: look at gradients, sort the context into a few classes, and in JPEG-LS also assume the residual has a fixed shape. Such rules capture smooth areas and straight edges but miss richer regularities like textures and object outlines. Could a machine learn “what the next pixel probably is” from a large collection of images by itself?",
   ],
   idea: () => [
     `压缩的关键是概率估得准，${term("arithmetic-coding")}会把概率 p 变成约 −log₂p 比特。PixelCNN 把图像看成按${term("raster-scan")}排好的一串数，用${term("neural-network")}逐个预测：<b>每个值的完整${term("distribution")}只取决于它前面已经出现的值</b>，这就是${term("autoregressive-model")}。为了不让网络“偷看”还没解码的像素，卷积核里对应未来位置的权重被强制置零（称为掩码卷积）。网络输出的不是一个猜测值，而是 0–255 每个值的概率，所以多峰、不对称的情况也能表达。`,
@@ -77,8 +77,8 @@ defineEntry("pixelcnn", {
     "Decoding is extremely slow: each sub-pixel waits for the previous one before the network can run again, so nothing runs in parallel. The model is large and needs a GPU, and encoder and decoder must compute bit-identical floating-point results, or slightly different probabilities make the stream undecodable. The paper only reported likelihoods on small images such as 32×32 and 64×64 (about 3 bits per sub-pixel on CIFAR-10, versus 8 raw) and never built an actual compressor.",
   ],
   legacy: [
-    "PixelCNN++（2017）把 256 类输出换成几个“离散逻辑斯谛分布”的混合，参数更少、训练更快，后来成了学习型无损压缩最常用的输出形式。L3C 和 SReC 为了摆脱逐像素串行，改成多尺度并行预测；IDF 等方法也沿用“网络给出离散分布、交给熵编码”的做法。学习型有损编码也借用同样的上下文模型来给潜变量估概率。",
-    "PixelCNN++ (2017) replaced the 256-way output with a mixture of a few discretized logistic distributions, which has fewer parameters and trains faster; it became the standard output of learned lossless coders. L3C and SReC switched to parallel multiscale prediction to escape the pixel-by-pixel chain, and IDF and others kept the pattern “the network outputs a discrete distribution, an entropy coder writes it”. Learned lossy codecs borrowed the same kind of context model to estimate probabilities for their latents.",
+    "PixelCNN++（2017）把 256 类输出换成几个“离散逻辑斯谛分布”的混合，每个子像素要输出的数少得多、训练更快；L3C、Mentzer 2020、SReC 和 Bai 2021 都沿用了这种输出形式。L3C 和 SReC 为了摆脱逐像素串行，改成多尺度并行预测；IDF 等方法也沿用“网络给出离散分布、交给熵编码”的做法。学习型有损编码也借用同样的上下文模型来给潜变量估概率。",
+    "PixelCNN++ (2017) replaced the 256-way output with a mixture of a few discretized logistic distributions, which needs far fewer output values per sub-pixel and trains faster; L3C, Mentzer 2020, SReC, and Bai 2021 all adopted this form of output. L3C and SReC switched to parallel multiscale prediction to escape the pixel-by-pixel chain, and IDF and others kept the pattern “the network outputs a discrete distribution, an entropy coder writes it”. Learned lossy codecs borrowed the same kind of context model to estimate probabilities for their latents.",
   ],
   modules: ["learned", "context", "arithmetic", "entropy"],
 });
@@ -145,12 +145,12 @@ defineEntry("l3c", {
     ["E 和 D 一起训练，目标是所有层加起来的总比特数最小。", "E and D are trained together to minimize the total bits over all levels."],
   ],
   tradeoff: [
-    "速度是用码率换的：同一层的像素互相看不到，只能靠上一层的特征。在 PixelCNN 最擅长的 32×32 小图上，L3C 的输出比原始 PixelCNN 大约 24%。全尺寸照片上它胜过 PNG、WebP 和 JPEG 2000，但仍略逊于手工设计的 FLIF，而且要有 GPU 才快。",
-    "Speed is bought with bits: pixels in the same level cannot see each other and rely only on the coarser features. On 32×32 images, where PixelCNN shines, L3C's output is about 24% larger than the original PixelCNN's. On full-size photos it beats PNG, WebP, and JPEG 2000, but is still slightly behind the hand-designed FLIF, and it needs a GPU to be fast.",
+    "速度是用码率换的：同一层的像素互相看不到，只能靠上一层的特征。在 PixelCNN 最擅长的 32×32 小图上，L3C 的输出比原始 PixelCNN 大约 24%。全尺寸照片上它胜过 PNG、WebP 和 JPEG 2000，但仍不如手工设计的 FLIF（FLIF 在三个测试集上小约 4%–13%），而且要有 GPU 才快。",
+    "Speed is bought with bits: pixels in the same level cannot see each other and rely only on the coarser features. On 32×32 images, where PixelCNN shines, L3C's output is about 24% larger than the original PixelCNN's. On full-size photos it beats PNG, WebP, and JPEG 2000, but is still behind the hand-designed FLIF (whose files are about 4–13% smaller on the three test sets), and it needs a GPU to be fast.",
   ],
   legacy: [
-    "“先传粗的、再并行预测细的”成了学习型无损压缩的主流结构。SReC 用普通的平均缩小图代替学出的特征；Mentzer 等人 2020 年把粗层换成一张 BPG 有损底图，开出了“底图 + 残差”的路线；FNLIC 沿用 L3C 的训练数据设置，并把潜变量改成为每张图单独优化。",
-    "“Send the coarse part, then predict the fine part in parallel” became the main structure of learned lossless coders. SReC replaced the learned features with plain averaged downscales; Mentzer et al. (2020) swapped the coarse level for a lossy BPG base image, opening the base-plus-residual line; FNLIC kept L3C's training-data setup and made the latents optimized separately for each image.",
+    "“先传粗的、再并行预测细的”成了学习型无损压缩的一条常见路线。SReC 用普通的平均缩小图代替学出的特征；Mentzer 等人 2020 年把粗层换成一张 BPG 有损底图，开出了“底图 + 残差”的路线；FNLIC 沿用 L3C 的训练数据设置，并把潜变量改成为每张图单独优化。",
+    "“Send the coarse part, then predict the fine part in parallel” became a common route for learned lossless coders. SReC replaced the learned features with plain averaged downscales; Mentzer et al. (2020) swapped the coarse level for a lossy BPG base image, opening the base-plus-residual line; FNLIC kept L3C's training-data setup and made the latents optimized separately for each image.",
   ],
   modules: ["learned", "arithmetic", "entropy"],
 });
@@ -292,8 +292,8 @@ defineEntry("fitted", {
     ["解码：先读出权重和潜变量，跑一遍小网络和预拟合网络得到所有分布，再熵解码像素。", "Decode: read the weights and latents, run the small network and the pre-fitted network to get all distributions, then entropy-decode the pixels."],
   ],
   tradeoff: [
-    "编码极慢：论文里一张 768×512 的图约需 14 万步优化，每 1000 步约 44 秒，合计约 100 分钟（少训练一些步可以换速度，码率会略升）。所以它只适合“压一次、看很多次”的场合。码率也不是最好：在 Kodak 上与 JPEG XL 基本持平（2.88 对 2.87 比特/子像素），在更大的 CLIC、DIV2K 图上才胜出；比 DLPR 等更重的神经方法略差。",
-    "Encoding is very slow: in the paper a 768×512 image takes about 140,000 optimization steps at about 44 seconds per 1,000, roughly 100 minutes in all (fewer steps trade a little rate for speed). It suits only “compress once, view many times” uses. Its rate is not the best either: on Kodak it roughly ties JPEG XL (2.88 vs 2.87 bits per sub-pixel), pulling ahead only on the larger CLIC and DIV2K images, and it is slightly behind heavier neural methods such as DLPR.",
+    "编码极慢：论文里一张 768×512 的图约需 14 万步优化，每 1000 步约 44 秒，合计约 100 分钟（少训练一些步可以换速度，码率会略升）。所以它只适合“压一次、看很多次”的场合。码率也不是最好：在 Kodak 上与 JPEG XL 基本持平（2.88 对 2.87 比特/子像素），在更大的 CLIC、DIV2K 图上才胜出；比 DLPR 等更重的神经方法差：Kodak 上相差不到 1%，后来的 PerLIC 论文复测，在 DIV2K 和 CLIC 上差 7%–8%。",
+    "Encoding is very slow: in the paper a 768×512 image takes about 140,000 optimization steps at about 44 seconds per 1,000, roughly 100 minutes in all (fewer steps trade a little rate for speed). It suits only “compress once, view many times” uses. Its rate is not the best either: on Kodak it roughly ties JPEG XL (2.88 vs 2.87 bits per sub-pixel), pulling ahead only on the larger CLIC and DIV2K images, and it trails heavier neural methods such as DLPR: by under 1% on Kodak, and by 7–8% on DIV2K and CLIC when re-measured in the later PerLIC paper.",
   ],
   legacy: [
     "这是 2025 年的工作，影响还在形成中。它把有损压缩里 COOL-CHIC、C3 那种“为每张图过拟合”的思路用到了无损压缩上，并说明一个免费的通用先验能补上小模型的不足。解码时网络推理在 GPU 上只要约 13 毫秒，比 L3C 快 3 倍多；在病理、遥感、古地图这类训练集外的图上，它仍胜过 JPEG XL，而同样码率水平、只靠预训练的 LC-FDNet 在这些图上一个也没赢。",

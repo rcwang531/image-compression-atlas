@@ -116,18 +116,18 @@ defineTerms({
           ], { title: L("为一张图拟合一个小解码器", "Fitting a small decoder to one picture") })}
           <p>${L("论文里的数字（测试的硬件不同，只适合看量级）：", "Numbers from the papers (measured on different hardware, so compare only the orders of magnitude):")}</p>
           ${table([L("方法", "Method"), L("解码", "Decoding"), L("编码一张图", "Encoding one picture")], [
-            [link("coin-2021", "COIN"), L("整个小网络就是文件，约 14 kB", "the small network is the file, about 14 kB"), L("训练 5 万步", "50,000 training steps")],
+            [link("coin-2021", "COIN"), L("整个小网络就是文件，0.3 比特/像素时约 14 kB", "the small network is the file, about 14 kB at 0.3 bits per pixel"), L("训练 5 万步", "50,000 training steps")],
             [link("cool-chic-2023", "COOL-CHIC"), L("629 个参数，每像素约 680 次乘法", "629 parameters, about 680 multiplications per pixel"), L("约 10 分钟", "about 10 minutes")],
-            [link("c3-2024", "C3"), L("每像素不到 3000 次乘加", "under 3,000 multiply-adds per pixel"), L("粗算约 40–90 分钟（跑满步数）", "roughly 40–90 minutes at the full number of steps")],
-            [link("perlic-2026", "PerLIC") + L("（无损，预印本）", " (lossless, preprint)"), L("只用整数，8 个处理器核心约 56 毫秒", "integers only, about 56 ms on 8 CPU cores"), L("显卡上约 2 秒", "about 2 seconds on a GPU")],
+            [link("c3-2024", "C3"), L("每像素不到 3000 次乘加", "under 3,000 multiply-adds per pixel"), L("跑满步数，粗算小图约 7–13 分钟，最大的测试图约 40–90 分钟", "at the full number of steps, roughly 7–13 minutes for a small photo and 40–90 for the largest test image")],
+            [link("perlic-2026", "PerLIC") + L("（无损，预印本）", " (lossless, preprint)"), L("只用整数，最小的版本在 8 个处理器核心上约 56 毫秒", "integers only; the smallest version takes about 56 ms on 8 CPU cores"), L("显卡上约 2 秒", "about 2 seconds on a GPU")],
           ], { prose: true })}
           <h3>${L("方向二：解码端多干活", "Direction 2: the decoder works harder")}</h3>
           <p>${L(
             `${link("onboard-cnn-2019", "星上先取整，地面再修")}：卫星把每个像素取整再无损压缩，这些步骤简单、不用排队。地面的卷积网络再猜出取整丢掉的部分。网络的修正量被限制在 ±Δ 以内，所以误差仍有上限，只是变成原来的两倍。`,
             `${link("onboard-cnn-2019", "Round on board, repair on the ground")}: the satellite rounds each pixel and compresses the result losslessly, which is simple and needs no waiting. A network on the ground then estimates what rounding removed. Its correction is limited to ±Δ, so the error still has a limit, but twice the original one.`)}</p>
           <p>${L(
-            `另一个例子在<a class="text-link" href="#learn/reference">参考那一课</a>：编码器看不到参考图，把比较的工作留给解码器。它的理论依据是${link("wyner-ziv", "Wyner–Ziv")}。`,
-            `Another example is in the <a class="text-link" href="#learn/reference">lesson on references</a>: the encoder cannot see the reference and leaves the comparing to the decoder. Its theory is ${link("wyner-ziv", "Wyner–Ziv")}.`)}</p>
+            `另一个例子在<a class="text-link" href="#learn/reference">参考那一课</a>：编码器看不到参考图，把比较的工作留给解码器。那个例子是无损的，理论依据是 Slepian 和 Wolf 1973 年的定理；允许误差的情况见 ${link("wyner-ziv", "Wyner–Ziv")}。`,
+            `Another example is in the <a class="text-link" href="#learn/reference">lesson on references</a>: the encoder cannot see the reference and leaves the comparing to the decoder. That example is lossless, and its theory is the 1973 theorem of Slepian and Wolf; for the case where some error is allowed, see ${link("wyner-ziv", "Wyner–Ziv")}.`)}</p>
           ${note("warn", "<p>" + L(
             "别只看一端的速度。说一个编码器“快”，要问清是编码快还是解码快、在什么硬件上。为单张图拟合的网络也占比特，文件很小时，这部分会变得显眼。",
             "Do not judge by one side's speed. When a codec is called fast, ask whether that means encoding or decoding, and on what hardware. A network fitted to one picture also takes bits, which shows when the file is very small.") + "</p>")}`,

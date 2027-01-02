@@ -156,14 +156,14 @@ defineTerms({
             `为什么省比特？许多不同的输入共享同一个索引，可能出现的${term("symbol", "符号")}变少了，而 0 附近的索引变得更常见，于是${term("entropy")}下降。代价是${term("distortion")}：每个值最多偏差 Δ/2，常用${term("mse")}来衡量平均误差。`,
             `Why does this save bits? Many different inputs share one index, so there are fewer possible ${term("symbol", "symbols")} and the indices near 0 become even more common, which lowers the ${term("entropy")}. The price is ${term("distortion")}: each value moves by at most Δ/2, and the average damage is usually measured by the ${term("mse")}.`)}</p>
           ${note("key", "<p>" + L(
-            `这就是${term("rate-distortion")}：Δ 越大，比特越少、误差越大。任何${term("lossy", "有损")}${term("codec", "编码器")}的“质量”滑块，本质上都是在选 Δ，也就是在率失真曲线上选一个点。`,
-            `This is the ${term("rate-distortion")}: a bigger Δ gives fewer bits and more error. The quality slider of any ${term("lossy")} ${term("codec")} is, at heart, a choice of Δ, which is a choice of one point on the rate–distortion curve.`) + "</p>")}
+            `这就是${term("rate-distortion")}：Δ 越大，比特越少、误差越大。多数${term("lossy", "有损")}${term("codec", "编码器")}的“质量”滑块，主要就是在选 Δ，也就是在率失真曲线上选一个点。`,
+            `This is the ${term("rate-distortion")}: a bigger Δ gives fewer bits and more error. The quality slider of most ${term("lossy")} ${term("codec", "codecs")} is mainly a choice of Δ, which is a choice of one point on the rate–distortion curve.`) + "</p>")}
           ${note("warn", "<p>" + L(
             "量化不可逆：知道 q = 2 只说明 x 在 15 到 25 之间，解码器无论多聪明都找不回 23.4。所以量化必须放在“可以接受误差”的地方。",
             "Quantization cannot be undone: q = 2 only says that x was between 15 and 25, and no decoder, however clever, can recover 23.4. So quantization belongs only where error is acceptable.") + "</p>")}
           <p>${L(
-            `许多编码器（JPEG 2000、H.264）在 0 附近使用更宽的${term("dead-zone")}：很小的${term("coefficient", "系数")}对画面贡献很小，常常只是噪声，干脆归零，换来更多 0 和更短的码流。JPEG 则给 ${term("dct", "DCT")} 的 64 个系数各自一个步长，写在“量化表”里：人眼对细小的纹理（高频）不敏感，所以高频的步长更大；质量参数就是把整张表放大或缩小。`,
-            `Many codecs (JPEG 2000, H.264) use a wider ${term("dead-zone")} around 0: tiny ${term("coefficient", "coefficients")} add little to the picture and are often just noise, so they are sent to zero, buying more zeros and a shorter stream. JPEG instead gives each of the 64 ${term("dct", "DCT")} coefficients its own step, listed in a quantization table. The eye is less sensitive to fine texture (high frequencies), so high frequencies get larger steps, and the quality setting scales the whole table up or down.`)}</p>`,
+            `许多编码器（JPEG 2000、H.264）在 0 附近使用更宽的${term("dead-zone")}：很小的${term("coefficient", "系数")}对画面贡献很小，常常只是噪声，干脆归零，换来更多 0 和更短的码流。JPEG 则给 ${term("dct", "DCT")} 的 64 个系数各自一个步长，写在“量化表”里：人眼对细小的纹理（高频）不敏感，所以高频的步长大多更大；常见软件的质量参数就是把整张表放大或缩小（标准本身没有规定这个参数）。`,
+            `Many codecs (JPEG 2000, H.264) use a wider ${term("dead-zone")} around 0: tiny ${term("coefficient", "coefficients")} add little to the picture and are often just noise, so they are sent to zero, buying more zeros and a shorter stream. JPEG instead gives each of the 64 ${term("dct", "DCT")} coefficients its own step, listed in a quantization table. The eye is less sensitive to fine texture (high frequencies), so high frequencies mostly get larger steps, and the quality setting in common software scales the whole table up or down (the standard itself defines no such setting).`)}</p>`,
 
         play: `
           <div class="toy" data-quant-toy>
@@ -192,8 +192,8 @@ defineTerms({
                 },
                 {
                   do: L("切回“均匀”，把步长从最小的 0.5 慢慢拖到最大的 12，只盯着右下角的率失真曲线。", "Switch back to “Uniform”, then slowly drag the step from its smallest value 0.5 to its largest 12, watching only the rate–distortion curve at the bottom right."),
-                  see: L("绿色圆点沿曲线从左上滑到右下：比特一直在降（5.17 → 1.49），误差一直在升。两者不可能同时变好，这就是率失真权衡。",
-                    "The green dot slides along the curve from top left to bottom right: bits keep falling (5.17 → 1.49) while error keeps rising. You cannot improve both at once; that is the rate–distortion trade-off."),
+                  see: L("绿色圆点沿曲线从左上滑到右下：比特一路下降（5.17 → 1.49），误差总体上升（只有 40 个数，偶尔有小起伏）。两者不可能同时变好，这就是率失真权衡。",
+                    "The green dot slides along the curve from top left to bottom right: bits keep falling (5.17 → 1.49) while error climbs overall (with only 40 numbers there is a tiny wobble). You cannot improve both at once; that is the rate–distortion trade-off."),
                   set: { target: "[data-preset]", value: "sweep" },
                 },
               ],
@@ -252,7 +252,7 @@ defineTerms({
             "With a dead zone, the error near 0 can approach Δ rather than Δ/2. When an application needs a hard guarantee that every pixel's error is at most δ, use uniform quantization with Δ = 2δ + 1 on integers, which is exactly what the near-lossless module does.") + "</p>")}`,
 
         remember: [
-          L("量化：发送 round(x/Δ)，重建 q·Δ；误差不超过 Δ/2。在编码流水线里，它是唯一丢信息的一步。", "Quantization sends round(x/Δ) and reconstructs q·Δ; the error is at most Δ/2. In the coding pipeline it is the only step that discards information."),
+          L("量化：发送 round(x/Δ)，重建 q·Δ；误差不超过 Δ/2。在“变换或预测 → 量化 → 熵编码”里，信息主要丢在这一步（JPEG 常用的降低色度分辨率是另一处损失）。", "Quantization sends round(x/Δ) and reconstructs q·Δ; the error is at most Δ/2. In “transform or predict → quantize → entropy-code”, this is the step where information is mainly lost (lowering the color resolution, as JPEG files often do, is a separate loss)."),
           L("Δ 变大 → 符号更少、熵更低、失真更大：这是率失真权衡。", "A larger Δ gives fewer symbols, lower entropy, and more distortion: the rate–distortion trade-off."),
           L("死区把小值归零：小值的误差变大（最多可到 Δ，而不是 Δ/2），但换来多得多的 0，而 0 编码起来非常便宜。", "A dead zone sends small values to zero: it adds error on small values (up to Δ instead of Δ/2) but makes many more zeros, which are very cheap to code."),
         ],

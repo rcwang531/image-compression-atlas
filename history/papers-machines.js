@@ -45,8 +45,8 @@ definePapers("machines", {
       papers: [["Gao et al. · Feature Coding in the Era of Large Models: Dataset, Test Conditions, and Benchmark (ICCV 2025)", "https://arxiv.org/abs/2412.04307"]] },
   ],
   story: [
-    "起点是视频：2017 年的 CoViAR 让网络直接读文件里现成的运动和残差，省去重复计算。2020 年的 VCM 把问题说完整：一份压缩数据既给机器用，也能给人看，特征和画面互相帮助。2021 年有了两种推进：Choi 和 Bajić 把 latent 分层，机器只读第一层；Dubois 等人从理论上回答：约定好哪些变化不影响答案后，要让这类任务的预测都不变差，最少需要多少比特。后来大模型分段运行，要传的变成中间特征，2024 年的大模型特征编码为此建立了公共测试。",
-    "It began with video. Files already hold motion and residuals, and in 2017 CoViAR let networks read them directly, avoiding repeated work. In 2020 VCM stated the whole problem: one compressed file should serve machines and still show people the picture, with features and picture helping each other. Two steps followed in 2021. Choi and Bajić split a learned codec's latents into layers so that a machine reads only the first. Dubois and colleagues answered in theory how few bits are needed if no task unaffected by an agreed set of changes may get worse. Then large models began to run in separate parts, and what had to be sent was their inner features; feature coding for large models set up a shared test for this in 2024.",
+    "起点是视频：2016 年已有人用压缩视频里现成的运动矢量识别动作，2017 年的 CoViAR 让网络直接读关键帧、运动和残差，省去重复计算。2020 年的 VCM 把问题说完整：一份压缩数据既给机器用，也能给人看，特征和画面互相帮助。2021 年有了两种推进：Choi 和 Bajić 把 latent 分层，机器只读第一层；Dubois 等人从理论上回答：约定好哪些变化不影响答案后，要让这类任务的预测都不变差，最少需要多少比特。后来大模型分段运行，要传的变成中间特征，2024 年的大模型特征编码为此建立了公共测试。",
+    "It began with video, whose files already hold motion and residuals. In 2016 motion vectors from compressed video were already used to recognise actions, and in 2017 CoViAR let networks read key frames, motion and residuals directly, avoiding repeated work. In 2020 VCM stated the whole problem: one compressed file should serve machines and still show people the picture, with features and picture helping each other. Two steps followed in 2021. Choi and Bajić split a learned codec's latents into layers so that a machine reads only the first. Dubois and colleagues answered in theory how few bits are needed if no task unaffected by an agreed set of changes may get worse. Then large models began to run in separate parts, and what had to be sent was their inner features; feature coding for large models set up a shared test for this in 2024.",
   ],
   refs: [
     { of: "vcm-2020", role: "before", authors: "Duan, Chandrasekhar, Chen, et al.", year: 2016, title: "Overview of the MPEG-CDVS Standard", venue: "IEEE Transactions on Image Processing",
@@ -82,7 +82,7 @@ definePapers("machines", {
     { of: "invariant-2021", role: "before", authors: "Tishby, Pereira, Bialek", year: 2000, title: "The information bottleneck method", venue: "arXiv",
       url: "https://arxiv.org/abs/physics/0004057",
       note: ["提出为数据找一个短编码，同时尽量保留它关于另一个变量的信息；Dubois 等人把它看作单个任务的情况。", "Seeks a short code for data that keeps as much information as possible about another variable; Dubois and colleagues treat it as the single-task case."] },
-    { of: "invariant-2021", role: "before", authors: "Radford, Kim, Hallacy, et al.", year: 2021, title: "Learning Transferable Visual Models From Natural Language Supervision (CLIP)", venue: "arXiv",
+    { of: "invariant-2021", role: "before", authors: "Radford, Kim, Hallacy, et al.", year: 2021, title: "Learning Transferable Visual Models From Natural Language Supervision (CLIP)", venue: "ICML 2021",
       url: "https://arxiv.org/abs/2103.00020",
       note: ["用 4 亿对图片和文字训练通用图像特征，Dubois 等人直接在它的输出上加压缩层。", "Learns general image features from 400 million image–text pairs; Dubois and colleagues add their compression layer to its output."] },
     { of: "invariant-2021", role: "beside", authors: "Singh, Abu-El-Haija, Johnston, et al.", year: 2020, title: "End-to-end Learning of Compressible Features", venue: "IEEE ICIP 2020",
@@ -90,7 +90,7 @@ definePapers("machines", {
       note: ["训练特征时同时优化任务和可压缩性，报告特征的可压缩程度提高约一个数量级。", "Trains features for the task and for compressibility together, and reports features about ten times more compressible."] },
     { of: "invariant-2021", role: "after", authors: "Vinge, Wittmann, Schneider, et al.", year: 2025, title: "NeuCo-Bench: A Novel Benchmark Framework for Neural Embeddings in Earth Observation", venue: "arXiv 2025; CVPR Workshops 2026",
       url: "https://arxiv.org/abs/2510.17914",
-      note: ["用一组事先不公开的任务，评测遥感数据压成固定长度特征后还剩多少用处。", "Uses tasks hidden in advance to test how useful Earth-observation data remain after being compressed to fixed-size features."] },
+      note: ["评测遥感数据压成固定长度特征后还剩多少用处；公开挑战赛中，参赛者事先不知道会考哪些任务。", "Tests how useful Earth-observation data remain after being compressed to fixed-size features; in its public challenge, entrants were not told which tasks would be used."] },
     { of: "invariant-2021", role: "after", authors: "Furutanpey, Bunte", year: 2026, title: "On Task Scope and Information Retention in Source Coding", venue: "arXiv (preprint, not peer reviewed)",
       url: "https://arxiv.org/abs/2609.37575",
       note: ["预印本，尚未同行评审。主张能丢多少信息取决于要支持哪些任务，不取决于接收者是人还是机器。", "Preprint, not peer reviewed. Argues that what may be dropped depends on the tasks to be supported, not on whether the receiver is a person or a machine."] },

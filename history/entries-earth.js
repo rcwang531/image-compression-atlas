@@ -101,8 +101,8 @@ defineEntry("onboard-cnn-2019", {
     "Costs the authors state: the error limit doubles, and a separate network is trained for each compression method and quality level, ideally on images from the same sensor (networks trained on AVIRIS still helped on one AIRS scene without retraining). Right after launch there are no training data, so a few scenes must first be sent losslessly. Restoring one 512×680×224 scene takes 64 seconds on a GTX 1080 Ti. Our reading: when a task cares about the largest error at any pixel rather than the average, leaving the network out gives the tighter guarantee.",
   ],
   legacy: () => [
-    `同一团队后来把网络搬到星上：LineRWKV（2024）一行一行地预测像素，再编码猜错的部分；据其摘要，这是第一个在无损和近无损压缩上都超过 CCSDS 123 的深度学习方法。标准本身也在继续使用：Landsat Next 任务选了 <a class="text-link" href="#method/ccsds-123">CCSDS 123</a> 的第二版，用来把压缩误差控制在仪器噪声以内。`,
-    `The same group later moved the network on board. LineRWKV (2024) predicts pixels line by line and codes the misses; its abstract calls it the first deep-learning method to beat CCSDS 123 at both lossless and near-lossless compression. The standard itself is still in use: the Landsat Next mission chose issue 2 of <a class="text-link" href="#method/ccsds-123">CCSDS 123</a> to keep compression error within the instrument's noise.`,
+    `同一团队后来把网络搬到星上：LineRWKV（2024）一行一行地预测像素，再编码猜错的部分；据其摘要，这是第一个在无损和近无损压缩上都超过 CCSDS 123 的深度学习方法。标准本身也在继续使用：Landsat Next 任务选了 <a class="text-link" href="#method/ccsds-123">CCSDS 123</a> 的第二版，用来把压缩误差控制在仪器噪声以内；2026 年该任务改组为 Landsat 10，是否沿用还没有核实到。`,
+    `The same group later moved the network on board. LineRWKV (2024) predicts pixels line by line and codes the misses; its abstract calls it the first deep-learning method to beat CCSDS 123 at both lossless and near-lossless compression. The standard itself is still in use: the Landsat Next mission chose issue 2 of <a class="text-link" href="#method/ccsds-123">CCSDS 123</a> to keep compression error within the instrument's noise. In 2026 that mission was reorganized as Landsat 10, and we have not confirmed that it keeps the choice.`,
   ],
   modules: ["prediction", "nearlossless", "satellite"],
 });

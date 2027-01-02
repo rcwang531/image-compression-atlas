@@ -36,8 +36,8 @@ defineEntry("rice", {
   short: ["Rice / CCSDS 121", "Rice / CCSDS 121"],
   parentNotes: {
     huffman: [
-      "和 Huffman 码一样是前缀码：没有一个码字是另一个的开头，所以不用分隔符也能读回。但它不按统计好的频率造树，而是从几种现成的码里挑；对每个样本 1.5 比特以上的数据，它的效果和 Huffman 码相当。",
-      "Like Huffman's, its codes are prefix codes: no codeword begins another, so they read back without separators. But instead of building a tree from counted frequencies, it picks among ready-made codes, and for data above 1.5 bits per sample it does as well as Huffman coding.",
+      "和 Huffman 码一样是前缀码：没有一个码字是另一个的开头，所以不用分隔符也能读回。但它不按统计好的频率造树，而是从几种现成的码里挑；对服从拉普拉斯分布（尖峰两侧按指数下降，预测残差大致如此）、每个样本 1.5 比特以上的数据，它的效果和 Huffman 码相当。",
+      "Like Huffman's, its codes are prefix codes: no codeword begins another, so they read back without separators. But instead of building a tree from counted frequencies, it picks among ready-made codes, and for data above 1.5 bits per sample that follow a Laplacian distribution (a sharp peak with exponential falloff, roughly what prediction residuals look like) it does as well as Huffman coding.",
     ],
   },
   hook: [
@@ -49,8 +49,8 @@ defineEntry("rice", {
     "In the 1970s, deep-space probes had to compress data on board with very small computers. Huffman coding needs a code table built from counted frequencies, but the statistics change from one part of an image or instrument to the next: a table would have to be computed on board and sent, or fixed in advance and often be wrong. What was needed was a code that adapts at once and costs almost no arithmetic.",
   ],
   idea: () => [
-    `JPL 的 Robert Rice 把两个简单的部分组合起来。先用前一个值预测下一个，只留差值，并把正负号折成非负数 m（0, −1, 1, −2, … → 0, 1, 2, 3, …），于是小的 m 最常见。再用只有一个参数 k 的码写出 m：低 k 位以上的部分写成那么多个 0 再加一个 1，低 k 位原样写出。k 适合大小在 2<sup>k</sup> 左右的数。<b>自适应就是“挑”</b>：每 8 或 16 个值为一组，编码器把每个 k 都试一遍，留下最短的，用几个比特说明选了哪个，所以没有任何东西需要事先学习或传送。另有几种选项：整组都是 0 时只用一个短码，数值很小时两两合并编码，压不动时原样发送。这种码是 Golomb 1966 年提出的码在参数取 2 的幂时的特例，所以拆分只是一次移位。这就是 ${term("golomb-rice", "Golomb–Rice 码")}。`,
-    `Robert Rice at JPL combined two simple parts. First, predict each value from the one before and keep only the difference, folded into a non-negative number m (0, −1, 1, −2, … → 0, 1, 2, 3, …), so that small m are the most common. Then write m with a code that has a single setting, k: the part above the lowest k bits is written as that many zeros followed by a 1, and the lowest k bits are written as they are. A given k suits values around 2<sup>k</sup>. <b>The adapting is just choosing</b>: for each block of 8 or 16 values the coder tries every k, keeps the shortest, and spends a few bits saying which, so nothing has to be learned or sent in advance. Extra options send a block of all zeros as one short code, code very small values in pairs, and send incompressible blocks as they are. These are the power-of-two case of codes Golomb described in 1966, which makes the split a simple bit shift; together they are called ${term("golomb-rice", "Golomb–Rice codes")}.`,
+    `JPL 的 Robert Rice 把两个简单的部分组合起来。先用前一个值预测下一个，只留差值，并把正负号折成非负数 m（0, −1, 1, −2, … → 0, 1, 2, 3, …），于是小的 m 最常见。再用只有一个参数 k 的码写出 m：低 k 位以上的部分写成那么多个 0 再加一个 1，低 k 位原样写出。k 适合大小在 2<sup>k</sup> 左右的数。<b>自适应就是“挑”</b>：每 8 或 16 个值为一组，编码器把每个 k 都试一遍，留下最短的，用几个比特说明选了哪个，所以没有任何东西需要事先学习或传送。CCSDS 标准里另有几种选项：整组都是 0 时只用一个短码，数值很小时两两合并编码，压不动时原样发送。这种码是 Golomb 1966 年提出的码在参数取 2 的幂时的特例，所以拆分只是一次移位。这就是 ${term("golomb-rice", "Golomb–Rice 码")}。`,
+    `Robert Rice at JPL combined two simple parts. First, predict each value from the one before and keep only the difference, folded into a non-negative number m (0, −1, 1, −2, … → 0, 1, 2, 3, …), so that small m are the most common. Then write m with a code that has a single setting, k: the part above the lowest k bits is written as that many zeros followed by a 1, and the lowest k bits are written as they are. A given k suits values around 2<sup>k</sup>. <b>The adapting is just choosing</b>: for each block of 8 or 16 values the coder tries every k, keeps the shortest, and spends a few bits saying which, so nothing has to be learned or sent in advance. The CCSDS standard has extra options that send a block of all zeros as one short code, code very small values in pairs, and send incompressible blocks as they are. These are the power-of-two case of codes Golomb described in 1966, which makes the split a simple bit shift; together they are called ${term("golomb-rice", "Golomb–Rice codes")}.`,
   ],
   figure: () => {
     const { riceWord } = spaceFig;
@@ -80,8 +80,8 @@ defineEntry("rice", {
     ["逐个写出数值：m 右移 k 位后写成那么多个 0 再加一个 1，然后原样写低 k 位。", "Write each value: m shifted right by k as that many zeros followed by a 1, then the low k bits as they are."],
   ],
   tradeoff: [
-    "这种码默认每大一点的数，出现的可能大约减半。预测残差正好大致如此，其他形状的分布就不太合适。k 只能一组一组地变。而且它是无损的，能压多少受数据里噪声的限制：Landsat 的图像只压到约 1.5:1。",
-    "The codes assume that each larger value is roughly half as likely as the one before. Prediction residuals behave roughly like that, but other shapes fit poorly. k can change only from block to block. And as a lossless method it is limited by the noise in the data: Landsat's images shrink only about 1.5:1.",
+    "参数为 k 的码默认数值每增大 2<sup>k</sup>，出现的可能大约减半。预测残差正好大致如此，其他形状的分布就不太合适。k 只能一组一组地变。而且它是无损的，能压多少受数据里噪声的限制：Landsat 的图像只压到约 1.5:1。",
+    "A code with setting k assumes that values become about half as likely each time they grow by 2<sup>k</sup>. Prediction residuals behave roughly like that, but other shapes fit poorly. k can change only from block to block. And as a lossless method it is limited by the noise in the data: Landsat's images shrink only about 1.5:1.",
   ],
   legacy: [
     "CCSDS 在 1997 年把它定为无损压缩标准 121.0-B-1（2012 年出第二版）。Landsat 8 和 9 在星上用它压缩主相机的数据；libaec 等开源库也实现了它。同一批 JPL 工作里还做了一个更简单的压缩器，准备用于旅行者 2 号飞掠天王星。参数自适应的 Golomb–Rice 码后来也是 JPEG-LS 和 CCSDS 123 的核心。",
@@ -95,12 +95,12 @@ defineEntry("icer", {
   short: ["ICER", "ICER"],
   parentNotes: {
     ezw: [
-      "和 EZW 一样，按位平面从最重要的位发起，所以文件在哪里截断都能用，而且截在哪里都是这个大小下最好的图。",
-      "Like EZW, it sends wavelet coefficients bit-plane by bit-plane, most significant first, so the file can be cut anywhere and is always the best picture for its size.",
+      "和 EZW 一样，按位平面从最重要的位发起，所以文件在哪里截断，都能得到一张完整、可用的图。",
+      "Like EZW, it sends wavelet coefficients bit-plane by bit-plane, most significant first, so the file can be cut anywhere and still give a complete, usable picture.",
     ],
     lifting: [
-      "它只用整数运算，并且能做无损压缩，这需要一种能精确撤销的整数小波，正是整数 lifting 提供的。",
-      "It uses only whole-number arithmetic and can also be lossless, which needs a wavelet that undoes exactly on integers: what integer lifting provides.",
+      "它只用整数运算，并且能做无损压缩，这需要能精确撤销的整数小波。ICER 的论文指出，它的小波也可以用 lifting 的步骤来算。",
+      "It uses only whole-number arithmetic and can also be lossless, which needs a wavelet that undoes exactly on integers. The ICER paper notes that its wavelets can also be computed with lifting steps.",
     ],
   },
   hook: [
@@ -112,8 +112,8 @@ defineEntry("icer", {
     "A Mars rover sends its pictures over a slow link, and some data can be lost on the way; in an ordinary compressed file, one lost piece can make everything after it unreadable. The on-board computer is a modest 32-bit processor. And the team wants a rough version first, deciding later how much more each picture deserves.",
   ],
   idea: () => [
-    `JPL 的 Kiely 和 Klimesh 用三个想法组成了 ICER。只用整数运算的${term("wavelet", "小波变换")}，把图拆成一张模糊的小图加上几层细节。然后按位平面发送这些数，最重要的位先发；每一位都用${term("context-model", "上下文模型")}根据已经发出的位来猜，再压缩，所以文件在任何长度停下，都是这个大小下最好的图。最后，把变换后的图分成若干矩形，叫作“段”，每段单独压缩：一段丢了，只影响它那一块区域。`,
-    `Kiely and Klimesh at JPL built ICER from three ideas. A ${term("wavelet", "wavelet transform")} done with whole numbers only splits the picture into a small blurry copy plus layers of detail. The numbers are then sent bit-plane by bit-plane, the most significant bits first, and each bit is compressed with a ${term("context-model", "context model")} that guesses it from the bits already sent, so the file can stop at any length and still be the best picture for its size. Finally, the transformed picture is divided into rectangles called segments, each compressed on its own: if one segment is lost, only its region suffers.`,
+    `JPL 的 Kiely 和 Klimesh 用三个想法组成了 ICER。只用整数运算的${term("wavelet", "小波变换")}，把图拆成一张模糊的小图加上几层细节。然后按位平面发送这些数，最重要的位先发；每一位都用${term("context-model", "上下文模型")}根据已经发出的位来猜，再压缩，所以文件在任何长度停下，都能得到一张完整、可用的图。最后，把变换后的图分成若干矩形，叫作“段”，每段单独压缩：一段丢了，只影响它那一块区域。`,
+    `Kiely and Klimesh at JPL built ICER from three ideas. A ${term("wavelet", "wavelet transform")} done with whole numbers only splits the picture into a small blurry copy plus layers of detail. The numbers are then sent bit-plane by bit-plane, the most significant bits first, and each bit is compressed with a ${term("context-model", "context model")} that guesses it from the bits already sent, so the file can stop at any length and still give a complete, usable picture. Finally, the transformed picture is divided into rectangles called segments, each compressed on its own: if one segment is lost, only its region suffers.`,
   ],
   figure: () => {
     const segs = [[0, 0, 80, 60], [80, 0, 80, 60], [0, 60, 54, 100], [54, 60, 53, 100], [107, 60, 53, 100]];
@@ -132,8 +132,8 @@ defineEntry("icer", {
       L("ICER：独立的段和按位平面发送", "ICER: independent segments, sent bit plane by bit plane"));
   },
   caption: [
-    "左：变换后的图被分成几段，各自压缩，丢失的一段（虚线）不会连累别的段。右：每段先发最重要的位平面，所以在任何地方停下，得到的都是这个大小下最好的图。",
-    "Left: the transformed picture is split into segments compressed separately, so a lost one (dashed) does not drag the others down. Right: each segment sends its most important bit planes first, so stopping anywhere still gives the best picture for that size.",
+    "左：变换后的图被分成几段，各自压缩，丢失的一段（虚线）不会连累别的段。右：每段先发最重要的位平面，所以在任何地方停下，得到的都是一张完整、可用的图。",
+    "Left: the transformed picture is split into segments compressed separately, so a lost one (dashed) does not drag the others down. Right: each segment sends its most important bit planes first, so stopping anywhere still gives a complete, usable picture.",
   ],
   how: [
     ["用只含整数运算的小波，把图拆成模糊的小图和几层细节。", "Split the picture into a small blurry copy and layers of detail with an integer-only wavelet."],
@@ -146,8 +146,8 @@ defineEntry("icer", {
     "It takes more computation than simple prediction: when the rovers needed lossless images they used LOCO instead, which was several times faster at similar compression. Each segment starts its statistics afresh, which can cost a little compression. It handles one gray-scale image at a time; images with many bands needed a 3-D version, ICER-3D.",
   ],
   legacy: [
-    "勇气号和机遇号火星车用 ICER 压缩了大多数图像，其中包括 6075 张缩略图，平均约 1.27 比特/像素。好奇号的导航相机也支持 ICER。2006 年的 ICER-3D 把这个思路用到高光谱图像上。",
-    "The Spirit and Opportunity rovers compressed most of their images with ICER, including 6,075 thumbnails at about 1.27 bits per pixel. Curiosity supports ICER for its navigation cameras. ICER-3D (2006) carried the idea to hyperspectral images.",
+    "勇气号和机遇号火星车用 ICER 压缩了大多数图像。到 2004 年 2 月 7 日，也就是任务最初几周，已包括 6075 张缩略图，平均约 1.27 比特/像素。好奇号的导航相机也支持 ICER。2006 年的 ICER-3D 把这个思路用到高光谱图像上。",
+    "The Spirit and Opportunity rovers compressed most of their images with ICER. By 7 February 2004, in the first weeks of the mission, that included 6,075 thumbnails at about 1.27 bits per pixel. Curiosity supports ICER for its navigation cameras. ICER-3D (2006) carried the idea to hyperspectral images.",
   ],
   modules: ["wavelet", "context", "satellite"],
 });
@@ -173,8 +173,8 @@ defineEntry("ccsds-123", {
     `A ${term("hyperspectral")} camera records each spot on the ground in hundreds of narrow color bands, so it produces far more data than an ordinary camera. Neighboring bands look almost the same, but image coders such as JPEG-LS or the wavelet standard CCSDS 122 treat each band as a separate picture and waste that similarity. And the on-board compressor still has to be simple enough for space hardware.`,
   ],
   idea: () => [
-    `这个标准来自 JPL 的 Fast Lossless 压缩器。每个值分两部分来预测：同一波段里已经编码的邻居的局部平均，以及前几个波段在同一位置的值，用一组权重组合起来。每编码一个值，就把权重朝猜得更准的方向调一点，所以预测器边编码边学习这张图；解码器做完全相同的调整，不需要额外传送任何东西。猜错的部分用 k 逐个调整的 Golomb–Rice 码写出，也可以用 CCSDS 121 的分组编码器。2019 年的第二版加入了误差上限：猜错的部分可以取整，编码器用解码器将会看到的取整后的值来预测（闭环），所以任何一个值都不会偏离超过设定的上限。在 NASA AVIRIS 仪器的测试图像上，Fast Lossless 平均每个样本 2.81 比特，JPEG-LS 是 4.73 比特。`,
-    `The standard grew out of JPL's Fast Lossless compressor. Each value is predicted from two parts: a local average of the already-coded neighbors in the same band, and the values at the same spot in a few earlier bands, combined with a set of weights. After each value the weights are nudged toward a better guess, so the predictor learns the image as it goes; the decoder makes exactly the same updates, so nothing extra has to be sent. The misses are written with Golomb–Rice codes whose k adapts value by value, or with the CCSDS 121 block coder. The second issue, in 2019, added an error limit: misses may be rounded, with the encoder predicting from the rounded values the decoder will see (a closed loop), so no value strays further than the chosen limit. On test images from NASA's AVIRIS instrument, Fast Lossless averaged 2.81 bits per sample, against 4.73 for JPEG-LS.`,
+    `这个标准来自 JPL 的 Fast Lossless 压缩器。每个值分两部分来预测：同一波段里已经编码的邻居的局部平均，以及前几个波段在同一位置的值比各自波段的局部平均高多少或低多少。后一部分用一组权重组合起来，修正前一部分。每编码一个值，就把权重朝猜得更准的方向调一点，所以预测器边编码边学习这张图；解码器做完全相同的调整，不需要额外传送任何东西。猜错的部分用 k 逐个调整的 Golomb–Rice 码写出，也可以用 CCSDS 121 的分组编码器。2019 年的第二版加入了误差上限：猜错的部分可以取整，编码器用解码器将会看到的取整后的值来预测（闭环），所以任何一个值都不会偏离超过设定的上限。在 NASA AVIRIS 仪器的测试图像上，Fast Lossless 平均每个样本 2.81 比特，JPEG-LS 是 4.73 比特。`,
+    `The standard grew out of JPL's Fast Lossless compressor. Each value is predicted from two parts: a local average of the already-coded neighbors in the same band, and how far the values at the same spot in a few earlier bands sit above or below the local averages of their own bands. A set of weights combines the second part into a correction to the first. After each value the weights are nudged toward a better guess, so the predictor learns the image as it goes; the decoder makes exactly the same updates, so nothing extra has to be sent. The misses are written with Golomb–Rice codes whose k adapts value by value, or with the CCSDS 121 block coder. The second issue, in 2019, added an error limit: misses may be rounded, with the encoder predicting from the rounded values the decoder will see (a closed loop), so no value strays further than the chosen limit. On test images from NASA's AVIRIS instrument, Fast Lossless averaged 2.81 bits per sample, against 4.73 for JPEG-LS.`,
   ],
   figure: () => {
     const s = 22, n = 5;
@@ -206,17 +206,17 @@ defineEntry("ccsds-123", {
   ],
   how: [
     ["按顺序处理每个值；只用已经编码的邻居和前几个波段。", "Go through the values in order, using only neighbors already coded and earlier bands."],
-    ["把同一波段的局部平均和前几个波段的值，按当前权重组合成预测。", "Combine the local average in the band and the values from earlier bands, using the current weights, into a guess."],
+    ["把前几个波段的值与各自局部平均的差，按当前权重加起来，用它修正同一波段的局部平均，得到预测。", "Weight how far each earlier band's value sits from its own local average, add these up, and use the sum to correct the local average in this band: that is the guess."],
     ["写出猜错的部分（Golomb–Rice 码，k 随时调整）；若设了误差上限，先取整。", "Write the miss (Golomb–Rice codes with an adapting k); with an error limit, round it first."],
     ["按这次的误差把权重调一点，解码器做同样的事。", "Nudge the weights by this miss; the decoder does the same."],
   ],
   tradeoff: [
-    "只有在有很多相似波段时才划算。它必须一个值接一个值地处理，因为每次预测都要用上一个值更新后的权重，这限制了硬件能并行多少；即便如此，航天级芯片上的实现每秒也能处理几亿个值。设了误差上限后，结果就不再精确。",
-    "It only pays off when there are many similar bands. It must work one value after another, because each guess needs the weights updated by the value before, which limits how much hardware can do in parallel; even so, designs for space-grade chips handle a few hundred million values per second. With an error limit the result is no longer exact.",
+    "只有在有很多相似波段时才划算。同一波段里必须一个值接一个值地处理，因为每次预测都要用上一个值更新后的权重。每个波段有自己的权重，所以硬件可以在波段之间交错处理，或把图切开并行；航天级芯片上的实现每秒也能处理几亿个值。设了误差上限后，结果就不再精确。",
+    "It only pays off when there are many similar bands. Within a band it must work one value after another, because each guess needs the weights updated by the value before. Each band has its own weights, though, so hardware can interleave bands or split the image and work in parallel; designs for space-grade chips handle a few hundred million values per second. With an error limit the result is no longer exact.",
   ],
   legacy: [
-    "两个版本都有现成的航天级可编程芯片（FPGA）实现。2019 年的近无损版本正被考虑用于 Landsat 的下一代卫星，因为那时的数据量用无损压缩已经发不完。",
-    "Both issues have ready-made implementations for space-grade programmable chips (FPGAs). The 2019 near-lossless issue is being considered for Landsat Next, whose data would no longer fit at lossless rates.",
+    "两个版本都有现成的航天级可编程芯片（FPGA）实现。2019 年的近无损版本被选入 Landsat Next 的设计，因为那时的数据量用无损压缩已经发不完；2026 年该任务改组为 Landsat 10，是否沿用还没有核实到。",
+    "Both issues have ready-made implementations for space-grade programmable chips (FPGAs). The 2019 near-lossless issue was chosen for the design of Landsat Next, whose data would no longer fit at lossless rates. In 2026 that mission was reorganized as Landsat 10, and we have not confirmed that it keeps the choice.",
   ],
   deep: [ccsdsSection],
   modules: ["prediction", "context", "nearlossless", "satellite"],

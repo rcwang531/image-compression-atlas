@@ -33,12 +33,12 @@ defineEntry("dct", {
     "Describe 8 pixels with 8 fixed cosine patterns: a smooth stretch needs only the first few weights.",
   ],
   problem: () => [
-    `1970 年代初，人们已经知道一个好办法：不直接存 8 个像素值，而是存“这一行里每种标准图样各有多少”。图样选得好，平滑的一行只用得上其中几个，其余的数接近 0。问题是选哪组图样。理论上最好的一组叫 KLT（Karhunen–Loève 变换），要从每张图自己的统计规律里算出来：每张图一组，这组图样本身得存进文件，而且算起来很慢。对所有图都一样的固定图样便宜，但效果差：Walsh–Hadamard 用只有 +1 和 −1 的方波，拼不好平滑的明暗过渡；傅里叶变换（把信号写成一串正弦、余弦波之和）把这一行当成首尾相接、无限重复，于是最后一个像素跳回第一个像素的落差，看起来像一条锐利的边，白白耗掉很多描述细节的图样。`,
-    `By the early 1970s people knew a useful trick: instead of storing 8 pixel values, store how much of each of 8 standard patterns the row contains. With well-chosen patterns, a smooth row needs only a few of them and the other numbers are near 0. The question was which patterns. The best set in theory, the KLT (Karhunen–Loève transform), is worked out from each image's own statistics: every image gets its own set, that set has to be stored in the file, and computing it is slow. Fixed sets that are the same for every image were cheap but worse. Walsh–Hadamard uses square waves made only of +1 and −1, which fit smooth shading poorly. The Fourier transform (which writes a signal as a sum of sine and cosine waves) treats the row as if it repeated forever, so the jump from the last pixel back to the first looks like a sharp edge and wastes many fine-detail patterns on it.`,
+    `1970 年代初，人们已经知道一个好办法：不直接存 8 个像素值，而是存“这一行里每种标准图样各有多少”。图样选得好，平滑的一行只用得上其中几个，其余的数接近 0。问题是选哪组图样。理论上最好的一组叫 KLT（Karhunen–Loève 变换），要从数据自己的统计规律里算出来：数据变了，图样就得跟着变，还得告诉解码器，而且没有通用的快速算法。对所有图都一样的固定图样便宜，但效果差：Walsh–Hadamard 用只有 +1 和 −1 的方波，拼不好平滑的明暗过渡；傅里叶变换（把信号写成一串正弦、余弦波之和）把这一行当成首尾相接、无限重复，于是最后一个像素跳回第一个像素的落差，看起来像一条锐利的边，白白耗掉很多描述细节的图样。`,
+    `By the early 1970s people knew a useful trick: instead of storing 8 pixel values, store how much of each of 8 standard patterns the row contains. With well-chosen patterns, a smooth row needs only a few of them and the other numbers are near 0. The question was which patterns. The best set in theory, the KLT (Karhunen–Loève transform), is worked out from the statistics of the data: when the data change, the patterns change and the decoder has to be told, and there is no general fast algorithm for it. Fixed sets that are the same for every image were cheap but worse. Walsh–Hadamard uses square waves made only of +1 and −1, which fit smooth shading poorly. The Fourier transform (which writes a signal as a sum of sine and cosine waves) treats the row as if it repeated forever, so the jump from the last pixel back to the first looks like a sharp edge and wastes many fine-detail patterns on it.`,
   ],
   idea: () => [
-    `Ahmed、Natarajan 和 Rao 用了一组固定的余弦图样作为${term("basis-function", "基函数")}，即${term("dct")}（离散余弦变换）。在照片这种相邻像素很像的数据上，它把信息集中到少数几个数上的本事（${term("energy-compaction")}）<b>几乎和专门为每张图算出来的 KLT 一样好</b>，却对所有图都相同，不用额外存任何东西，还有快速算法。为什么偏偏是余弦？每个余弦图样在块的两端都是“走平”的，相当于这一行在边缘处照镜子接上自己，首尾没有落差。打个比方：描述一段山脊，不必报 8 个高度，只说“平均多高、整体往哪边斜、中间鼓不鼓”就差不多了，这三句话就是前三个${term("coefficient", "系数")}。`,
-    `Ahmed, Natarajan, and Rao used a fixed set of cosine patterns as the ${term("basis-function", "basis functions")}: the ${term("dct")} (discrete cosine transform). On photos, where neighboring pixels are alike, it gathers the information into a few numbers (${term("energy-compaction")}) <b>almost as well as a KLT computed for that very image</b>, yet it is the same for every image, so nothing extra is stored, and there is a fast way to compute it. Why cosines? Every cosine pattern levels off at both ends of the block, as if the row continued as its own mirror image, so the ends meet without a jump. As an analogy: to describe a ridge you need not list 8 heights; “how high on average, which way it tilts, whether it bulges in the middle” nearly does it. Those three phrases are the first three ${term("coefficient", "coefficients")}.`,
+    `Ahmed、Natarajan 和 Rao 用了一组固定的余弦图样作为${term("basis-function", "基函数")}，即${term("dct")}（离散余弦变换）。他们用一个常见的图像统计模型来比较（相邻像素相关性为 0.9 或 0.95，没有用真实照片）：DCT 把信息集中到少数几个数上的本事（${term("energy-compaction")}）<b>几乎和这个模型的 KLT 一样好</b>，却对所有图都相同，不用额外存任何东西，还能借助快速傅里叶变换来算。论文当时着眼的是模式识别和滤波，后来它才成为压缩的主力。为什么偏偏是余弦？每个余弦图样在块的两端都是“走平”的，相当于这一行在边缘处照镜子接上自己，首尾没有落差。打个比方：描述一段山脊，不必报 8 个高度，只说“平均多高、整体往哪边斜、中间鼓不鼓”就差不多了，这三句话就是前三个${term("coefficient", "系数")}。`,
+    `Ahmed, Natarajan, and Rao used a fixed set of cosine patterns as the ${term("basis-function", "basis functions")}: the ${term("dct")} (discrete cosine transform). They compared transforms on a common statistical model of images (neighboring pixels correlated at 0.9 or 0.95, not real photos): the DCT gathers the information into a few numbers (${term("energy-compaction")}) <b>almost as well as the KLT of that model</b>, yet it is the same for every image, so nothing extra is stored, and it can be computed quickly with the fast Fourier transform. The paper itself was aimed at pattern recognition and filtering; compression became its main use later. Why cosines? Every cosine pattern levels off at both ends of the block, as if the row continued as its own mirror image, so the ends meet without a jump. As an analogy: to describe a ridge you need not list 8 heights; “how high on average, which way it tilts, whether it bulges in the middle” nearly does it. Those three phrases are the first three ${term("coefficient", "coefficients")}.`,
   ],
   figure: () => {
     const { dct1, idct1, rect, fmt } = transformFig;
@@ -146,7 +146,7 @@ defineEntry("jpeg", {
   how: [
     ["（常见的 JFIF 文件里）先把 RGB 换成亮度加两个色差通道，色差通常只存一半分辨率，因为人眼对颜色细节不敏感。", "(In common JFIF files) convert RGB to brightness plus two color-difference channels, and usually store color at half resolution, since the eye is less sharp for color."],
     ["每个通道切成 8×8 块，每个像素减 128，再做二维 DCT。", "Cut each channel into 8×8 blocks, subtract 128 from each pixel, and apply the 2-D DCT."],
-    ["64 个系数各除以量化表里对应的步长并取整。“质量”滑块其实就是把整张表放大或缩小。", "Divide each of the 64 coefficients by its entry in the quantization table and round. The “quality” slider simply scales this whole table."],
+    ["64 个系数各除以量化表里对应的步长并取整。常见软件里的“质量”滑块，其实就是把整张表放大或缩小（标准本身没有规定这个滑块）。", "Divide each of the 64 coefficients by its entry in the quantization table and round. The “quality” slider in common software simply scales this whole table (the standard itself defines no such slider)."],
     ["按之字形顺序读系数：DC 写成与上一块 DC 的差，其余写成（几个 0，下一个值），最后加 EOB，全部用 Huffman 码写出。", "Read the coefficients in zigzag order: DC as the difference from the previous block's DC, the rest as (zero run, value) pairs ending with EOB, all written with Huffman codes."],
     ["解码器反过来：解出整数，乘回步长，做逆 DCT，加回 128。", "The decoder reverses this: decode the integers, multiply by the steps, invert the DCT, and add 128."],
   ],
@@ -155,8 +155,8 @@ defineEntry("jpeg", {
     "Each 8×8 block is quantized on its own, so at strong compression block borders show (blocking), and sharp edges get “mosquito” ringing; text and line art look bad. Huffman codes with largely fixed tables waste bits compared with adaptive arithmetic coding. The baseline supports only 8 bits and no transparency. The standard's lossless mode is a separate, simple predictive coder that performs modestly and is rarely used. Every re-save loses quality again.",
   ],
   legacy: [
-    "三十多年后 JPEG 仍是用得最多的图像格式。“变换 → 量化 → 熵编码”这套骨架被视频标准（MPEG、H.26x）沿用，学习型编码器（如 Hyperprior）也保留了同样的结构，只是把每一步换成神经网络。它的弱点则催生了后来者：JPEG 2000 用小波去掉方块，JPEG XR 用可逆整数变换加重叠滤波，JPEG XL 甚至能把现有 JPEG 文件无损地重新压缩得更小。它的预测式无损模式也是 CALIC 和 JPEG-LS 改进的起点。",
-    "More than thirty years later JPEG is still the most used image format. Its “transform → quantize → entropy code” skeleton was carried into video standards (MPEG, H.26x), and learned codecs such as the hyperprior model keep the same structure with each step replaced by a neural network. Its weaknesses drove successors: JPEG 2000 removed blocks with wavelets, JPEG XR used a reversible integer transform with overlap filtering, and JPEG XL can even recompress existing JPEG files losslessly into smaller ones. Its predictive lossless mode was the starting point that CALIC and JPEG-LS improved on.",
+    "三十多年后 JPEG 仍是用得最广的图像格式之一。“变换 → 量化 → 熵编码”这套骨架被视频标准（MPEG、H.26x）沿用，学习型编码器（如 Hyperprior）也保留了同样的结构，只是把变换和概率模型换成神经网络。它的弱点则催生了后来者：JPEG 2000 用小波去掉方块，JPEG XR 用可逆整数变换加重叠滤波，JPEG XL 甚至能把现有 JPEG 文件无损地重新压缩得更小。它的预测式无损模式则被后来的 CALIC 和 JPEG-LS 超过。",
+    "More than thirty years later JPEG is still one of the most widely used image formats. Its “transform → quantize → entropy code” skeleton was carried into video standards (MPEG, H.26x), and learned codecs such as the hyperprior model keep the same structure, with neural networks as the transform and the probability model. Its weaknesses drove successors: JPEG 2000 removed blocks with wavelets, JPEG XR used a reversible integer transform with overlap filtering, and JPEG XL can even recompress existing JPEG files losslessly into smaller ones. Its predictive lossless mode was later surpassed by CALIC and JPEG-LS.",
   ],
   modules: ["dct", "quantization", "huffman", "arithmetic", "pipeline"],
 });
@@ -216,12 +216,12 @@ defineEntry("bindct", {
     ["解码器按相反顺序执行每一步，加减互换。", "The decoder runs every step in reverse order with additions and subtractions swapped."],
   ],
   tradeoff: [
-    "它只是近似：系数和真正的 DCT 略有出入，能量集中稍差一点，精度和加法次数需要权衡。它的输出缩放和标准 DCT 不同，和普通 IDCT 解码器混用时会有小误差。它仍然是分块变换，压得狠时方块边界照样会出现。无损时每个系数的每一位都要保留，所以压缩率不会很高，变换只是让有损和无损能共用一套流程。",
-    "It is an approximation: its coefficients differ slightly from the true DCT, energy compaction is a little lower, and accuracy is traded against the number of additions. Its output scaling differs from the standard DCT, so pairing it with an ordinary IDCT decoder causes small mismatches. It is still a block transform, so block borders still appear at strong compression. In lossless mode every bit of every coefficient must be kept, so ratios stay modest; what the transform buys is one shared pipeline for lossy and lossless.",
+    "它只是近似：系数和真正的 DCT 略有出入，能量集中稍差一点，精度和加法次数需要权衡。正因为系数只是近似，和普通 IDCT 解码器混用时会有小误差。它仍然是分块变换，压得狠时方块边界照样会出现。无损时每个系数的每一位都要保留，所以压缩率不会很高：在 Liang 和 Tran 2001 年的测试里，总体不如 LOCO-I 和 CALIC。它换来的是有损和无损能共用一套流程。",
+    "It is an approximation: its coefficients differ slightly from the true DCT, energy compaction is a little lower, and accuracy is traded against the number of additions. Because the coefficients are approximate, pairing it with an ordinary IDCT decoder causes small mismatches. It is still a block transform, so block borders still appear at strong compression. In lossless mode every bit of every coefficient must be kept, so ratios stay modest: in Liang and Tran's 2001 tests it was behind LOCO-I and CALIC overall. What the transform buys is one shared pipeline for lossy and lossless.",
   ],
   legacy: [
-    "“只用加法和移位、整数进整数出”的 DCT 近似后来成为常态，H.264、HEVC 等视频标准都用整数变换（虽然是各自单独设计的）。Tran 团队随后又用同样的 lifting 思路做出带前置、后置滤波的重叠变换（Tran、Liang、Tu，2003），这条路线直接进入了微软的 HD Photo，也就是后来的 JPEG XR。",
-    "DCT approximations that use only adds and shifts and map integers to integers became the norm; video standards such as H.264 and HEVC use integer transforms (designed separately). Tran's group then used the same lifting approach to build lapped transforms with pre- and post-filters (Tran, Liang, and Tu, 2003), a line of work that went straight into Microsoft's HD Photo, later standardized as JPEG XR.",
+    "用整数近似 DCT 后来成为视频标准的常态，不过都是各自单独设计的：H.264 的核心变换只用加法和移位，HEVC 的则要用整数乘法。Tran 团队随后又做出带前置、后置滤波的重叠变换（Tran、Liang、Tu，2003），其中也有用 lifting 的可逆整数版本。作者之一 Tu 后来在微软参与了 HD Photo，也就是后来的 JPEG XR；它同样把 lifting 整数变换和跨块滤波合在一起。",
+    "Integer approximations of the DCT became the norm in video standards, though each was designed separately: H.264's core transform needs only adds and shifts, while HEVC's uses integer multiplications. Tran's group then built lapped transforms with pre- and post-filters (Tran, Liang, and Tu, 2003), including reversible integer versions made with lifting. One of the authors, Tu, later worked at Microsoft on HD Photo, which became JPEG XR and likewise combines a lifting-based integer transform with filtering across blocks.",
   ],
   modules: ["dct", "wavelet", "quantization"],
 });
@@ -229,7 +229,7 @@ defineEntry("bindct", {
 defineEntry("jpeg-xr", {
   short: ["JPEG XR", "JPEG XR"],
   parentNotes: {
-    bindct: ["核心变换同样是由 lifting 步骤搭成、只用整数加法和移位的可逆 DCT 近似；跨块的重叠滤波也来自同一团队的“时域重叠变换”。", "Its core transform is likewise a reversible DCT approximation built from lifting steps with only integer adds and shifts; its cross-block overlap filter comes from the same group's time-domain lapped transform."],
+    bindct: ["核心变换同样是由 lifting 步骤搭成、只用整数运算的可逆变换，形状接近 DCT。两者的联系是我们的理解：binDCT 团队 2003 年的重叠变换论文作者之一 Tu，也是 HD Photo 论文的作者；而 JPEG XR 的介绍文章列为背景的，是 Malvar 的重叠变换。", "Its core transform is likewise reversible, close to a DCT, and built from lifting steps with integer arithmetic only. The link is our reading: Tu, a co-author of the binDCT group's 2003 paper on lapped transforms, also co-wrote the HD Photo paper, while the overview of JPEG XR lists Malvar's lapped transforms as its background."],
     jpeg: ["保留 JPEG 的骨架：分块变换、量化、系数扫描和变长码；目标是修掉 JPEG 的几个短板：方块效应、只有 8 位、无损要另起炉灶。", "It keeps JPEG's skeleton of block transform, quantization, coefficient scanning, and variable-length codes, and sets out to fix JPEG's weak spots: blocking, 8-bit only, and a separate method for lossless."],
   },
   hook: [
@@ -237,8 +237,8 @@ defineEntry("jpeg-xr", {
     "A 4×4 integer transform applied twice, with block edges blended first: one format for lossy, lossless, and high dynamic range.",
   ],
   problem: [
-    "到 2000 年代中期，相机能记录每通道 12 到 14 位的数据，还有高动态范围（HDR）图像，可 JPEG 只能存 8 位，压得狠了有方块，也无法用同一套工具做无损。JPEG 2000 解决了大部分问题，但它逐位平面的算术编码计算量大，在当时的相机和电脑上很慢。微软想要“接近 JPEG 2000 的质量，接近 JPEG 的速度”，于是做了 HD Photo（2006），后来标准化为 JPEG XR（ITU-T T.832 / ISO/IEC 29199-2，2009）。",
-    "By the mid-2000s cameras recorded 12 to 14 bits per channel, and high-dynamic-range (HDR) images were appearing, yet JPEG stored only 8 bits, showed blocks under strong compression, and could not do lossless with the same tools. JPEG 2000 fixed most of this, but its bit-plane arithmetic coding was heavy and slow on the cameras and PCs of the day. Microsoft wanted “JPEG 2000-like quality at JPEG-like speed” and built HD Photo (2006), standardized as JPEG XR (ITU-T T.832 / ISO/IEC 29199-2, 2009).",
+    "到 2000 年代中期，相机能记录每通道 12 到 14 位的数据，还有高动态范围（HDR）图像，可 JPEG 只能存 8 位，压得狠了有方块，也无法用同一套工具做无损。JPEG 2000 解决了大部分问题，但它逐位平面的算术编码计算量大，在当时的相机和电脑上很慢。微软想让画质接近 JPEG 2000、计算量接近 JPEG，于是做了 HD Photo（2006），后来标准化为 JPEG XR（ITU-T T.832 / ISO/IEC 29199-2，2009）。",
+    "By the mid-2000s cameras recorded 12 to 14 bits per channel, and high-dynamic-range (HDR) images were appearing, yet JPEG stored only 8 bits, showed blocks under strong compression, and could not do lossless with the same tools. JPEG 2000 fixed most of this, but its bit-plane arithmetic coding was heavy and slow on the cameras and PCs of the day. Microsoft wanted image quality near JPEG 2000 at a computing cost near JPEG's, and built HD Photo (2006), standardized as JPEG XR (ITU-T T.832 / ISO/IEC 29199-2, 2009).",
   ],
   idea: () => [
     `用一个很小的可逆整数变换，但分两层用：先在每个 4×4 块里做，再把 16 个块的平均值（DC）凑成一个新的 4×4 块再做一次。这样就得到三层：DC、低通（LP）、高通（HP），很像小波的${term("multiresolution")}。<b>变换之前，还可以先用一个重叠滤波把跨越块边界的像素“抹匀”</b>，量化后块与块的接缝就不会变成生硬的台阶，就像铺瓷砖前先把相邻边缘磨平。所有步骤都是整数${term("lifting")}，量化步长取 1 时就是${term("lossless")}，有损和无损走同一条路。`,
@@ -276,15 +276,15 @@ defineEntry("jpeg-xr", {
     "One 16×16 macroblock. Stage 1 transforms each 4×4 block, leaving 15 high-pass coefficients per block (240 in all); the small black squares are each block's DC. The 16 DCs form a new 4×4 block that is transformed again into 1 DC and 15 low-pass coefficients. 1 + 15 + 240 = 256, exactly the number of pixels. The three bands match pictures at 1/16, 1/4, and full width, so decoding just the first two yields a thumbnail.",
   ],
   how: [
-    ["先做可逆的整数颜色变换；格式支持从 1 位黑白到 32 位浮点的多种像素格式，以及透明通道。", "Apply a reversible integer color transform; the format supports pixel formats from 1-bit black-and-white up to 32-bit floating point, plus alpha."],
+    ["先做可逆的整数颜色变换；格式支持从 1 位黑白到 32 位浮点的多种像素格式（32 位格式只支持有损），以及透明通道。", "Apply a reversible integer color transform; the format supports pixel formats from 1-bit black-and-white up to 32-bit floating point (32-bit formats are lossy only), plus alpha."],
     ["（可选）重叠滤波：在 4×4 块的交界处用 lifting 小步把两边像素混合一下。", "(Optional) overlap filter: at the borders between 4×4 blocks, mix pixels from both sides with small lifting steps."],
     ["对每个 4×4 块做核心变换；每个 16×16 宏块的 16 个 DC 再做第二层（同样可以先做重叠滤波）。", "Apply the core transform to each 4×4 block; then apply a second stage to the 16 DCs of each 16×16 macroblock (again optionally after overlap filtering)."],
     ["对 DC、LP、HP 三个频带分别量化（步长为 1 即无损），再用自适应的扫描顺序和变长码写出系数。", "Quantize the DC, LP, and HP bands separately (a step of 1 means lossless), then write the coefficients with an adaptive scan order and adaptive variable-length codes."],
     ["码流可以按频带或按空间分块组织，解码器只取需要的部分，就能得到低分辨率版本或某个局部。", "The bitstream can be ordered by band or by spatial tile, so a decoder can take only what it needs for a lower resolution or a region."],
   ],
   tradeoff: [
-    "压缩效果比 JPEG 好一些，但在多数测试里接近而不超过 JPEG 2000，后来又被基于视频编码的 HEIF、AVIF 超越。它与 JPEG 解码器不兼容，基本只在微软的软件里得到支持，浏览器支持后来也消失了。重叠滤波会多花一点计算，也会略微抹平细节，压得很狠时并不能完全消除方块。",
-    "It compresses somewhat better than JPEG, but in most tests it comes close to JPEG 2000 without beating it, and video-codec-based formats such as HEIF and AVIF later surpassed it. It is not compatible with JPEG decoders, was supported mostly in Microsoft software, and its browser support later disappeared. The overlap filter costs a little extra computation and slightly softens detail, and at very strong compression it cannot remove blocking entirely.",
+    "在 JPEG 委员会的测试里，它明显好于 JPEG，和 JPEG 2000 很接近，多数时候略差一点；码率较高时，人眼几乎看不出三者的差别。后来又被基于视频编码的 HEIF、AVIF 超越。它与 JPEG 解码器不兼容，基本只在微软的软件里得到支持，浏览器支持后来也消失了。重叠滤波能减轻方块，但要多花一点计算，所以编码器可以把它关掉。",
+    "In the JPEG committee's tests it clearly beat JPEG and came very close to JPEG 2000, usually slightly behind; at higher rates viewers could hardly tell the three apart. Video-codec-based formats such as HEIF and AVIF later surpassed it. It is not compatible with JPEG decoders, was supported mostly in Microsoft software, and its browser support later disappeared. The overlap filter reduces blocking but costs a little extra computation, so the encoder may switch it off.",
   ],
   legacy: [
     "JPEG XR 的普及有限，但它证明了：一个只用整数加法和移位的可逆变换，可以让有损、无损和高位深共用一个编码器；分块编码器也可以靠重叠滤波而不是换成小波来对付方块效应。这些目标后来在 JPEG XL 等格式里以各自不同的设计再次出现。",

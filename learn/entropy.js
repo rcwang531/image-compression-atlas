@@ -148,8 +148,8 @@ defineTerms({
                 ['<i style="background:none;border:0;border-top:2px dashed var(--ink);height:0;align-self:center"></i>', L("虚线：定长码，每个符号 1 比特", "dashed line: a fixed-length code, 1 bit per symbol")],
               ])}
               <p class="toy-hint" style="margin-top:6px">${L(
-                "“0.07 比特”这种不到 1 比特的数是<b>很多符号的平均</b>：一个好的编码器可以把大约 100 个很常见的 0 一起装进约 7 比特。下一章的 Huffman 编码和后面的算术编码会讲怎么做到。",
-                "How can one symbol cost less than 1 bit? It is an <b>average over many symbols</b>: a good coder can pack about 100 very common 0s into about 7 bits together. Huffman coding (next module) and arithmetic coding show how.")}</p></div>
+                "“0.07 比特”这种不到 1 比特的数是<b>很多符号的平均</b>：一个好的编码器可以把大约 100 个很常见的 0 一起装进约 7 比特。后面的算术编码会讲怎么做到；下一章的 Huffman 编码如果逐个符号编码，每个符号至少要 1 比特。",
+                "How can one symbol cost less than 1 bit? It is an <b>average over many symbols</b>: a good coder can pack about 100 very common 0s into about 7 bits together. The arithmetic coding module shows how; Huffman coding (next module), used one symbol at a time, needs at least 1 bit each.")}</p></div>
             </div>
             <p class="readout" data-binary-readout></p>
           </div>

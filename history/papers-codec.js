@@ -37,8 +37,8 @@ definePapers("codec", {
       papers: [["Li et al. · PerLIC: Learned Lossless Compression with Small Integer CPU Decoders (arXiv 2026, preprint)", "https://arxiv.org/abs/2611.37389"]] },
   ],
   story: [
-    "学习型编码器压得好，但解码要逐个位置排队。2021 年的棋盘格上下文把排队改成两遍，显卡就能并行。同年的 DPICT 另辟一路：把数写成三进制，重要的位先发，一个文件就能逐步变清楚。无损编码要一点不差地还原每个像素，学习型编码器解一张照片常要几秒。2026 年的两篇预印本走了两条路：FMT 把像素由粗到细排成固定的 72 步，让显卡并行解码；PerLIC 用很小的整数网络，在服务器处理器的 8 个核心上解得和 JPEG XL 差不多快。",
-    "Learned codecs compressed well, but decoding had to visit positions one at a time. In 2021 the checkerboard context cut that to two passes a graphics card can run in parallel. DPICT, from the same year, solved a different problem: write the latents in base three and send the important digits first, and one file can go from rough to sharp. Lossless coding must restore every pixel exactly, and learned codecs often took seconds to decode a photo. Two preprints from 2026 take two routes. FMT orders the pixels from coarse to fine in a fixed 72 steps, so a graphics card predicts and entropy-decodes in parallel. PerLIC shrinks the network and uses only integers, and on eight cores of a server CPU it decodes about as fast as JPEG XL.",
+    "学习型编码器压得好，但解码要逐个位置排队。2021 年的棋盘格上下文把排队改成两遍，显卡就能并行。同年的 DPICT 另辟一路：把数写成三进制，重要的位先发，一个文件就能逐步变清楚。无损编码要一点不差地还原每个像素，学习型编码器解一张照片常要几秒。2026 年的两篇预印本走了两条路：FMT 把像素由粗到细排成固定的 72 步，让显卡并行解码；PerLIC 用很小的整数网络，最小的版本在服务器处理器的 8 个核心上解得和 JPEG XL 差不多快。",
+    "Learned codecs compressed well, but decoding had to visit positions one at a time. In 2021 the checkerboard context cut that to two passes a graphics card can run in parallel. DPICT, from the same year, solved a different problem: write the latents in base three and send the important digits first, and one file can go from rough to sharp. Lossless coding must restore every pixel exactly, and learned codecs often took seconds to decode a photo. Two preprints from 2026 take two routes. FMT orders the pixels from coarse to fine in a fixed 72 steps, so a graphics card predicts and entropy-decodes in parallel. PerLIC shrinks the network and uses only integers, and on eight cores of a server CPU its smallest version decodes about as fast as JPEG XL.",
   ],
   refs: [
     { of: "checkerboard-2021", role: "before", authors: "Cheng, Sun, Takeuchi, Katto", year: 2020, title: "Learned Image Compression with Discretized Gaussian Mixture Likelihoods and Attention Modules", venue: "CVPR 2020",
@@ -56,7 +56,7 @@ definePapers("codec", {
     { of: "dpict-2021", role: "before", authors: "Toderici, O'Malley, Hwang, Vincent, Minnen, Baluja, Covell, Sukthankar", year: 2015, title: "Variable Rate Image Compression with Recurrent Neural Networks", venue: "ICLR 2016",
       url: "https://arxiv.org/abs/1511.06085",
       note: ["用循环网络一轮一轮地编码剩余误差，收到的比特越多，图越准；DPICT 称它为第一个基于循环网络的渐进式编码器。", "Codes the remaining error round by round with a recurrent network, so more bits give a more accurate image; DPICT calls it the first progressive codec based on recurrent networks."] },
-    { of: "dpict-2021", role: "beside", authors: "Lu, Zhu, Yang, Said, Cohen", year: 2021, title: "Progressive Neural Image Compression with Nested Quantization and Latent Ordering", venue: "arXiv",
+    { of: "dpict-2021", role: "beside", authors: "Lu, Zhu, Yang, Said, Cohen", year: 2021, title: "Progressive Neural Image Compression with Nested Quantization and Latent Ordering", venue: "IEEE ICIP 2021",
       url: "https://arxiv.org/abs/2102.02913",
       note: ["PLONQ 用一层套一层的量化网格逐步细化 latent，并按重要性排序，比 DPICT 早约十个月公开。", "PLONQ refines latents with nested quantization grids and orders them by importance; it appeared about ten months before DPICT."] },
     { of: "dpict-2021", role: "after", authors: "Jeon, Choi, Park, Kim", year: 2023, title: "Context-Based Trit-Plane Coding for Progressive Image Compression", venue: "CVPR 2023",

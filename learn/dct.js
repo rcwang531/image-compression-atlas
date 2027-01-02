@@ -287,8 +287,8 @@ defineTerms({
                 {
                   do: L("K 保持 3，点“边缘”预设", "Keep K at 3 and click the Edge preset"),
                   see: L(
-                    "曲线变成一条平缓的 S 形，画不出陡峭的台阶：保留 82.1% 的能量，最大误差 56。注意 k2、k4、k6 正好是 0：这个台阶左右对称，只用得上奇数号图样，所以 K 从 2 调到 3 什么也不变。",
-                    "The curve becomes a gentle S that cannot make the sharp step: 82.1% of the energy kept, max error 56. Notice k2, k4 and k6 are exactly 0: this step is symmetric around the middle, so only the odd-numbered patterns are needed, and moving K from 2 to 3 changes nothing."),
+                    "曲线变成一条平缓的 S 形，画不出陡峭的台阶：保留 82.1% 的能量，最大误差 56。注意 k2、k4、k6 正好是 0：除了平均值，这个台阶的右半边正好是左半边上下翻转的镜像，只用得上奇数号图样，所以 K 从 2 调到 3 什么也不变。",
+                    "The curve becomes a gentle S that cannot make the sharp step: 82.1% of the energy kept, max error 56. Notice k2, k4 and k6 are exactly 0: apart from its average, the right half of this step is the left half mirrored and flipped upside down, so only the odd-numbered patterns are needed, and moving K from 2 to 3 changes nothing."),
                   set: { target: "[data-preset=edge]", value: "click" },
                 },
                 {
@@ -381,8 +381,8 @@ defineTerms({
                 {
                   do: L("质量保持 10，把示例换成“细纹”", "Keep quality at 10 and switch the sample to Fine texture"),
                   see: L(
-                    "变化很快，却只有 4 个非零系数，都在最上面一行。规则的条纹正好对上少数几个余弦图样，所以很省；真正把系数散开的是斜边那种不规则的细节。不过最大误差 33，条纹被削弱了；把质量拉到 40 试试：9 个系数，误差降到 8。",
-                    "It changes fast, yet only 4 coefficients are nonzero, all on the top row. Regular stripes match a few cosine patterns exactly, so they stay cheap; what spreads coefficients out is irregular detail like the diagonal edge. The max error is still 33 because the stripes get weaker; try quality 40: 9 coefficients and the error drops to 8."),
+                    "变化很快，却只有 4 个非零系数，都在最上面一行。规则的条纹很接近少数几个余弦图样，所以很省；真正把系数散开的是斜边那种不规则的细节。不过最大误差 33，条纹被削弱了；把质量拉到 40 试试：9 个系数，误差降到 8。",
+                    "It changes fast, yet only 4 coefficients are nonzero, all on the top row. Regular stripes closely match a few cosine patterns, so they stay cheap; what spreads coefficients out is irregular detail like the diagonal edge. The max error is still 33 because the stripes get weaker; try quality 40: 9 coefficients and the error drops to 8."),
                   set: { target: "[data-dct-2d] [data-sample]", value: "texture" },
                 },
               ],
@@ -532,8 +532,8 @@ defineTerms({
           "这里 k0 几乎是 0，因为这一行的平均值几乎正好是中灰 128；它的形状全在后面的图样里，所以“保留的能量”接近 0%。",
           " k0 is almost 0 here because this row averages almost exactly mid-gray (128); all its shape is in the later patterns, which is why the energy kept is near 0%.");
         if (keep > 1 && r1(X[keep - 1]) === 0) text += current === "edge"
-          ? L("注意 k" + (keep - 1) + " 是 0，所以 K = " + keep + " 和 K = " + (keep - 1) + " 结果一样：这个台阶左右对称，k2、k4、k6 都是 0，只有奇数号图样有用。",
-            " Note that k" + (keep - 1) + " is 0, so K = " + keep + " gives the same result as K = " + (keep - 1) + ": this edge is symmetric around the middle, so k2, k4 and k6 are 0 and only the odd-numbered patterns matter.")
+          ? L("注意 k" + (keep - 1) + " 是 0，所以 K = " + keep + " 和 K = " + (keep - 1) + " 结果一样：除了平均值，这个台阶的右半边是左半边上下翻转的镜像，所以 k2、k4、k6 都是 0，只有奇数号图样有用。",
+            " Note that k" + (keep - 1) + " is 0, so K = " + keep + " gives the same result as K = " + (keep - 1) + ": apart from its average, the right half of this edge is the left half mirrored and flipped upside down, so k2, k4 and k6 are 0 and only the odd-numbered patterns matter.")
           : L("注意 k" + (keep - 1) + " 是 0，所以 K = " + keep + " 和 K = " + (keep - 1) + " 结果一样。",
             " Note that k" + (keep - 1) + " is 0, so K = " + keep + " gives the same result as K = " + (keep - 1) + ".");
         return head + text;
@@ -666,8 +666,8 @@ defineTerms({
           : err <= 15 ? L("轻微变化", "a slight change")
           : L("明显可见，对比原图块和重建图块", "clearly visible: compare the input block with the reconstruction");
         const textureNote = sampleName === "texture" ? L(
-          "为什么“细纹”这么省？它是很规则的条纹（一列亮一列暗），正好和少数几个余弦图样（最上面一行和最左边一列）吻合，所以虽然变化很快，也只需要几个系数。真正把能量散开的是不规则的细节，比如斜边和噪声。",
-          " Why is Fine texture so cheap? It is a regular stripe pattern (columns alternate bright and dark) that matches just a few cosine patterns exactly (along the top row and left column), so it needs only a few coefficients even though it changes fast. What spreads energy out is irregular detail, such as the diagonal edge or noise.") : "";
+          "为什么“细纹”这么省？它是很规则的条纹（一列亮一列暗），和少数几个余弦图样（最上面一行和最左边一列）很接近，所以虽然变化很快，也只需要几个系数。真正把能量散开的是不规则的细节，比如斜边和噪声。",
+          " Why is Fine texture so cheap? It is a regular stripe pattern (columns alternate bright and dark) that closely matches just a few cosine patterns (along the top row and left column), so it needs only a few coefficients even though it changes fast. What spreads energy out is irregular detail, such as the diagonal edge or noise.") : "";
         out.innerHTML = L(
           "质量 " + quality + "：64 个系数里 " + kept + " 个非零，另外 " + (64 - kept) + " 个取整成 0，几乎不占空间。" + where + "最大像素误差 " + err + " / 255（" + look + "）。" + textureNote,
           "Quality " + quality + ": " + kept + " of 64 coefficients are nonzero; the other " + (64 - kept) + " rounded to 0 and take almost no space. " + where + "Max pixel error " + err + " of 255 (" + look + ")." + textureNote);

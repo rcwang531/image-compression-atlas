@@ -11,12 +11,12 @@ defineEntry("kodak-adpcm", {
   short: ["Kodak ADPCM", "Kodak ADPCM"],
   parentNotes: {},
   tldr: [
-    "IKONOS 1999 年 9 月发射，是第一颗公开出售约 1 米分辨率影像的商业卫星。它的每个样本有 11 比特，而无线电每秒只能发 320 兆比特，所以星上的 Kodak 压缩器把每个样本压到约 2.5 比特。用的方法叫自适应 DPCM（ADPCM）：先根据已经编码的值猜下一个值，再把猜错的部分粗略取整后发出去。取整的步长跟着景物变：平坦处细，杂乱处粗。它比小波简单，适合当时的星上硬件；代价是有损，而且不能随意调节到任何码率。QuickBird 和 WorldView-1 也用 Kodak 的 ADPCM。Kodak 没有公开完整算法，所以这一页讲的是 ADPCM 的一般原理，不是它的具体参数。",
-    "IKONOS, launched in September 1999, was the first commercial satellite to sell images at about 1-metre resolution. Each sample had 11 bits, but the radio could send only 320 megabits per second, so a Kodak compressor on board cut every sample to about 2.5 bits. The method is adaptive DPCM (ADPCM): guess the next value from values already coded, then send the miss, coarsely rounded. The rounding step follows the scene, fine where it is flat and coarse where it is busy. This is simpler than wavelets and suited the on-board hardware of the day. The price is that it is lossy and cannot be tuned freely to any rate. QuickBird and WorldView-1 used Kodak's ADPCM too. Kodak never published the full algorithm, so this page explains how ADPCM works in general, not Kodak's exact settings.",
+    "IKONOS 1999 年 9 月发射，是第一颗公开出售约 1 米分辨率影像的商业卫星。它的每个样本有 11 比特，而无线电每秒只能发 320 兆比特，所以星上的 Kodak 压缩器把数据压到约 1/4.25，合每个样本约 2.6 比特。用的方法叫自适应 DPCM（ADPCM）：先根据已经编码的值猜下一个值，再把猜错的部分粗略取整后发出去。取整的步长跟着景物变：平坦处细，杂乱处粗。它比小波简单，适合当时的星上硬件；代价是有损，而且不能随意调节到任何码率。QuickBird 和 WorldView-1 也用 Kodak 的 ADPCM。我们没有找到公开的完整算法，所以这一页讲的是 ADPCM 的一般原理，不是它的具体参数。",
+    "IKONOS, launched in September 1999, was the first commercial satellite to sell images at about 1-metre resolution. Each sample had 11 bits, but the radio could send only 320 megabits per second, so a Kodak compressor on board shrank the data about 4.25 to 1, or about 2.6 bits per sample. The method is adaptive DPCM (ADPCM): guess the next value from values already coded, then send the miss, coarsely rounded. The rounding step follows the scene, fine where it is flat and coarse where it is busy. This is simpler than wavelets and suited the on-board hardware of the day. The price is that it is lossy and cannot be tuned freely to any rate. QuickBird and WorldView-1 used Kodak's ADPCM too. We found no published description of the full algorithm, so this page explains how ADPCM works in general, not Kodak's exact settings.",
   ],
   hook: [
-    "猜下一个值，只发粗略取整的误差；取整的步长随景物变化。IKONOS 用它把 11 比特压到约 2.5 比特。",
-    "Guess the next value, send only the coarsely rounded miss, and let the rounding step follow the scene. IKONOS used it to cut 11 bits to about 2.5.",
+    "猜下一个值，只发粗略取整的误差；取整的步长随景物变化。IKONOS 用它把 11 比特压到约 2.6 比特。",
+    "Guess the next value, send only the coarsely rounded miss, and let the rounding step follow the scene. IKONOS used it to cut 11 bits to about 2.6.",
   ],
   problem: () => [
     `IKONOS 同时拍全色和四个多光谱波段，每个样本 11 比特。${term("downlink", "下行链路")}每秒 320 兆比特，星上存储只有 64 吉比特，不压缩就既存不下多少，也发不快。无损压缩通常只能省下不到一半，远远不够；而 1990 年代的星上硬件又要一边拍一边压，没有余力做复杂的变换。`,
@@ -30,14 +30,14 @@ defineEntry("kodak-adpcm", {
     fig.box(14, 60, 88, 38, L("11 比特样本", "11-bit sample")) + fig.arrow(104, 79, 136, 79) +
     fig.box(140, 60, 92, 38, L("减去猜测", "minus guess"), "fig-box-blue") + fig.arrow(234, 79, 266, 79) +
     fig.box(270, 60, 110, 38, L("按步长取整", "round to a step"), "fig-box-blue") + fig.arrow(382, 79, 426, 79) +
-    fig.box(430, 60, 116, 38, L("约 2.5 比特", "about 2.5 bits"), "fig-box-accent") +
+    fig.box(430, 60, 116, 38, L("约 2.6 比特", "about 2.6 bits"), "fig-box-accent") +
     fig.path("M325 100 V146 H186") + fig.arrow(186, 146, 186, 102) +
     fig.text(258, 164, L("用重建值猜下一个", "guess the next from the rebuilt value"), "fig-small") +
     fig.path("M488 58 V44 H325") + fig.arrow(325, 44, 325, 57) + fig.text(406, 34, L("误差大 → 步长变粗", "big misses → coarser step"), "fig-small fig-accent-text"),
     L("自适应 DPCM 的流程", "The adaptive DPCM loop")),
   caption: [
-    "ADPCM 的一般流程。Kodak 的预测公式、步长规则和最后的编码方式都没有公开。",
-    "ADPCM in general. Kodak's prediction formula, step rule and final coding stage are not public.",
+    "ADPCM 的一般流程。Kodak 的预测公式、步长规则和最后的编码方式，我们没有找到公开资料。",
+    "ADPCM in general. We found no public source for Kodak's prediction formula, step rule or final coding stage.",
   ],
   how: [
     ["用已经重建的相邻样本猜当前样本。", "Guess the current sample from neighbors already rebuilt."],
@@ -50,8 +50,8 @@ defineEntry("kodak-adpcm", {
     "It is fast and simple, but lossy. When the scene suddenly brightens the step lags behind, so edges blur briefly. Every sample depends on the one before, so one wrong bit in transmission spoils what follows, and the coder has to restart regularly. A wavelet coder can cut its stream at any byte to hit an exact size; this sample-by-sample method cannot.",
   ],
   legacy: [
-    "资料能确认的是：IKONOS 每样本约 2.5 比特，QuickBird（2001）和 WorldView-1（2007）用 Kodak 提供的 ADPCM。这几颗卫星后来都归入 DigitalGlobe，即今天的 Vantor（原 Maxar）。WorldView-2 的资料列出每样本 2.4 到 4.3 比特的几档，没写算法名；WorldView-3 和 GeoEye-1 的资料里没有写压缩方法。",
-    "What the sources confirm: IKONOS at about 2.5 bits per sample, and Kodak-supplied ADPCM on QuickBird (2001) and WorldView-1 (2007). These satellites all ended up with DigitalGlobe, today's Vantor (formerly Maxar). For WorldView-2 the source lists settings from 2.4 to 4.3 bits per sample but names no algorithm; for WorldView-3 and GeoEye-1 it states no compression method.",
+    "资料能确认的是：IKONOS 的压缩比为 4.25:1（约合每样本 2.6 比特），QuickBird（2001）和 WorldView-1（2007）用 Kodak 提供的 ADPCM。这几颗卫星后来都归入 DigitalGlobe，即今天的 Vantor（原 Maxar）。WorldView-2 的资料列出每样本 2.4 到 4.3 比特的几档，没写算法名；WorldView-3 和 GeoEye-1 的资料里没有写压缩方法。",
+    "What the sources confirm: IKONOS at 4.25 to 1 (about 2.6 bits per sample), and Kodak-supplied ADPCM on QuickBird (2001) and WorldView-1 (2007). These satellites all ended up with DigitalGlobe, today's Vantor (formerly Maxar). For WorldView-2 the source lists settings from 2.4 to 4.3 bits per sample but names no algorithm; for WorldView-3 and GeoEye-1 it states no compression method.",
   ],
   modules: ["prediction", "quantization", "satellite"],
 });

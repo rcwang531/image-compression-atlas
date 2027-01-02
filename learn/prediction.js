@@ -173,8 +173,8 @@ defineTerms({
       return {
         idea: `
           <p>${L(
-            `直接对像素值做${term("entropy-coding")}效果很差：一张图里 0–255 的值几乎都会出现，${term("histogram")}很平，${term("entropy")}接近 8 比特。但相邻像素通常很像。如果先猜一个值，再只传“真实值 − 猜测值”，这些${term("residual")}大多接近 0，分布变得很尖，熵就降下来了。`,
-            `${term("entropy-coding", "Entropy coding")} raw pixel values works poorly: almost every value from 0 to 255 shows up, the ${term("histogram")} is flat, and the ${term("entropy")} is close to 8 bits. But neighboring pixels are usually alike. If you first guess a value and send only "true value − guess", these ${term("residual", "residuals")} are mostly near zero; the distribution becomes sharply peaked and the entropy drops.`)}</p>
+            `直接对像素值做${term("entropy-coding")}效果很差：一张图里 0–255 的值几乎都会出现，${term("histogram")}铺得很开，${term("entropy")}往往比 8 比特低不了多少。但相邻像素通常很像。如果先猜一个值，再只传“真实值 − 猜测值”，这些${term("residual")}大多接近 0，分布变得很尖，熵就降下来了。`,
+            `${term("entropy-coding", "Entropy coding")} raw pixel values works poorly: almost every value from 0 to 255 shows up, the ${term("histogram")} is spread out, and the ${term("entropy")} is often not far below 8 bits. But neighboring pixels are usually alike. If you first guess a value and send only "true value − guess", these ${term("residual", "residuals")} are mostly near zero; the distribution becomes sharply peaked and the entropy drops.`)}</p>
           <p>${L(
             `关键限制是：只能用解码器<b>已经知道</b>的像素来猜。像素按${term("raster-scan")}顺序处理，所以当前像素 x 可用的是它的${term("causal-neighborhood")}：左 W、上 N、左上 NW、右上 NE。`,
             `The one constraint: you may only guess from pixels the decoder <b>already knows</b>. Pixels are processed in ${term("raster-scan")} order, so the current pixel x can use its ${term("causal-neighborhood")}: left W, above N, upper-left NW, upper-right NE.`)}</p>
@@ -238,8 +238,8 @@ defineTerms({
             "      image[y][x] ← p + ENTROPY_DECODE(bits)",
           ], { id: "loop" })}
           <p>${L(
-            "在图像边界上有的邻居不存在。常见做法（这里也是）：第一个像素猜 128，第一行用 W，第一列用 N。",
-            "At the borders some neighbors do not exist. A common rule, used here: guess 128 for the first pixel, use W along the first row, and N down the first column.")}</p>
+            "在图像边界上有的邻居不存在。这里用 JPEG 无损模式的规则：第一个像素猜 128，第一行用 W，第一列用 N。各格式的规则不同，例如 PNG 把图外的邻居当作 0。",
+            "At the borders some neighbors do not exist. Here we use the rule of JPEG's lossless mode: guess 128 for the first pixel, use W along the first row, and N down the first column. Formats differ: PNG, for example, treats neighbors outside the image as 0.")}</p>
           <h3>${L("两个“会看边缘”的预测器", "Two edge-aware predictors")}</h3>
           <p>${L(
             "MED 和 Paeth 都先算平面估计 W+N−NW，再判断附近是不是有一条边。下面只有三个已知邻居和一个要猜的像素 x，你来拖动邻居的亮度。",

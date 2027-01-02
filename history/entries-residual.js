@@ -70,8 +70,8 @@ defineEntry("yea", {
     "The δ bound holds only for base plus residual; the base alone carries no per-pixel guarantee. The stopping rule rests on an idealized theory (the residual eventually becomes independent noise), which real images follow only approximately. For small δ (1–2) it roughly ties with JPEG-LS, and on textured test images such as Barbara, CALIC still uses fewer bits. The context-free residual coder buys simplicity and gives up some savings.",
   ],
   legacy: [
-    "“有损底图 + 残差”的分工后来在学习型压缩里再次出现（这些论文引用的是更早的“有损 + 残差”文献，而不是这篇本身）：Mentzer 2020 用 BPG 做底图、神经网络编码残差，做到完全无损（δ = 0）；Bai 2021 把底图也换成可训练的网络，并支持任意 δ。“底图要细到残差只剩噪声为止”这一思路，也对应着 Mentzer 为每张图挑选 BPG 质量的做法。",
-    "The split of a lossy base plus a residual reappeared in learned compression (those papers cite the older “lossy plus residual” literature rather than this paper itself): Mentzer 2020 uses BPG for the base and a neural network for the residual to reach exact lossless coding (δ = 0), and Bai 2021 makes the base a trainable network too and supports any δ. The rule “refine the base until the residual is just noise” has its counterpart in Mentzer's per-image choice of BPG quality.",
+    "“有损底图 + 残差”的分工后来在学习型压缩里再次出现（两篇都没有引用本文；Bai 2021 引用的是更早的“有损 + 残差”文献）：Mentzer 2020 用 BPG 做底图、神经网络编码残差，做到完全无损（δ = 0）；Bai 2021 把底图也换成可训练的网络，并支持任意 δ。按我们的理解，“底图要细到残差只剩噪声为止”这一思路，也对应着 Mentzer 为每张图挑选 BPG 质量的做法。",
+    "The split of a lossy base plus a residual reappeared in learned compression (neither paper cites this one; Bai 2021 cites the older “lossy plus residual” literature): Mentzer 2020 uses BPG for the base and a neural network for the residual to reach exact lossless coding (δ = 0), and Bai 2021 makes the base a trainable network too and supports any δ. In our reading, the rule “refine the base until the residual is just noise” has its counterpart in Mentzer's per-image choice of BPG quality.",
   ],
   modules: ["nearlossless", "wavelet", "quantization", "entropy", "arithmetic"],
 });
@@ -134,8 +134,8 @@ defineEntry("mentzer", {
     ["解码器解出 BPG 底图，跑同一个网络得到同样的分布，解出 r，加回去就是原图，一个比特不差。", "The decoder rebuilds the BPG base, runs the same network to get the same distributions, decodes r, and adds it back: the original image, bit for bit."],
   ],
   tradeoff: [
-    "两端都要跑 BPG 和一个卷积网络：论文里在 GPU 上解码一张 512×512 的图约需 0.4 秒，比 PNG 这类格式慢得多。收益不大但稳定：在 Open Images 上约 2.79 比特/子像素，L3C 是 2.99；而在 CLIC 和 DIV2K 上，手工设计的 FLIF 仍然更省。BPG 是为“看起来好”设计的，并没有和残差模型一起训练，底图未必是最利于残差的那一张。它也只做完全无损，不支持 δ > 0。",
-    "Both ends must run BPG and a convolutional network: the paper reports about 0.4 s to decode a 512×512 image on a GPU, far slower than formats like PNG. The gain is modest but steady: about 2.79 bits per subpixel on Open Images versus 2.99 for L3C, while on CLIC and DIV2K the hand-designed FLIF still wins. BPG was built to look good, not trained together with the residual model, so its base is not necessarily the one that makes the residual cheapest. It handles exact lossless only, not δ > 0.",
+    "两端都要跑 BPG 和一个卷积网络：论文里在 GPU 上解码一张 512×512 的图约需 0.4 秒，比 PNG 这类格式慢得多。收益随数据集而变：在 Open Images 上约 2.79 比特/子像素，比 L3C（2.99）省约 7%，也胜过 FLIF（2.87）；在 CLIC.pro 和 DIV2K 上只比 L3C 省约 0.5%，手工设计的 FLIF 在 CLIC 和 DIV2K 上仍然更省。BPG 是为“看起来好”设计的，并没有和残差模型一起训练，底图未必是最利于残差的那一张。它也只做完全无损，不支持 δ > 0。",
+    "Both ends must run BPG and a convolutional network: the paper reports about 0.4 s to decode a 512×512 image on a GPU, far slower than formats like PNG. The gain depends on the dataset: on Open Images it needs about 2.79 bits per subpixel, about 7% less than L3C (2.99) and also less than FLIF (2.87); on CLIC.pro and DIV2K it saves only about 0.5% over L3C, and the hand-designed FLIF still wins on CLIC and DIV2K. BPG was built to look good, not trained together with the residual model, so its base is not necessarily the one that makes the residual cheapest. It handles exact lossless only, not δ > 0.",
   ],
   legacy: [
     "Bai 等人在 2021 年把固定的 BPG 换成可训练的神经编码器，与残差模型一起训练，并把它推广到任意误差上限 δ。此后“有损底图 + 学习残差”成了学习型无损与近无损压缩的一条常见路线，例如 Bai 等人后来的 DLPR。",
@@ -155,7 +155,7 @@ defineEntry("bai", {
       "残差的量化规则（步长 2δ+1，取整后误差 ≤ δ）直接来自 JPEG-LS 和 CALIC 的近无损模式，它们也是主要的比较对象。",
       "Its residual quantizer (step 2δ+1, rounding error at most δ) comes straight from the near-lossless modes of JPEG-LS and CALIC, which are also its main comparisons.",
     ],
-    hyperprior: ["它的有损底图编码器就是 Ballé 的尺度超先验模型，只是这里训练它的目标不是图好看，而是让“底图 + 残差”总比特最少。", "Its lossy base coder is Ballé's scale-hyperprior model, trained here not for a good-looking picture but to make the base plus residual as cheap as possible."],
+    hyperprior: ["它的有损底图编码器就是 Ballé 的尺度超先验模型，只是这里训练它的主要目标是让“底图 + 残差”总比特最少，底图失真只占一个权重很小的项。", "Its lossy base coder is Ballé's scale-hyperprior model, trained here mainly to make the base plus residual as cheap as possible, with only a lightly weighted term for the base's distortion."],
   },
   hook: [
     "底图编码器和残差编码器一起训练；训练好的同一个模型，误差上限 δ 取 0 到 5 都能直接用，不必为每个 δ 重训。",
@@ -166,8 +166,8 @@ defineEntry("bai", {
     `Learned lossy codecs optimize average error (PSNR); a neural decoder cannot promise that every pixel lands within δ, so the ${term("linf-error")} is uncontrolled. Mentzer 2020 handles exact lossless only, and its BPG base was never designed to help the residual. JPEG-LS and CALIC guarantee δ, but with hand-made predictors and probability models. Training a separate network for every δ would mean one model to train and store per value of δ.`,
   ],
   idea: () => [
-    `两个想法。其一，<b>底图和残差一起训练，只要求总比特数最少</b>，不要求底图本身好看：底图和它背后的${term("latent")}只是帮残差省比特的中间表示。其二，<b>δ > 0 的概率模型可以从 δ = 0 的模型直接算出来</b>：按步长 2δ+1 量化，就是把相邻 2δ+1 个残差值并成一格，这一格的概率就是它们概率之和。所以只要在 δ = 0（无损）时训练好一个残差分布，任何 δ 都能用。还有一处修补：残差模型会参考已经解出的邻近残差（${term("context-model")}），δ > 0 时这些邻居是量化后的值，和训练时不一样，于是另加一个小的“偏差校正”网络。`,
-    `Two ideas. First, <b>train the base and the residual together to minimize total bits only</b>, with no demand that the base look good: the base, and the ${term("latent")} behind it, are just an intermediate description that helps the residual cost less. Second, <b>the probability model for δ > 0 can be computed from the δ = 0 model</b>: quantizing with step 2δ+1 merges each run of 2δ+1 neighboring residual values into one bin, and the bin's probability is the sum of theirs. So one residual distribution, trained for δ = 0 (lossless), serves every δ. One patch is needed: the residual model also looks at residuals already decoded nearby (${term("context-model")}), and for δ > 0 those neighbors are quantized values, unlike in training, so a small “bias correction” network is added.`,
+    `两个想法。其一，<b>底图和残差一起训练，以总比特数为主，再加一个权重很小的底图失真项（MSE）</b>。只求总比特最少，无损时最省（Kodak 上 2.93 对 3.04 比特/子像素），但底图会很模糊，δ 大时结果出现块状痕迹，所以论文保留了失真项。底图和它背后的${term("latent")}只是帮残差省比特的中间表示。其二，<b>δ > 0 的概率模型可以从 δ = 0 的模型直接算出来</b>：按步长 2δ+1 量化，就是把相邻 2δ+1 个残差值并成一格，这一格的概率就是它们概率之和。所以只要在 δ = 0（无损）时训练好一个残差分布，任何 δ 都能用。还有一处修补：残差模型会参考已经解出的邻近残差（${term("context-model")}），δ > 0 时这些邻居是量化后的值，和训练时不一样，于是另加一个小的“偏差校正”网络。`,
+    `Two ideas. First, <b>train the base and the residual together, mainly for total bits, plus a lightly weighted distortion term (MSE) on the base</b>. Training for bits alone is cheapest for lossless coding (2.93 versus 3.04 bits per subpixel on Kodak), but the base turns blurry and large δ leaves blocking artifacts, so the paper keeps the distortion term. The base, and the ${term("latent")} behind it, are just an intermediate description that helps the residual cost less. Second, <b>the probability model for δ > 0 can be computed from the δ = 0 model</b>: quantizing with step 2δ+1 merges each run of 2δ+1 neighboring residual values into one bin, and the bin's probability is the sum of theirs. So one residual distribution, trained for δ = 0 (lossless), serves every δ. One patch is needed: the residual model also looks at residuals already decoded nearby (${term("context-model")}), and for δ > 0 those neighbors are quantized values, unlike in training, so a small “bias correction” network is added.`,
   ],
   figure: () => {
     const vals = [], w = v => Math.exp(-Math.abs(v) / 2);
@@ -208,14 +208,14 @@ defineEntry("bai", {
   ],
   how: [
     () => [`可训练的有损编码器（Ballé 的${term("hyperprior")}结构）把图像压成潜变量，解出底图 b，同时输出一张特征图，提示哪里的残差可能大。`, `A trainable lossy codec (Ballé's ${term("hyperprior")} design) compresses the image to latents and decodes a base b, along with a feature map hinting where the residual is likely to be large.`],
-    ["算残差 r = x − b。训练时取 δ = 0：残差模型根据特征图和已解出的邻近残差预测每个 r 的分布，底图和残差一起训练，目标只是总比特数最少。", "Compute r = x − b. Training uses δ = 0: the residual model predicts each r's distribution from the feature map and the residuals already decoded nearby, and base and residual are trained together with total bits as the only goal."],
+    ["算残差 r = x − b。训练时取 δ = 0：残差模型根据特征图和已解出的邻近残差预测每个 r 的分布，底图和残差一起训练，目标是总比特数加上权重很小的底图均方误差（λ = 0.03）。", "Compute r = x − b. Training uses δ = 0: the residual model predicts each r's distribution from the feature map and the residuals already decoded nearby, and base and residual are trained together on total bits plus a small weight (λ = 0.03) on the base's mean squared error."],
     ["给定 δ 时，按 JPEG-LS 的规则以步长 2δ+1 量化残差，每个像素的误差都不超过 δ。", "Given δ, quantize the residual with step 2δ+1, by the JPEG-LS rule, so that no pixel is off by more than δ."],
-    ["量化后残差的概率 = 对应格内原始概率之和；再用偏差校正网络（针对 δ = 1…5 训练）修正因邻居已被量化带来的偏差。", "The probability of a quantized residual is the sum of the original probabilities in its bin; a bias-correction network, trained for δ = 1 to 5, then corrects the drift caused by neighbors now being quantized."],
+    ["δ = 1…5 时，邻居已被量化，先由偏差校正网络（针对这些 δ 训练）给出修正后的残差分布；量化后残差的概率就是对应格内这些概率之和。", "For δ = 1 to 5 the neighbors are now quantized, so a bias-correction network trained for these δ first supplies a corrected residual distribution; the probability of a quantized residual is then the sum of those probabilities over its bin."],
     ["用算术编码器写出底图的潜变量和量化残差；解码器得到底图后，加上 (2δ+1)·量化值。", "Arithmetic-code the base's latents and the quantized residual; the decoder rebuilds the base and adds (2δ+1) times each quantized value."],
   ],
   tradeoff: [
-    "底图是按 δ = 0 训练的，δ 变大时底图不变，越来越多的比特花在底图上（δ = 0 时底图约占总码率的 18%）。偏差校正只为 δ = 1…5 训练过。残差模型要参考已解出的邻居，解码只能逐像素按顺序进行，还要跑神经网络，比 JPEG-LS 慢得多（论文没有报告速度）。它优化的是最大误差而不是 PSNR，同样码率下 PSNR 不如 VVC、JPEG 2000。无损时（δ = 0）在 Kodak 和 CLIC.m 上仍不如 FLIF（Kodak：3.04 对 2.90 比特/子像素）。",
-    "The base is trained for δ = 0 and stays the same as δ grows, so an ever larger share of the bits goes to the base (about 18% of the total at δ = 0). Bias correction was trained only for δ = 1 to 5. Because the residual model looks at already-decoded neighbors, decoding must go pixel by pixel through a neural network, far slower than JPEG-LS (the paper reports no speeds). It optimizes the maximum error, not PSNR, so at equal rates its PSNR trails VVC and JPEG 2000. In lossless mode (δ = 0) it still trails FLIF on Kodak and CLIC.m (Kodak: 3.04 versus 2.90 bits per subpixel).",
+    "底图是按 δ = 0 训练的，δ 变大时底图不变，越来越多的比特花在底图上（Kodak 平均，δ = 0 时底图约占总码率的 18%）。偏差校正只为 δ = 1…5 训练过。残差模型要参考已解出的邻居，解码只能逐像素按顺序进行，还要跑神经网络，比 JPEG-LS 慢得多（论文没有报告速度）。它优化的是最大误差而不是 PSNR，同样码率下 PSNR 不如 VVC、JPEG 2000。无损时（δ = 0）在 Kodak 和 CLIC.m 上仍不如 FLIF（Kodak：3.04 对 2.90 比特/子像素），在 DIV2K 和 CLIC.p 上则胜过它（DIV2K：2.81 对 2.91）。",
+    "The base is trained for δ = 0 and stays the same as δ grows, so an ever larger share of the bits goes to the base (about 18% of the total at δ = 0, averaged over Kodak). Bias correction was trained only for δ = 1 to 5. Because the residual model looks at already-decoded neighbors, decoding must go pixel by pixel through a neural network, far slower than JPEG-LS (the paper reports no speeds). It optimizes the maximum error, not PSNR, so at equal rates its PSNR trails VVC and JPEG 2000. In lossless mode (δ = 0) it still trails FLIF on Kodak and CLIC.m (Kodak: 3.04 versus 2.90 bits per subpixel), but beats it on DIV2K and CLIC.p (DIV2K: 2.81 versus 2.91).",
   ],
   legacy: [
     "同一团队后来把它扩展为 DLPR（深度“有损 + 残差”编码）。“训练一次、推出所有 δ”的做法让学习型近无损压缩也能像 JPEG-LS 那样，在编码时才选误差上限，这对医学和遥感这类需要明确误差承诺的场景很重要。",

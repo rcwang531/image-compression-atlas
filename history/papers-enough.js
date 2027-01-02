@@ -102,7 +102,7 @@ definePapers("enough", {
       note: ["k²-raster：用树把二维整数栅格压缩存放，同时支持查询；据 SEACOW 论文，它只针对二维数组。", "The k²-raster stores two-dimensional integer rasters in a compressed tree that can be queried; the SEACOW paper notes that it targets 2D arrays only."] },
     { of: "certify-topk-2026", role: "before", authors: "Erlebach, Hoffmann", year: 2015, title: "Query-Competitive Algorithms for Computing with Uncertainty", venue: "Bulletin of the EATCS 116",
       url: "https://eatcs.org/beatcs/index.php/beatcs/article/view/335",
-      note: ["关于“只知道范围、花代价才能查准”这类问题的文章；Sui 和 Tang 用它说明在线查询为什么没有固定倍数的保证。", "On problems where values are known as ranges and exact values cost a query; Sui and Tang cite it when explaining why no fixed online multiple is possible."] },
+      note: ["综述“只知道范围、花代价才能查准”这类问题的算法；Sui 和 Tang 用它说明在线查询为什么没有固定倍数的保证。", "A survey of algorithms for problems where values are known as ranges and exact values cost a query; Sui and Tang cite it when explaining why no fixed online multiple is possible."] },
     { of: "certify-topk-2026", role: "before", authors: "Erlebach, de Lima, Megow, Schlöter", year: 2022, title: "Learning-Augmented Query Policies for Minimum Spanning Tree with Uncertainty", venue: "ESA 2022",
       url: "https://arxiv.org/abs/2206.15201",
       note: ["用可能出错的预测来安排查询：预测准时查得更少，预测错时仍有最坏情况的保证。", "Uses possibly wrong predictions to plan queries: fewer when they are right, with a worst-case guarantee when they are wrong."] },

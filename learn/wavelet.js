@@ -271,7 +271,7 @@ defineTerms({
           ${table(
             ["", L("怎样猜奇数位", "How it guesses an odd sample"), L("猜得准的形状（d = 0）", "Shapes it guesses exactly (d = 0)"), L("lifting 步数", "Lifting steps"), L("算出来是", "Results are"), L("JPEG 2000 用它做", "JPEG 2000 uses it for")],
             [
-              ["<b>Haar</b>", L("照抄左边的邻居", "copy the left neighbor"), L("平的", "flat"), "2", L("整数", "whole numbers"), L("不用", "not used")],
+              ["<b>Haar</b>", L("照抄左边的邻居", "copy the left neighbor"), L("平的", "flat"), "2", L("整数", "whole numbers"), L("基本标准（第 1 部分）不用", "not in the core standard (Part 1)")],
               ["<b>5/3</b>", L("左右两个邻居的平均", "mean of the left and right neighbors"), L("斜的直线", "straight slopes"), "2", L("整数", "whole numbers"), L("无损（也可有损）", "lossless (lossy too)")],
               ["<b>9/7</b>", L("猜两轮、修正两轮，用到更远的邻居", "two rounds of guess and correct, reaching farther neighbors"), L("平缓的曲线（三次以内）", "gentle curves (up to cubic)"), L("4，再乘缩放系数", "4, then a scale factor"), L("小数", "fractions"), L("有损", "lossy")],
             ])}

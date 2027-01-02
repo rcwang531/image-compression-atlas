@@ -4,7 +4,7 @@
  * Computing on compressed data, beyond the mean: many values of one place become one.
  * Medians and quantiles, reading only what a query needs, copying one real observation,
  * and working on a learned codec's latents. Facts checked in December 2026 against the papers,
- * or against the abstract where noted in the entry (median-uncertainty, bit-median).
+ * or against the abstract where noted in the entry (median-uncertainty, bit-median, wavelet-fusion).
  */
 
 // Shown on every page of this file, with the current page marked.
@@ -14,13 +14,13 @@ const fusionSection = current => ({
   body: () => {
     const list = ids => ids.map(id => id === current ? "<b>" + named(id).name + "</b>" : '<a class="text-link" href="#method/' + id + '">' + named(id).name + "</a>").join(L("、", ", "));
     return L(
-      "<p>融合就是把同一位置的许多值变成一个值。<b>均值</b>可以直接把压缩后的数相加；下面这些方法处理不能靠相加解决的情况。</p>",
-      "<p>Fusion turns many values of one place into one. For a <b>mean</b>, compressed numbers can simply be added. The methods below cover the cases where adding is not enough.</p>") +
+      "<p>融合就是把同一位置的许多值变成一个值。求<b>均值</b>时，如果变换是线性的，解开熵编码、乘回量化步长后，可以直接把系数相加；下面这些方法处理不能靠相加解决的情况。</p>",
+      "<p>Fusion turns many values of one place into one. For a <b>mean</b>, coefficients of a linear transform can simply be added after entropy decoding and multiplying by the quantization step. The methods below cover the cases where adding is not enough.</p>") +
       table([L("想解决什么", "Goal"), L("怎么做", "How"), L("里程碑", "Milestones")], [
         [L("算出中位数", "Compute a median"), L("比较和计数", "compare and count"), list(["bit-median", "q-digest", "ddsketch", "binmedian", "range-quantile"])],
         [L("少读数据", "Read less"), L("先读粗略值，答案够准就停", "read rough values first and stop once the answer is good enough"), list(["sma", "median-uncertainty", "qoi-retrieval"])],
         [L("保留真实的内容", "Keep real content"), L("在几份里选一份，直接复制", "choose one of several and copy it"), list(["wavelet-fusion", "dct-background", "medoid"])],
-        [L("不还原图像", "Skip the pixels"), L("网络在 latent 上判断或合并", "a network reads or merges latents"), list(["latent-inference", "v2vnet", "alphaearth", "geondc"])],
+        [L("不还原图像", "Skip the pixels"), L("网络在特征上判断或合并，或把所有日期存成一个函数", "a network reads or merges features, or stores all dates as one function"), list(["latent-inference", "v2vnet", "alphaearth", "geondc"])],
       ], { prose: true }) +
       L('<p>各种融合方法的完整对比，以及一个可以动手的例子，见课程<a class="text-link" href="#learn/fusion">把多张图合成一张</a>。</p>',
         '<p>For the full comparison and a hands-on example, see the lesson <a class="text-link" href="#learn/fusion">Many pictures into one</a>.</p>');
@@ -32,8 +32,8 @@ const fusionSection = current => ({
 defineEntry("bit-median", {
   short: ["按位求中位数", "Bitwise median"],
   tldr: [
-    "把每个数写成二进制，从最高位开始，一位一位地确定中位数。每一位只数一件事：剩下的候选里有几个 0。如果要找的名次落在这些 0 里，中位数的这一位就是 0，否则是 1；与它不同的候选已经确定偏大或偏小，可以退出。数是几位就做几轮，不需要排序。Ataman、Aatre 和 Wong 在 1980 年用这种方法做实时中值滤波：看样本的前 k 位，就能定出中位数的第 k 位。这种方法只用计数，很适合做成硬件电路。",
-    "Write every number in binary and settle the median one bit at a time, starting from the top. For each bit, count one thing: how many of the remaining candidates have a 0. If the rank you want falls among those zeros, the median's bit is 0; otherwise it is 1. Candidates that disagree are now known to be too small or too large and drop out. There are as many rounds as bits, and nothing is sorted. Ataman, Aatre and Wong used this in 1980 for real-time median filtering: the first k bits of the samples settle the k-th bit of the median. It uses only counting, which suits hardware circuits.",
+    "把每个数写成二进制，从最高位开始，一位一位地确定中位数。每一位只数一件事：剩下的候选里有几个 0。如果要找的名次落在这些 0 里，中位数的这一位就是 0，否则是 1；与它不同的候选已经确定偏大或偏小，可以退出。数是几位就做几轮，不需要排序。Ataman、Aatre 和 Wong 在 1980 年为实时中值滤波提出了逐位确定的方法：看样本的前 k 位，就能定出中位数的第 k 位，不过每一步用的是整字比较。每一位只计数的做法，见于 1987 年申请的一项硬件电路专利。",
+    "Write every number in binary and settle the median one bit at a time, starting from the top. For each bit, count one thing: how many of the remaining candidates have a 0. If the rank you want falls among those zeros, the median's bit is 0; otherwise it is 1. Candidates that disagree are now known to be too small or too large and drop out. There are as many rounds as bits, and nothing is sorted. In 1980 Ataman, Aatre and Wong proposed settling the median bit by bit for real-time median filtering: the first k bits of the samples settle the k-th bit of the median, though each step compared full words. Counting a single bit per round appears in a patent for a hardware circuit filed in 1987.",
   ],
   hook: ["从最高位开始数 0 和 1，一位一位确定中位数，不用排序。", "Count zeros from the top bit down and settle the median bit by bit, with no sorting."],
   problem: ["中位数不怕离群值，但不能像均值那样累加，直接的做法是把所有数排序。中值滤波要对每个像素都做一次，在当时的硬件上很难实时完成。",
@@ -58,8 +58,8 @@ defineEntry("bit-median", {
     ["去掉与这一位不同的候选，再看下一位。", "Drop the candidates that disagree and move to the next bit."],
   ],
   deep: [fusionSection("bit-median")],
-  tradeoff: ["轮数固定，等于位数，所以值很少时未必比排序快。我们只读到了 1980 年论文的摘要，步骤细节参考了 1987 年申请的一项专利。",
-    "The number of rounds is fixed at the number of bits, so for a few values it need not beat sorting. We could read only the abstract of the 1980 paper; the detailed steps follow a patent filed in 1987."],
+  tradeoff: ["轮数固定，等于位数，所以值很少时未必比排序快。我们只读到了 1980 年论文的摘要，步骤细节参考了 1987 年申请的专利。专利里不同的数并不退出，而是把后面的位都改成它自己的这一位；这里写成“退出并减去个数”，结果相同。",
+    "The number of rounds is fixed at the number of bits, so for a few values it need not beat sorting. We could read only the abstract of the 1980 paper; the detailed steps follow the patent filed in 1987. There a number that disagrees is not dropped; its remaining bits are all set to its own bit. Our version, dropping it and subtracting the count, gives the same result."],
   legacy: () => [`同样从高位到低位处理数据的，还有 <a class="text-link" href="#method/ezw">EZW</a> 和 <a class="text-link" href="#method/jpeg-2000">JPEG 2000</a> ，不过它们处理的是小波系数，目的是压缩。`,
     `Working from the top bit down is also what <a class="text-link" href="#method/ezw">EZW</a> and <a class="text-link" href="#method/jpeg-2000">JPEG 2000</a> do, but on wavelet coefficients and for compression.`],
   modules: ["fusion", "entropy"],
@@ -72,10 +72,10 @@ defineEntry("q-digest", {
     "The medians of two groups cannot be combined into the median of all. q-digest combines something else: compact counts. It keeps halving the range of values into a tree, and each node records how many numbers fall in its range. Neighbours with few numbers are folded into their parent, while busy areas stay fine. To merge two digests, add the counts of matching nodes and compress again. To get a median, add up counts in order and stop halfway. It was proposed in 2004 for sensor networks: each node forwards one digest of fixed size, and the network's approximate median comes out with a limit on the error in rank.",
   ],
   hook: ["存一份可以合并的计数摘要，任意几份合起来都能问中位数。", "Keep a small summary of counts that can be merged, then ask any merged set for its median."],
-  problem: ["传感器靠电池工作，发送数据最费电。求和、求平均可以边传边算，每个节点只转发一个数；中位数却需要看到所有读数，越靠近基站的节点要转发的越多。",
-    "Sensors run on batteries, and sending data costs the most energy. Sums and averages can be computed along the way, with each node forwarding one number. A median needs every reading, so nodes near the base station have more and more to forward."],
-  idea: ["<b>计数可以相加，中位数不可以</b>，所以传计数。数量少的区域不需要很细，把它们并进大一点的范围，摘要就小了；数量多的地方仍然精细，因为名次误差主要在那里产生。",
-    "<b>Counts can be added; medians cannot</b>, so send counts. Areas with few numbers need no fine detail, and folding them into wider ranges keeps the summary small. Busy areas stay fine, because that is where errors in rank would come from."],
+  problem: ["传感器靠电池工作，发送数据最费电。求和、求平均可以边传边算，每个节点只转发一两个数（平均要传总和与个数）；中位数却需要看到所有读数，越靠近基站的节点要转发的越多。",
+    "Sensors run on batteries, and sending data costs the most energy. Sums and averages can be computed along the way, with each node forwarding one or two numbers (an average needs a sum and a count). A median needs every reading, so nodes near the base station have more and more to forward."],
+  idea: ["<b>计数可以相加，中位数不可以</b>，所以传计数。数量少的区域不需要很细，把它们并进大一点的范围，摘要就小了；每个并过的节点最多只有约 n/k 个数，不知道它们的准确位置，对名次的影响也有限。",
+    "<b>Counts can be added; medians cannot</b>, so send counts. Areas with few numbers need no fine detail, and folding them into wider ranges keeps the summary small. A folded node holds at most about n/k numbers, so not knowing exactly where they lie shifts the rank only a little."],
   figure: () => figSvg(560, 196,
     fig.box(20, 30, 150, 44, L("摘要 A：计数", "digest A: counts")) + fig.box(20, 110, 150, 44, L("摘要 B：计数", "digest B: counts")) +
     fig.arrow(174, 52, 226, 82) + fig.arrow(174, 132, 226, 104) + fig.box(230, 70, 130, 46, L("相加，再压缩", "add, squeeze"), "fig-box-blue") +
@@ -89,8 +89,8 @@ defineEntry("q-digest", {
     ["从小到大累加，数到 n/2 的那个范围就是中位数的位置。", "Add up from small to large; the range where the count reaches n/2 holds the median."],
   ],
   deep: [fusionSection("q-digest")],
-  tradeoff: ["k 越大越准，也越占空间：摘要最多 3k 个节点，名次误差不超过 (log₂σ ÷ k)·n。误差说的是<b>名次</b>，不是数值。论文用 160 字节的摘要，随机数据的中位数名次误差约 6%。也不能从摘要里去掉一部分数据。",
-    "A larger k is more accurate and takes more space: a digest has at most 3k nodes, and the error in rank is at most (log₂σ ÷ k)·n. The error is in <b>rank</b>, not in value. With 160-byte digests the paper reports a rank error of about 6% for the median of random data. Data that went in cannot be taken back out."],
+  tradeoff: ["k 越大越准，也越占空间：摘要最多 3k 个节点，名次误差不超过 (log₂σ ÷ k)·n。误差说的是<b>名次</b>，不是数值。论文用 160 字节的摘要，随机数据的中位数名次误差约 6%。按我们的理解，也不能从摘要里准确地去掉一部分数据。",
+    "A larger k is more accurate and takes more space: a digest has at most 3k nodes, and the error in rank is at most (log₂σ ÷ k)·n. The error is in <b>rank</b>, not in value. With 160-byte digests the paper reports a rank error of about 6% for the median of random data. By our reading, data that went in cannot be taken back out exactly."],
   legacy: ["它是较早的可合并分位数摘要之一，后来的数据库和监控系统大量使用同类工具，例如 t-digest 和 KLL。", "It is one of the earlier mergeable quantile summaries. Databases and monitoring systems now use many tools of the same kind, such as t-digest and KLL."],
   modules: ["fusion"],
 });
@@ -98,10 +98,10 @@ defineEntry("q-digest", {
 defineEntry("binmedian", {
   short: ["binmedian 分箱", "binmedian"],
   tldr: [
-    "binmedian 不排序，靠分箱计数找中位数。它利用一个事实：中位数和均值的距离从不超过一个标准差。所以先算均值和标准差，把这个范围切成 1000 个小箱，扫一遍数据，数出每箱有几个；累加到一半时所在的箱，就装着中位数。再在这个箱里重复，直到只剩几个数。如果直接用那一箱的中心作答，就是近似版 binapprox，误差不超过标准差的千分之一。作者 Tibshirani 说明，对一组固定的数，它和常用的 quickselect 速度相当；它的优势在于更新：新数据来了，只要给已有的计数加一。对一叠影像，每个像素只需保存计数，不必同时留住所有图。",
-    "binmedian finds a median by counting in bins instead of sorting. It relies on a fact: the median is never more than one standard deviation from the mean. So compute the mean and standard deviation, cut that range into 1000 bins, and pass over the data once, counting. The bin where the running count reaches half holds the median. Repeat inside that bin until a few numbers are left. Answering with the bin's center instead gives the approximate version, binapprox, whose error is at most a thousandth of the standard deviation. Its author, Tibshirani, reports speed similar to the usual quickselect on one fixed data set; the gain comes in updating, since new data only add to existing counts. For a stack of images, each pixel needs only its counters, not every picture in memory at once.",
+    "binmedian 不排序，靠分箱计数找中位数。它利用一个事实：中位数和均值的距离从不超过一个标准差。所以先算均值和标准差，把这个范围切成 1000 个小箱，扫一遍数据，数出每箱有几个；累加到一半时所在的箱，就装着中位数。再在这个箱里重复，直到只剩几个数。如果直接用那一箱的中心作答，就是近似版 binapprox，误差不超过标准差的千分之一。作者 Tibshirani 说明，对一组固定的数，它和常用的 quickselect 速度相当；它的优势在于更新：新数据来了，只要给已有的计数加一；如果中位数移到了原来的范围之外，就要全部重算。论文测得更新时最多快 3.97 倍，近似版最多快 24.55 倍。",
+    "binmedian finds a median by counting in bins instead of sorting. It relies on a fact: the median is never more than one standard deviation from the mean. So compute the mean and standard deviation, cut that range into 1000 bins, and pass over the data once, counting. The bin where the running count reaches half holds the median. Repeat inside that bin until a few numbers are left. Answering with the bin's center instead gives the approximate version, binapprox, whose error is at most a thousandth of the standard deviation. Its author, Tibshirani, reports speed similar to the usual quickselect on one fixed data set; the gain comes in updating, since new data only add to existing counts, unless the median moves outside the original range and everything is recomputed. In the paper updates run up to 3.97 times faster, and up to 24.55 times for the approximate version.",
   ],
-  hook: ["先分箱计数，再放大中间那一箱；新数据来了只需继续计数。", "Count in bins, then zoom into the middle one; new data only add to the counts."],
+  hook: ["先分箱计数，再放大中间那一箱；新数据来了通常只需继续计数。", "Count in bins, then zoom into the middle one; new data usually only add to the counts."],
   problem: ["求中位数最快的通用方法 quickselect 要反复移动数据，而且数据增加后得从头再来。许多应用是边收数据边更新结果。",
     "The fastest general method for a median, quickselect, moves data around repeatedly and starts from scratch when data are added. Many applications keep receiving data and need an updated answer."],
   idea: ["中位数不需要知道所有数的顺序，只需要知道<b>有多少个数比它小</b>。计数正好回答这个问题，而且计数可以累加、可以更新。",
@@ -120,8 +120,8 @@ defineEntry("binmedian", {
     ["在那一箱里重复；或者直接用箱中心，得到近似值。", "Repeat inside that bin, or take its center as an approximate answer."],
   ],
   deep: [fusionSection("binmedian")],
-  tradeoff: ["它要看到每个数，省的是排序和内存。只有几十个数时，直接排序就很快。最坏情况下，数据会挤在一箱里，要多做几轮。",
-    "It looks at every number; what it saves is sorting and memory. For only a few dozen numbers, plain sorting is fast. In the worst case the data crowd into one bin and more rounds are needed."],
+  tradeoff: ["它要看到每个数，而且要扫几遍：先算均值和标准差，再分箱。它省的是更新时的重算，不是内存；论文说它和 quickselect 需要的额外空间都是固定的。只有几十个数时，直接排序就很快。最坏情况下，数据会挤在一箱里，要多做几轮。",
+    "It looks at every number, in several passes: first for the mean and standard deviation, then for the bins. It saves rework when data are added, not memory; the paper says that it and quickselect both need a fixed amount of extra space. For only a few dozen numbers, plain sorting is fast. In the worst case the data crowd into one bin and more rounds are needed."],
   legacy: ["分箱计数求中位数的想法更早就有：Huang 等人在 1979 年用直方图做图像的中值滤波，窗口移动时只更新进出的像素。", "Counting in bins to get a median is older: in 1979 Huang and colleagues used a histogram for median filtering of images, updating only the pixels that enter and leave the window."],
   modules: ["fusion", "quantization"],
 });
@@ -164,8 +164,8 @@ defineEntry("range-quantile", {
 defineEntry("median-uncertainty", {
   short: ["不确定数据的中位数", "Median from ranges"],
   tldr: [
-    "有些数暂时只知道大致范围，查准其中一个要付出代价。怎样花最少的代价，把中位数确定到够用的精度？Feder 等五位作者在 2000 年提出并解决了这个问题，给出了事先选好查谁、以及边查边选两种情况下的最优算法。关键的观察很简单：把所有下限排序取中间，再把所有上限排序取中间，真正的中位数一定在两者之间。范围完全在外面的数，不用查准，只要记住它偏低还是偏高。论文写的是数据库里的数。",
-    "Sometimes you know numbers only as ranges, and finding out one exactly has a cost. How do you pin down the median well enough at the lowest cost? Five authors led by Feder posed and solved this in 2000, with optimal algorithms both for choosing all the queries in advance and for choosing them one after another. The key observation is simple. Take the middle one of all lower limits, and the middle one of all upper limits: the true median lies between them. A number whose range is entirely outside need not be found exactly; only remember whether it is too low or too high. The paper is about values in databases.",
+    "有些数暂时只知道大致范围，查准其中一个要付出代价。怎样花最少的代价，把中位数确定到够用的精度？Feder 等五位作者在 2000 年研究了这个问题，给出了事先选好查谁、以及边查边选两种情况下的最优算法。这里用一个简单的事实来说明：把所有下限排序取中间，再把所有上限排序取中间，真正的中位数一定在两者之间。范围完全在外面的数，不用查准，只要记住它偏低还是偏高。论文讨论的是一般的数值，不是压缩数据。",
+    "Sometimes you know numbers only as ranges, and finding out one exactly has a cost. How do you pin down the median well enough at the lowest cost? Five authors led by Feder studied this in 2000, with optimal algorithms both for choosing all the queries in advance and for choosing them one after another. A simple fact shows how this can work. Take the middle one of all lower limits, and the middle one of all upper limits: the true median lies between them. A number whose range is entirely outside need not be found exactly; only remember whether it is too low or too high. The paper is about numbers in general, not compressed data.",
   ],
   hook: ["只知道每个数的范围，也能圈出中位数；只查那些还会影响答案的数。", "Ranges are enough to corner the median; look up only the numbers that can still change it."],
   problem: ["数据库为了省通信，常在本地只保存远处数据的一个范围。要算准中位数，把每个数都查一遍太贵，而大多数数其实离中间很远，查准了也不改变答案。",
@@ -192,8 +192,8 @@ defineEntry("median-uncertainty", {
     ["否则查准一个仍与它重叠的数，更新后重复。", "Otherwise look up a number that still overlaps it, update, and repeat."],
   ],
   deep: [fusionSection("median-uncertainty")],
-  tradeoff: ["论文里查一次就得到准确值，每个数单独付费。如果许多数彼此接近，它们的范围都会重叠，几乎都得查。我们只读到了论文摘要和开头，没有读到完整证明。",
-    "In the paper one query reveals the exact value, and each number is paid for separately. If many numbers are close, their ranges all overlap and nearly all must be looked up. We could read only the abstract and opening of the paper, not the full proofs."],
+  tradeoff: ["论文里查一次就得到准确值，每个数单独付费。如果许多数彼此接近，它们的范围都会重叠，几乎都得查。我们只读到了论文摘要和开头，没有读到完整算法和证明；上面的步骤是按这个思路写的说明，不是论文的算法。",
+    "In the paper one query reveals the exact value, and each number is paid for separately. If many numbers are close, their ranges all overlap and nearly all must be looked up. We could read only the abstract and opening of the paper, not the full algorithms and proofs; the steps above illustrate the idea and are not the paper's algorithm."],
   legacy: () => [`由此发展出“可探查的不确定数据”这一研究方向，后来扩展到最短路径、最小生成树等问题。按误差决定读多少数据的例子，见<a class="text-link" href="#method/qoi-retrieval">按结果误差读取</a>。`,
     `It helped start a line of research on uncertain data that can be probed, later extended to shortest paths, minimum spanning trees and more. For an example where the error decides how much to read, see <a class="text-link" href="#method/qoi-retrieval">reading by result error</a>.`],
   modules: ["fusion"],
@@ -202,8 +202,8 @@ defineEntry("median-uncertainty", {
 defineEntry("qoi-retrieval", {
   short: ["按结果误差读取", "Read by result error"],
   tldr: [
-    "用户通常不要原始数据，而要由它算出的结果，例如由三个速度分量算出的风速。普通压缩器只保证原始数据的误差，结果会差多少却不清楚。SC24 的这篇论文把数据按精度分层存放，先读一点，算出结果的误差上限；不够准就再读一些，直到结果的误差保证在用户要求之内。它能处理由多项式、开方、加、乘、除组合成的公式。论文报告，在保证结果误差的前提下，传输比直接传原始数据快 2 倍以上。2026 年的 QProR 进一步减少了读取量。两篇论文列出的函数里都没有中位数，因为中位数靠比较，不是这类公式。",
-    "Users rarely want the raw data; they want something computed from it, such as a wind speed from three velocity components. An ordinary compressor bounds the error of the raw data and leaves the error of the result unclear. This SC24 paper stores data in layers of precision, reads a little, and works out a limit on the result's error. If that is not good enough it reads more, until the result is guaranteed to be within what the user asked for. It handles formulas built from polynomials, roots, sums, products and quotients. The paper reports transfers more than twice as fast as sending the raw data, with the result's error guaranteed. QProR reduced the reading further in 2026. Neither paper lists the median among its functions, since a median comes from comparing, not from such a formula.",
+    "用户通常不要原始数据，而要由它算出的结果，例如由三个速度分量算出的风速。普通压缩器只保证原始数据的误差，结果会差多少却不清楚。SC24 的这篇论文把数据按精度分层存放，先读一点，算出结果的误差上限；不够准就再读一些，直到结果的误差保证在用户要求之内。它能处理由多项式、开方、加、乘、除组合成的公式。论文在一组流体模拟数据上，要求总速度的相对误差不超过 10⁻⁵，测得传输比直接传原始数据快 2.02 倍。2026 年的 QProR 进一步减少了读取量。两篇论文列出的函数里都没有中位数，因为中位数靠比较，不是这类公式。",
+    "Users rarely want the raw data; they want something computed from it, such as a wind speed from three velocity components. An ordinary compressor bounds the error of the raw data and leaves the error of the result unclear. This SC24 paper stores data in layers of precision, reads a little, and works out a limit on the result's error. If that is not good enough it reads more, until the result is guaranteed to be within what the user asked for. It handles formulas built from polynomials, roots, sums, products and quotients. On one set of fluid-simulation data, with the total velocity guaranteed to a relative error of 10⁻⁵, the paper measured a transfer 2.02 times as fast as sending the raw data. QProR reduced the reading further in 2026. Neither paper lists the median among its functions, since a median comes from comparing, not from such a formula.",
   ],
   hook: ["先读一点，算出结果的误差上限；不够准再继续读。", "Read a little, bound the error of the result, and read on only if it is not good enough."],
   problem: ["科学数据太大，不可能每次都完整传输。分层读取的方法已经有了，但只能控制原始数据的误差。用户只好凭经验选一个很严的误差，读得比需要的多，仍然没有保证。",
@@ -218,7 +218,7 @@ defineEntry("qoi-retrieval", {
     L("按结果的误差决定读多少", "The result's error decides how much to read")),
   caption: ["是否继续读，由结果的误差决定，而不是原始数据的误差。", "Whether to read on depends on the error of the result, not of the raw data."],
   how: [
-    ["把数据按精度从高到低分层存放，可以逐层读取。", "Store the data in layers of precision that can be read one after another."],
+    ["把数据从粗到细分层存放，可以逐层读取。", "Store the data in layers of precision that can be read one after another."],
     ["先读少量数据，得到每个变量的误差上限。", "Read a little and get an error limit for each variable."],
     ["用公式推出结果的误差上限，看最差的点。", "Derive the result's error limit and look at the worst point."],
     ["不够准就收紧相关变量的误差，再读一些，重复。", "If it is too large, tighten the variables involved, read more, and repeat."],
@@ -236,15 +236,15 @@ defineEntry("dct-background", {
   short: ["压缩域背景提取", "DCT backgrounds"],
   parentNotes: {
     dct: ["每块的 DCT 系数包含整块的全部细节，所以可以整块复制，不用先还原成像素。", "A block's DCT coefficients hold all of its detail, so a block can be copied without turning it into pixels."],
-    "dc-image": ["同样只读 DC（块均值）来做判断；不同的是，这里判断完再取回细节，得到全分辨率的背景。", "It also decides from the DC, the block mean, alone. The difference is that the detail is then fetched, giving a full-resolution background."],
+    "dc-image": ["论文没有引用它，这是我们的对照：同样只读 DC（块均值）来做判断；不同的是，这里判断完再取回细节，得到全分辨率的背景。", "The paper does not cite it; the comparison is ours. It also decides from the DC, the block mean, alone. The difference is that the detail is then fetched, giving a full-resolution background."],
   },
   tldr: [
-    "监控视频里人来车往，怎样得到没有人的背景？常用的做法是对每个像素取多帧的中位数，但要先把视频完整解码。Wang、Chen 和 Yang 在 2005 年直接用压缩数据来做：每个 8×8 块只看它的 DC 系数，也就是块均值。在最近几帧里找出均值居中的那一帧，然后把那一帧的整块系数复制过来当背景。这样每块只比较一次，而不是 64 次，也不用反 DCT。论文报告它比在像素上计算快约 4 倍，看起来一样好。结果不是严格的逐像素中位数，而是一块真实出现过的画面。这个思路也适合多日期影像：先用粗略图挑日期，再只读那一天的细节。",
-    "People and cars pass through a surveillance video. How do you get the background without them? A common way is the median of each pixel over many frames, but that means decoding the video in full. In 2005 Wang, Chen and Yang worked on the compressed data instead. For each 8×8 block they look only at its DC coefficient, the block's mean. Among recent frames they find the one whose mean is in the middle and copy that frame's whole block of coefficients as the background. Each block takes one comparison of means instead of 64, and no inverse DCT. The paper reports about 4 times the speed of the pixel version with results that look as good. The outcome is not a true pixel-by-pixel median but a piece of picture that really occurred. The idea also suits images of many dates: choose the date from a coarse picture, then read only that date's detail.",
+    "监控视频里人来车往，怎样得到没有人的背景？常用的做法是对每个像素取多帧的中位数，但要先把视频完整解码。Wang、Chen 和 Yang 在 2005 年直接用压缩数据来做：每个 8×8 块只看它的 DC 系数，也就是块均值。在最近几帧里找出均值居中的那一帧，然后把那一帧的整块系数复制过来当背景。这样每块只求一次中位数，而不是 64 次，也不用反 DCT。论文报告，与先解码再在像素上计算相比，中位数法快约 4.3 倍，三种背景模型平均快约 3.9 倍，看起来一样好。结果不是严格的逐像素中位数：每个颜色分量的整块都来自某一帧，但亮度和两个色度分别选，可能来自不同的帧。按我们的理解，这个思路也适合多日期影像：先用粗略图挑日期，再只读那一天的细节。",
+    "People and cars pass through a surveillance video. How do you get the background without them? A common way is the median of each pixel over many frames, but that means decoding the video in full. In 2005 Wang, Chen and Yang worked on the compressed data instead. For each 8×8 block they look only at its DC coefficient, the block's mean. Among recent frames they find the one whose mean is in the middle and copy that frame's whole block of coefficients as the background. Each block takes one median instead of 64, and no inverse DCT. Compared with decoding and then working on pixels, the paper reports about 4.3 times the speed for the median and 3.9 on average over three background models, with results that look as good. The outcome is not a true pixel-by-pixel median: each color component's block comes whole from one frame, but brightness and the two color components are chosen separately and may come from different frames. By our reading, the idea also suits images of many dates: choose the date from a coarse picture, then read only that date's detail.",
   ],
   hook: ["每块只比较均值，选出居中的一帧，整块复制它的系数。", "Compare only block means, pick the middle frame, and copy its whole block of coefficients."],
-  problem: ["摄像机整天录像，存的是压缩视频。背景建模的方法都在像素上计算，每一帧都要先做反 DCT，而这是解码里最费时间的一步。",
-    "Cameras record all day and store compressed video. Background methods worked on pixels, so every frame needed an inverse DCT first, the most expensive step of decoding."],
+  problem: ["摄像机整天录像，存的是压缩视频。背景建模的方法大多在像素上计算，每一帧都要先做反 DCT，而这是解码里最费时间的一步。已有的压缩域方法多半只用 DC，结果只能精确到块。",
+    "Cameras record all day and store compressed video. Most background methods worked on pixels, so every frame needed an inverse DCT first, the most expensive step of decoding. Earlier compressed-domain methods mostly used the DC alone and were accurate only to a block."],
   idea: () => [`一块里只要有行人经过，<b>块均值</b>就会偏离平常的值。所以比较均值就足以判断哪一帧是干净的，不需要细节。均值居中的那一帧大概率没有被遮挡，直接用它的整块${term("coefficient", "系数")}。`,
     `When someone walks through a block, the <b>block's mean</b> moves away from its usual value. Comparing means is therefore enough to tell which frames are clean; no detail is needed. The frame in the middle is probably unobstructed, so use its whole block of ${term("coefficient", "coefficients")}.`],
   figure: () => figSvg(560, 196,
@@ -256,13 +256,13 @@ defineEntry("dct-background", {
   caption: ["灰色的两帧有东西经过，均值明显偏高。只有被选中的一帧需要读细节。", "Something passed through the two gray frames, so their means are high. Only the chosen frame's detail is read."],
   how: [
     ["解开熵编码，读出最近几帧中每个块的 DC 系数。", "Undo the entropy coding and read each block's DC coefficient in recent frames."],
-    ["对每个块位置，找出 DC 居中的那一帧。", "At each block position find the frame whose DC is the middle one."],
+    ["对每个块位置和每个颜色分量，找出 DC 居中的那一帧。", "For each block position and color component, find the frame whose DC is the middle one."],
     ["把那一帧的 64 个系数整块复制到背景里。", "Copy that frame's 64 coefficients into the background."],
     ["需要看图时，对背景做一次反 DCT。", "When a picture is needed, apply one inverse DCT to the background."],
   ],
   deep: [fusionSection("dct-background")],
-  tradeoff: ["它假设多数帧里这一块是干净的，而且遮挡物总是更亮或总是更暗。一块里只有一小部分被遮住时，均值变化不大，可能选错。相邻块来自不同帧，光线变化时会出现接缝。结果没有逐像素的误差保证。论文只用了 MPEG-2 视频的帧内编码帧（I 帧）。",
-    "It assumes the block is clean in most frames and that whatever passes is always brighter or always darker. If only a small part is covered the mean barely moves and the choice can be wrong. Neighbouring blocks come from different frames, so changing light can leave seams. There is no error guarantee per pixel. The paper uses only the intra-coded (I) frames of MPEG-2 video."],
+  tradeoff: ["它假设多数帧里这一块是干净的，而且遮挡物总是更亮或总是更暗。下面两点是我们的理解：一块里只有一小部分被遮住时，均值变化不大，可能选错；相邻块来自不同帧，光线变化时可能出现接缝。结果没有逐像素的误差保证。论文的实验只用了 MPEG-2 视频的帧内编码帧（I 帧）。",
+    "It assumes the block is clean in most frames and that whatever passes is always brighter or always darker. Two more limits, by our reading: if only a small part is covered the mean barely moves and the choice can be wrong, and neighbouring blocks come from different frames, so changing light can leave seams. There is no error guarantee per pixel. The experiments use only the intra-coded (I) frames of MPEG-2 video."],
   legacy: () => [`论文还给出了滑动平均和高斯混合两种背景模型的压缩域版本，前者是线性的，和<a class="text-link" href="#method/smith-rowe">系数相加</a>同理。遥感里“每个像素选一次真实观测”的做法见 <a class="text-link" href="#method/medoid">medoid 合成</a>。`,
     `The paper also gives compressed-domain versions of two other background models, a running average and a mixture of Gaussians; the first is linear and works like <a class="text-link" href="#method/smith-rowe">adding coefficients</a>. For remote sensing, where each pixel takes one real observation, see <a class="text-link" href="#method/medoid">medoid composites</a>.`],
   modules: ["fusion", "dct"],
@@ -271,8 +271,8 @@ defineEntry("dct-background", {
 defineEntry("medoid", {
   short: ["Medoid 合成", "Medoid composite"],
   tldr: [
-    "把一季的卫星图合成一张时，如果每个波段分别取中位数，红光可能来自五月，近红外来自七月，拼出一组从未真实出现过的颜色。medoid 的做法是：把一个像素在某个日期的所有波段看成一个点，选出到其他日期总距离最小的那个点。它一定是某一次真实观测，所以波段之间的关系保持不变；少数没被发现的云离得很远，不会被选中。Flood 在 2013 年用它为 Landsat 制作季节合成图，与常用的最大 NDVI 合成相比，它更能代表整个季节。代价是要看到每个日期的全部波段，还要两两计算距离。这是一种融合规则，不是压缩方法。",
-    "When a season of satellite images is merged into one, taking the median of each band separately may combine red from May with near infrared from July, a set of colors that never occurred. The medoid treats all bands of a pixel on one date as a point and picks the point with the smallest total distance to the others. It is always a real observation, so the relation between bands is kept, and a few missed clouds lie far away and are not chosen. Flood used it in 2013 for seasonal Landsat composites and found it more representative of the season than the usual maximum-NDVI composite. The price is that every band of every date must be available, with distances computed between all pairs. It is a rule for fusion, not a compression method.",
+    "把一季的卫星图合成一张时，如果每个波段分别取中位数，红光可能来自五月，近红外来自七月，拼出一组从未真实出现过的颜色。medoid 的做法是：把一个像素在某个日期的所有波段看成一个点，选出到其他日期总距离最小的那个点。它一定是某一次真实观测，所以波段之间的关系保持不变；少数没被发现的云离得很远，不会被选中。Flood 在 2013 年用它为 Landsat 制作季节合成图，在澳大利亚昆士兰的一景上，它比常用的最大 NDVI 合成更能代表整个季节；作者也承认，这种比较有些循环论证。代价是要看到每个日期的全部波段，还要两两计算距离。这是一种融合规则，不是压缩方法。",
+    "When a season of satellite images is merged into one, taking the median of each band separately may combine red from May with near infrared from July, a set of colors that never occurred. The medoid treats all bands of a pixel on one date as a point and picks the point with the smallest total distance to the others. It is always a real observation, so the relation between bands is kept, and a few missed clouds lie far away and are not chosen. Flood used it in 2013 for seasonal Landsat composites and, on one scene in Queensland, Australia, found it more representative of the season than the usual maximum-NDVI composite; the author admits the comparison is somewhat circular. The price is that every band of every date must be available, with distances computed between all pairs. It is a rule for fusion, not a compression method.",
   ],
   hook: ["所有波段一起看，选出最居中的那一天，保证颜色真实出现过。", "Look at all bands together and pick the most central date, so the colors really occurred."],
   problem: ["单张卫星图常有云，要把几个月的图合成一张。常用的最大 NDVI 合成每次都选植被最绿的一天，结果偏向一个极端，不能代表整个季节。",
@@ -294,8 +294,8 @@ defineEntry("medoid", {
     ["选总和最小的日期，复制它的全部波段。", "Take the date with the smallest sum and copy all its bands."],
   ],
   deep: [fusionSection("medoid")],
-  tradeoff: ["n 个日期要算约 n² 次距离，而且要有全部波段的像素值，省不了解码。相邻像素可能选到不同日期，画面会有颗粒感。论文没有和逐波段中位数比较。",
-    "With n dates it takes about n² distances and needs the pixels of every band, so it saves no decoding. Neighbouring pixels may pick different dates, which gives a grainy look. The paper does not compare against a median per band."],
+  tradeoff: ["n 个日期要算约 n² 次距离，而且要有全部波段的像素值，省不了解码。如果至少一半的观测是漏掉的云，它也会选错。相邻像素可能选到不同日期，按我们的理解，画面可能有颗粒感。论文没有和逐波段中位数比较。",
+    "With n dates it takes about n² distances and needs the pixels of every band, so it saves no decoding. If half or more of the observations are missed clouds, it fails too. Neighbouring pixels may pick different dates, which by our reading can look grainy. The paper does not compare against a median per band."],
   legacy: () => [`2017 年，Roberts 等人改用<b>几何中位数</b>（geomedian）：找一个总距离最小的位置，但不要求它是真实观测，画面更平滑。2023 年一项研究比较了十种 Landsat 合成方法，没有一种在所有任务上都最好。`,
     `In 2017 Roberts and colleagues used the <b>geometric median</b> (geomedian): the position with the smallest total distance, whether or not it was observed, which looks smoother. A 2023 study compared ten Landsat compositing methods and found none best at everything.`],
   modules: ["fusion"],
@@ -306,8 +306,8 @@ defineEntry("medoid", {
 defineEntry("latent-inference", {
   short: ["直接用 latent 推理", "Inference on latents"],
   tldr: [
-    "学习型编码器先把图像变成一组较小的数，叫作 latent，再压缩存下来。要识别图里有什么，通常得先用解码器还原图像，再交给另一个网络。Torfason 等人在 2018 年跳过了还原这一步：把识别网络的前几层去掉，直接读 latent。在约 0.6 比特每像素时，前五名正确率是 87.85%，而先解码再识别是 88.34%；在最低的约 0.1 比特每像素时，图像分割反而更准。运算量减少到原来的一半左右。它说明 latent 里已经有任务需要的信息。",
-    "A learned codec turns an image into a smaller set of numbers, the latents, and stores those. To recognise what is in the picture you would normally run the decoder and pass the image to another network. In 2018 Torfason and colleagues skipped that step: remove the first layers of the recognition network and feed it the latents. At about 0.6 bits per pixel the right class is in the top five 87.85% of the time, against 88.34% when decoding first; at the lowest rate, about 0.1 bits per pixel, segmentation is even more accurate. The computation drops to roughly half. It shows that latents already hold what a task needs.",
+    "学习型编码器先把图像变成一组较小的数，叫作 latent，再压缩存下来。要识别图里有什么，通常得先用解码器还原图像，再交给另一个网络。Torfason 等人在 2018 年跳过了还原这一步：把识别网络的前几层去掉，直接读 latent。在约 0.6 比特每像素时，前五名正确率是 87.85%，而先解码再识别是 88.34%；在最低的约 0.1 比特每像素时，图像分割反而更准。分类的运算量减少到原来的一半到三分之二。它说明 latent 里已经有任务需要的信息。",
+    "A learned codec turns an image into a smaller set of numbers, the latents, and stores those. To recognise what is in the picture you would normally run the decoder and pass the image to another network. In 2018 Torfason and colleagues skipped that step: remove the first layers of the recognition network and feed it the latents. At about 0.6 bits per pixel the right class is in the top five 87.85% of the time, against 88.34% when decoding first; at the lowest rate, about 0.1 bits per pixel, segmentation is even more accurate. The computation for classification drops to between a half and two thirds. It shows that latents already hold what a task needs.",
   ],
   hook: ["不运行解码器，让识别网络直接读压缩后的 latent。", "Skip the decoder and let the recognition network read the compressed latents."],
   problem: ["服务器上的图像多以压缩形式存放，而且很多只给机器看。每次分析都先还原成像素，再由另一个网络重新提取特征，等于把编码器做过的工作拆掉重来。",
@@ -343,9 +343,9 @@ defineEntry("latent-inference", {
           ["cResNet-72", "latent", "–", 4, 17, 3, "5.36"],
         ], { prose: true }) +
         L("<p>中间四列是每种尺寸下残差块的个数。从图像出发还要先运行解码器，所以总运算量更大。</p>" +
-          "<p><b>分割网络</b>用的是 DeepLab 的做法。先在 ImageNet 上训练好 cResNet，再把一部分卷积换成空洞卷积（卷积核的取样点隔开，看得更广，又不缩小特征图），让输出保持 latent 的 28×28 大小。最后的分类层换成 ASPP：四个并行的空洞卷积分支，间隔分别是 6、12、18、24，给出每个位置属于哪一类。</p>",
+          "<p><b>分割网络</b>用的是 DeepLab 的做法。先在 ImageNet 上训练好 cResNet，再把一部分卷积换成空洞卷积（卷积核的取样点隔开，看得更广，又不缩小特征图），让输出和 latent 一样大。最后的分类层换成 ASPP：四个并行的空洞卷积分支，间隔分别是 6、12、18、24，给出每个位置属于哪一类。</p>",
           "<p>The middle four columns count the residual blocks at each size. Starting from an image also means running the decoder first, so the total is higher.</p>" +
-          "<p><b>The segmenter</b> follows DeepLab. A cResNet trained on ImageNet has some of its convolutions replaced by atrous ones, whose sampling points are spread apart so they see more without shrinking the feature map. The output keeps the latents' size, 28×28 here. The final classification layer becomes ASPP: four parallel atrous branches with rates 6, 12, 18 and 24, which give the class at every position.</p>"),
+          "<p><b>The segmenter</b> follows DeepLab. A cResNet trained on ImageNet has some of its convolutions replaced by atrous ones, whose sampling points are spread apart so they see more without shrinking the feature map. The output keeps the latents' size. The final classification layer becomes ASPP: four parallel atrous branches with rates 6, 12, 18 and 24, which give the class at every position.</p>"),
     },
     {
       id: "losses",
@@ -358,8 +358,8 @@ defineEntry("latent-inference", {
           m("L<sub>c</sub> = MSE(x, x̂) + β · max(H(q) − H<sub>t</sub>, 0)", L("压缩的 loss", "Compression loss")) +
           L(`<ul><li><b>MSE(x, x̂)</b>：原图和还原图的${term("mse")}。</li><li><b>H(q)</b>：量化后符号的${term("entropy", "熵")}，用直方图估计，代表平均每个符号要几个比特。</li><li><b>H<sub>t</sub></b>：目标熵。低于目标就不再惩罚，所以码率会停在想要的地方。</li><li><b>β</b>：码率的权重。</li></ul>`,
             `<ul><li><b>MSE(x, x̂)</b>: the ${term("mse")} between original and restored image.</li><li><b>H(q)</b>: the ${term("entropy")} of the quantized symbols, estimated with a histogram; roughly the bits each symbol needs.</li><li><b>H<sub>t</sub></b>: the target entropy. Below it there is no penalty, so the bitrate settles where it is wanted.</li><li><b>β</b>: the weight of the bitrate.</li></ul>`) +
-          L(`<p>取整没有可用的梯度。论文的办法是：前向时真的取整，反向传播时换成一个平滑的近似。</p><p><b>第二步，固定压缩网络，训练 cResNet。</b>输入是固定编码器给出的 latent，loss 是分类的${term("cross-entropy", "交叉熵")} ℓ<sub>ce</sub>(y, ŷ)。分割网络接着在 PASCAL VOC 2012 上微调，设置照搬 DeepLab；论文没有另外写出分割的 loss 公式。</p><p><b>第三步（可选），一起微调。</b>编码器、解码器和分类网络从前两步的结果出发，同时更新：</p>`,
-            `<p>Rounding has no useful gradient. The paper really rounds in the forward pass and uses a smooth approximation in the backward pass.</p><p><b>Step 2: freeze the compression network and train the cResNet.</b> The input is the frozen encoder's latents, and the loss is the ${term("cross-entropy")} for classification, ℓ<sub>ce</sub>(y, ŷ). The segmenter is then fine-tuned on PASCAL VOC 2012 with DeepLab's settings; the paper does not write out a separate segmentation loss.</p><p><b>Step 3 (optional): fine-tune together.</b> Encoder, decoder and classifier start from the first two steps and are updated at once:</p>`) +
+          L(`<p>量化没有可用的梯度。论文把每个数换成一组固定值里最近的一个：前向时真的这样做，反向传播时换成一个平滑的近似。</p><p><b>第二步，固定压缩网络，训练 cResNet。</b>输入是固定编码器给出的 latent，loss 是分类的${term("cross-entropy", "交叉熵")} ℓ<sub>ce</sub>(y, ŷ)。分割网络接着在 PASCAL VOC 2012 上微调，设置照搬 DeepLab；论文没有另外写出分割的 loss 公式。</p><p><b>第三步（可选），一起微调。</b>编码器、解码器和分类网络从前两步的结果出发，同时更新：</p>`,
+            `<p>Quantization has no useful gradient. The paper replaces each number by the nearest of a set of fixed values: it really does so in the forward pass and uses a smooth approximation in the backward pass.</p><p><b>Step 2: freeze the compression network and train the cResNet.</b> The input is the frozen encoder's latents, and the loss is the ${term("cross-entropy")} for classification, ℓ<sub>ce</sub>(y, ŷ). The segmenter is then fine-tuned on PASCAL VOC 2012 with DeepLab's settings; the paper does not write out a separate segmentation loss.</p><p><b>Step 3 (optional): fine-tune together.</b> Encoder, decoder and classifier start from the first two steps and are updated at once:</p>`) +
           m("L = γ · [ MSE(x, x̂) + β · max(H(q) − H<sub>t</sub>, 0) ] + ℓ<sub>ce</sub>(y, ŷ)", L("联合训练的 loss", "Joint loss")) +
           L(`<p>γ 调节压缩和分类哪个更重要，论文取 0.001。0.635 比特每像素时 β = 150、H<sub>t</sub> = 1.265；0.0983 时 β = 600、H<sub>t</sub> = 0.8。这样 latent 既要能还原图像，也要方便分类。</p>`,
             `<p>γ balances compression against classification; the paper uses 0.001. At 0.635 bits per pixel β = 150 and H<sub>t</sub> = 1.265; at 0.0983, β = 600 and H<sub>t</sub> = 0.8. The latents must now both restore the image and make classification easy.</p>`);
@@ -384,8 +384,8 @@ defineEntry("latent-inference", {
   ],
   tradeoff: ["网络和编码器绑在一起，换一个编码器就要重新训练。熵解码仍然要做；如果概率由大网络预测，这一步可能才是最慢的。输出没有逐像素的误差保证。",
     "The network is tied to its codec, so a new codec means training again. Entropy decoding is still needed, and when a large network predicts the probabilities that may be the slowest part. The output has no error guarantee per pixel."],
-  legacy: () => [`遥感里有相近的做法，但目的不是压缩：2023 年的 U-TILISE 把有云的时间序列编码成 latent，用注意力沿时间合并，再解码成没有缺口的序列。能存储多时相影像的学习型编码器见 <a class="text-link" href="#method/terracodec">TerraCodec</a>。`,
-    `Remote sensing has a similar design with a goal other than compression: U-TILISE (2023) encodes a cloudy time series into latents, merges them over time with attention, and decodes a series without gaps. For a learned codec that stores images of several dates, see <a class="text-link" href="#method/terracodec">TerraCodec</a>.`],
+  legacy: () => [`遥感里有相近的做法，但目的不是压缩：2023 年的 U-TILISE 把有云的时间序列编码成 latent，用注意力让各个日期互相参考，再解码成没有缺口的序列。能存储多时相影像的学习型编码器见 <a class="text-link" href="#method/terracodec">TerraCodec</a>。`,
+    `Remote sensing has a similar design with a goal other than compression: U-TILISE (2023) encodes a cloudy time series into latents, lets the dates refer to one another through attention, and decodes a series without gaps. For a learned codec that stores images of several dates, see <a class="text-link" href="#method/terracodec">TerraCodec</a>.`],
   modules: ["fusion", "learned"],
 });
 
@@ -403,8 +403,8 @@ defineEntry("wavelet-fusion", {
   hook: ["在小波系数上逐处选细节更强的那张图，最后只逆变换一次。", "Choose the picture with the stronger detail, coefficient by coefficient, then invert once."],
   problem: ["镜头一次只能对焦在一个距离上，不同传感器看到的内容也不一样。把几张图平均，会降低对比度，每张图独有的细节都被冲淡。",
     "A lens focuses at one distance at a time, and different sensors see different things. Averaging the pictures lowers contrast and washes out the detail that only one of them has."],
-  idea: () => [`把“整体亮度”和“细节”分开合并。${term("subband", "细节子带")}里绝对值大的系数对应清楚的边缘，所以<b>细节取强的，粗略部分取平均</b>。`,
-    `Merge overall brightness and detail separately. A large coefficient in a ${term("subband", "detail subband")} means a clear edge, so <b>keep the stronger detail and average the coarse part</b>.`],
+  idea: () => [`把“整体亮度”和“细节”分开合并。${term("subband", "细节子带")}里绝对值大的系数对应清楚的边缘，所以<b>细节取强的</b>；粗略部分常见的做法是取平均，1995 年的论文怎么处理，我们没有核实到。`,
+    `Merge overall brightness and detail separately. A large coefficient in a ${term("subband", "detail subband")} means a clear edge, so <b>keep the stronger detail</b>. The coarse part is commonly averaged; we could not check what the 1995 paper does with it.`],
   figure: () => computeFigure.merge([L("图 A 的系数", "coefficients of A"), L("图 B 的系数", "coefficients of B")], L("选更强的", "keep stronger"), L("按小邻域比较", "compared by neighbourhood"), L("一次逆变换", "one inverse"), L("在小波系数上选择", "Choosing among wavelet coefficients")),
   caption: ["不是相加，而是在每个位置上选一张图。", "Nothing is added: at each place one picture is chosen."],
   how: [
@@ -424,8 +424,8 @@ defineEntry("wavelet-fusion", {
 defineEntry("sma", {
   short: ["SMA 分块摘要", "SMA / zone maps"],
   tldr: [
-    "想求一个大表里“所有高于 20 的值”的总和，不一定要读完整个表。SMA 把数据按存放顺序切成小桶，每桶另外存几个数：最小值、最大值、总和、个数。回答时先看这几个数：整桶都符合，直接用存好的总和；整桶都不符合，跳过；只有拿不准的桶才真的打开。Moerkotte 在 1998 年报告，这些摘要约占原数据的 4%，一个标准查询快了两个数量级。现在很多数据库都有这种功能，常叫 zone map。前提是相邻的数据彼此接近，打乱后就没有用了。",
-    "To sum “all values above 20” in a large table you need not read the whole table. Small materialized aggregates (SMAs) cut the data, in stored order, into buckets and keep a few extra numbers for each: minimum, maximum, sum and count. To answer, look at those first. If a whole bucket qualifies, use its stored sum; if none of it does, skip it; open only the buckets in doubt. In 1998 Moerkotte reported summaries of about 4% of the data size and a standard query two orders of magnitude faster. Many databases now have this, often under the name zone maps. It works only when neighbouring data are similar; shuffle them and it is useless.",
+    "想求一个大表里“所有高于 20 的值”的总和，不一定要读完整个表。SMA 把数据按存放顺序切成小桶，每桶另外存几个数：最小值、最大值、总和、个数。回答时先看这几个数：整桶都符合，直接用存好的总和；整桶都不符合，跳过；只有拿不准的桶才真的打开。Moerkotte 在 1998 年报告，这些摘要约占原数据的 4%，一个标准查询（TPC-D 查询 1，1 GB 数据，按日期排好序）从 128 秒降到 4.9 秒，数据已在内存时是 1.9 秒。现在很多数据库都有这种功能，常叫 zone map。前提是相邻的数据彼此接近，打乱后就没有用了。",
+    "To sum “all values above 20” in a large table you need not read the whole table. Small materialized aggregates (SMAs) cut the data, in stored order, into buckets and keep a few extra numbers for each: minimum, maximum, sum and count. To answer, look at those first. If a whole bucket qualifies, use its stored sum; if none of it does, skip it; open only the buckets in doubt. In 1998 Moerkotte reported summaries of about 4% of the data size and a standard query (TPC-D Query 1 on 1 GB, sorted by date) falling from 128 seconds to 4.9, or 1.9 with the data already in memory. Many databases now have this, often under the name zone maps. It works only when neighbouring data are similar; shuffle them and it is useless.",
   ],
   hook: ["每个小桶存最小、最大、总和、个数，只打开拿不准的桶。", "Keep each bucket's min, max, sum and count, and open only the buckets in doubt."],
   problem: ["数据仓库的查询常要扫过大部分数据。传统索引在这种情况下反而更慢，因为它让磁盘跳来跳去；预先算好所有组合的结果，又太占空间，也只能回答事先想到的问题。",
@@ -455,16 +455,16 @@ defineEntry("sma", {
 defineEntry("ddsketch", {
   short: ["DDSketch", "DDSketch"],
   parentNotes: {
-    "q-digest": ["同样靠“计数可以相加”来合并。q-digest 限制的是名次误差，DDSketch 改为限制数值的相对误差。",
-      "It also merges because counts can be added. q-digest limits the error in rank; DDSketch limits the relative error of the value instead."],
+    "q-digest": ["论文没有引用它，这是我们的对照：同样靠“计数可以相加”来合并。q-digest 限制的是名次误差，DDSketch 改为限制数值的相对误差。",
+      "The paper does not cite it; the comparison is ours. It also merges because counts can be added. q-digest limits the error in rank; DDSketch limits the relative error of the value instead."],
   },
   tldr: [
     "DDSketch 是一种可以合并的分位数摘要，它保证答案的相对误差，例如不超过 1%。做法是让箱子按比例变宽：每个箱子的上限是下限的固定倍数，所以大数用宽箱，小数用窄箱，箱里的每个数与代表值的相对差距都不超过设定值。每个箱只存一个计数。箱子的边界事先定好，与数据无关，因此两份摘要合并时，把相同箱号的计数相加就行，没有额外误差。Datadog 的三位作者在 2019 年提出它，用来监控网站延迟。",
     "DDSketch is a mergeable summary for quantiles that guarantees the relative error of its answer, for example at most 1%. Its boxes grow in proportion: each box's upper limit is a fixed multiple of its lower one, so large numbers get wide boxes and small numbers narrow ones, and every number in a box is within the chosen relative distance of one shared answer. Each box stores only a count. The limits are fixed in advance and do not depend on the data, so two summaries merge by adding the counts of matching boxes, with no extra error. Three authors at Datadog proposed it in 2019 to monitor website delays.",
   ],
   hook: ["箱子按比例变宽，合并只需相加，任何分位数的相对误差都有上限。", "Boxes grow in proportion; merging is addition, and every quantile has a bounded relative error."],
-  problem: ["以前的摘要保证的是名次误差，例如“答案的名次最多差 1%”。如果数据里有少量特别大的值，名次只差一点，数值却可能差好几倍。",
-    "Earlier summaries bounded the error in rank: “the answer is at most 1% off in rank”. When a few values are extremely large, a tiny error in rank can mean a value several times too big."],
+  problem: ["以前的摘要大多保证的是名次误差，例如“答案的名次最多差 1%”。如果数据里有少量特别大的值，名次只差一点，数值却可能差好几倍。",
+    "Most earlier summaries bounded the error in rank: “the answer is at most 1% off in rank”. When a few values are extremely large, a tiny error in rank can mean a value several times too big."],
   idea: () => [`按 log 分箱：箱号 i = ⌈log<sub>γ</sub> x⌉，γ = (1 + α) ÷ (1 − α)。同一箱里最大和最小的数只差 γ 倍，取合适的中间值，误差就不超过 α。这也是一种${term("quantization", "量化")}。`,
     `Bin by logarithm: box i = ⌈log<sub>γ</sub> x⌉ with γ = (1 + α) ÷ (1 − α). The largest and smallest numbers in a box differ by a factor of γ, so a suitable middle value is off by at most α. This is a form of ${term("quantization", "quantization")}.`],
   figure: () => figSvg(560, 170,
@@ -482,7 +482,7 @@ defineEntry("ddsketch", {
   deep: [fusionSection("ddsketch")],
   tradeoff: ["接近 0 的数需要无穷多个箱，要另外处理；负数也要单独一组。箱子太多时，会把最小的几箱并在一起，那里就失去保证。",
     "Numbers near 0 would need endless boxes and are handled separately, as are negative ones. If there are too many boxes the smallest are merged, and the guarantee is lost there."],
-  legacy: ["它在 Datadog 的监控系统里大规模使用。KLL 和 t-digest 是另外两种常见选择：前者保证名次误差，后者实际很准，但没有数学上的误差上限。", "Datadog uses it at large scale for monitoring. KLL and t-digest are two other common choices: the first bounds the error in rank, the second is accurate in practice but has no proven error limit."],
+  legacy: ["它在 Datadog 的监控系统里大规模使用。KLL 和 t-digest 是另外两种常见选择：前者保证名次误差，后者的名次在实际中很准，但没有数学上的误差上限，数值的相对误差仍可能很大。", "Datadog uses it at large scale for monitoring. KLL and t-digest are two other common choices: the first bounds the error in rank, the second is accurate in rank in practice, but has no proven limit and can still be far off in relative value."],
   modules: ["fusion", "quantization"],
 });
 
@@ -492,21 +492,21 @@ defineEntry("v2vnet", {
     hyperprior: ["每辆车发送的特征图，就是用这种带超先验的学习型编码器压缩的。", "Each car's feature map is compressed with this kind of learned codec, hyperprior included."],
   },
   tldr: [
-    "几辆车各自看到路口的一部分，怎样合起来看得更全？发原始激光数据太大，只发检测结果又丢了太多信息。V2VNet 在 2020 年选了中间的办法：每辆车先用网络把自己看到的变成特征图，各自用学习型编码器压缩后广播。收到的车解开这些特征，换算到自己的位置，再用一个图网络取平均合并，直接给出周围有什么、会怎么移动。因为合并用的是平均，来几辆车、顺序如何都可以。论文说压缩率达到 417 倍，检测精度从 68.5 升到 89.9。注意：每份特征仍要先做熵解码，再过一个小解码网络。",
-    "Several cars each see part of a junction. How can they see more together? Raw lidar data are too large to send, and sending only detections loses too much. V2VNet (2020) takes the middle way. Each car turns what it sees into a feature map with a network, compresses it on its own with a learned codec, and broadcasts it. A receiving car decodes these features, shifts them to its own position, and merges them with a graph network that averages, directly giving what is around and how it will move. Because merging is an average, any number of cars in any order will do. The paper reports a compression rate of 417 times and detection accuracy rising from 68.5 to 89.9. Note that each message still needs entropy decoding and a small decoder network first.",
+    "几辆车各自看到路口的一部分，怎样合起来看得更全？发原始激光数据太大，只发检测结果又丢了太多信息。V2VNet 在 2020 年选了中间的办法：每辆车先用网络把自己看到的变成特征图，各自用学习型编码器压缩后广播。收到的车解开这些特征，换算到自己的位置，再用一个图网络取平均合并，直接给出周围有什么、会怎么移动。因为合并用的是平均，来几辆车、顺序如何都可以。在模拟数据上，论文的检测精度（AP，重合度 0.7）从单车的 68.5 升到 89.9，这是不压缩特征时的结果；压缩 417 倍后只略微下降。注意：每份特征仍要先做熵解码，再过一个小解码网络。",
+    "Several cars each see part of a junction. How can they see more together? Raw lidar data are too large to send, and sending only detections loses too much. V2VNet (2020) takes the middle way. Each car turns what it sees into a feature map with a network, compresses it on its own with a learned codec, and broadcasts it. A receiving car decodes these features, shifts them to its own position, and merges them with a graph network that averages, directly giving what is around and how it will move. Because merging is an average, any number of cars in any order will do. On simulated data, detection accuracy (AP at an overlap of 0.7) rises from 68.5 for a single car to 89.9 with uncompressed features; compressing them 417 times lowers it only slightly. Note that each message still needs entropy decoding and a small decoder network first.",
   ],
   hook: ["每辆车各自压缩特征图，接收方把收到的几份平均成一份。", "Each car compresses its own features, and the receiver averages however many arrive."],
   problem: ["一辆车的传感器会被别的车挡住。车之间可以通信，但带宽有限，而且附近有几辆车、是哪几辆，事先不知道。",
     "One car's sensors are blocked by other vehicles. Cars can talk to each other, but bandwidth is limited, and nobody knows in advance how many cars will be near or which."],
-  idea: () => [`在<b>特征</b>这一层合并：它比原始数据小，又比最终结果保留了更多信息。各车的编码器互不依赖，合并时用与顺序无关的平均，所以<b>缺哪一份都能工作</b>。`,
-    `Merge at the level of <b>features</b>: smaller than raw data, richer than final results. The encoders do not depend on one another, and merging uses an average that ignores order, so it <b>works whichever messages are missing</b>.`],
+  idea: () => [`在<b>特征</b>这一层合并：它比最终结果保留了更多信息，压缩后又很小。没有压缩时，特征其实比原始激光数据还大（论文里是 10.0 MB 对 3.95 MB），压缩后只有约 0.02 MB。各车的编码器互不依赖，合并时用与顺序无关的平均，所以<b>缺哪一份都能工作</b>。`,
+    `Merge at the level of <b>features</b>: richer than final results, and small once compressed. Uncompressed, the features are in fact larger than the raw lidar data (10.0 MB against 3.95 MB in the paper); compressed, they take about 0.02 MB. The encoders do not depend on one another, and merging uses an average that ignores order, so it <b>works whichever messages are missing</b>.`],
   figure: () => computeFigure.merge([L("车 1：压缩特征", "car 1: features"), L("车 2：压缩特征", "car 2: features"), L("车 3：压缩特征", "car 3: features")], L("对齐，取平均", "align, average"), L("几份都可以", "any number"), L("一个结果", "one result"), L("合并各自压缩的特征", "Merging separately compressed features")),
   caption: ["每份特征单独压缩；合并后只运行一次后面的网络。", "Each set of features is compressed on its own; the rest of the network runs once after merging."],
   how: [
     ["每辆车用同样的网络，把传感器数据变成特征图。", "Every car turns its sensor data into a feature map with the same network."],
     ["用带超先验的学习型编码器量化、熵编码，然后广播。", "Quantize and entropy-code it with a learned hyperprior codec, then broadcast."],
     ["接收方解码每份特征，按位置和时间差对齐。", "The receiver decodes each message and aligns it for position and delay."],
-    ["用掩码标出看不到的地方，对其余的取平均，反复几轮，再输出结果。", "Mask what a sender could not see, average the rest over a few rounds, and output the result."],
+    ["用掩码标出看不到的地方，对其余的取平均，再用一个门控网络更新自己的特征；反复几轮后输出结果。", "Mask what a sender could not see, average the rest, and update the car's own features through a gated network. Repeat for a few rounds, then output the result."],
   ],
   deep: [fusionSection("v2vnet")],
   tradeoff: ["平均会受离群值影响，一份错误的特征也会混进结果。对齐不准，精度就会下降。它输出的是检测和预测，不是图像，也没有误差保证。每份都要单独解码，所以车越多，计算越多。",
@@ -519,14 +519,14 @@ defineEntry("v2vnet", {
 defineEntry("alphaearth", {
   short: ["AlphaEarth 时间汇总", "AlphaEarth"],
   tldr: [
-    "AlphaEarth Foundations 把一个地点一段时间里的许多次卫星观测，合成一小段数字，叫作 embedding，每 10 米见方的位置只占 64 字节。做法是用网络先把每次观测变成特征，再让它们沿时间互相参考，最后用注意力汇总：按“想问的时间段”给每次观测打分，再加权合成一个。所以同一批观测，可以问一年，也可以问别的时间段。Google DeepMind 在 2025 年发表了它，并公开了 2017 到 2024 年的全球年度结果。目标是给制图等任务提供特征，不是还原图像。",
-    "AlphaEarth Foundations merges many satellite observations of a place over a period into a short run of numbers, an embedding, of only 64 bytes for each 10-metre square. A network turns each observation into features, lets them refer to one another across time, and then summarises with attention: every observation gets a score according to the period being asked about, and the weighted sum becomes one result. The same observations can therefore be asked about a year or another period. Google DeepMind published it in 2025 and released yearly global results for 2017 to 2024. The aim is to supply features for mapping and similar tasks, not to restore images.",
+    "AlphaEarth Foundations 把一个地点一段时间里的许多次卫星观测，合成一小段数字，叫作 embedding，每 10 米见方的位置只占 64 字节。做法是用网络先把每次观测变成特征，再让它们沿时间互相参考，最后用注意力汇总：按“想问的时间段”给每次观测打分，再加权合成一个。所以同一批观测，可以问一年，也可以问别的时间段。Google DeepMind 在 2025 年发表了它，并公开了 2017 到 2024 年的全球年度结果。训练时会用解码器重建各种观测，但最终目标是给制图等任务提供特征，不是还原图像。",
+    "AlphaEarth Foundations merges many satellite observations of a place over a period into a short run of numbers, an embedding, of only 64 bytes for each 10-metre square. A network turns each observation into features, lets them refer to one another across time, and then summarises with attention: every observation gets a score according to the period being asked about, and the weighted sum becomes one result. The same observations can therefore be asked about a year or another period. Google DeepMind published it in 2025 and released yearly global results for 2017 to 2024. Training does use decoders that rebuild the observations, but the aim is to supply features for mapping and similar tasks, not to restore images.",
   ],
   hook: ["用注意力把一段时间的观测汇总成 64 字节，可以指定时间段。", "Attention sums up a period of observations in 64 bytes, for whichever period you ask about."],
-  problem: ["同一地点的影像来自不同卫星，时间不规则，又有云。做地图的人通常先合成一张中位数图，再从中提取特征，季节变化就丢了；每个任务还要重做一遍。",
-    "Images of a place come from different satellites, at irregular times, with clouds. Mapmakers usually build a median composite first and extract features from it, which loses the seasons, and they repeat this for every task."],
-  idea: () => [`注意力就是<b>加权平均</b>，不过权重由网络根据内容和问题算出：有云的观测可以得到很低的分数，时间段外的也一样。用一个“查询”代表想问的时间段，就能把长短不一的序列变成固定大小的一份。`,
-    `Attention is a <b>weighted mean</b> whose weights the network works out from the content and the question. A cloudy observation can get a very low score, and so can one outside the period. With one “query” standing for the period, a series of any length becomes a summary of fixed size.`],
+  problem: ["同一地点的影像来自不同卫星，时间不规则，又有云。做地图的人常常先合成一张中位数图，再从中提取特征，季节变化就丢了；每个任务还要重做一遍。",
+    "Images of a place come from different satellites, at irregular times, with clouds. Mapmakers often build a median composite first and extract features from it, which loses the seasons, and they repeat this for every task."],
+  idea: () => [`注意力就是<b>加权平均</b>，不过权重由网络根据内容和问题算出：按我们的理解，有云的观测可以得到很低的分数，时间段外的也一样。用一个“查询”代表想问的时间段，就能把长短不一的序列变成固定大小的一份。`,
+    `Attention is a <b>weighted mean</b> whose weights the network works out from the content and the question. By our reading, a cloudy observation can get a very low score, and so can one outside the period. With one “query” standing for the period, a series of any length becomes a summary of fixed size.`],
   figure: () => figSvg(560, 190,
     [[L("一月", "Jan"), 0.1], [L("四月 ☁", "Apr ☁"), 0.02], [L("六月", "Jun"), 0.42], [L("七月", "Jul"), 0.4], [L("十月", "Oct"), 0.06]].map(([name, w], i) =>
       fig.box(14 + i * 66, 34, 58, 34, name, "fig-box-blue") + '<rect class="fig-box fig-box-accent" x="' + (28 + i * 66) + '" y="' + (132 - w * 110) + '" width="30" height="' + (w * 110) + '"/>').join("") +
@@ -543,8 +543,8 @@ defineEntry("alphaearth", {
   deep: [fusionSection("alphaearth")],
   tradeoff: ["需要很大的训练。64 字节装不下所有细节，发布的数据也不是为还原图像准备的。",
     "Training is very large. Sixty-four bytes cannot hold every detail, and the released data are not meant for restoring images."],
-  legacy: () => [`Embed2Scale 2025 挑战赛的冠军方案用更简单的办法：大多数模型对四个季节各自算特征，拼接起来，再用两层网络压成 1024 个数，总压缩比 7351:1。<a class="text-link" href="#method/terracodec">TerraCodec</a> 的时间模型则用前两个日期预测被云遮住的部分。`,
-    `The winning entry of the 2025 Embed2Scale challenge takes a simpler route: most of its models compute features for each of four seasons, these are placed side by side, and two network layers squeeze them into 1,024 numbers, 7351:1 overall. The temporal model of <a class="text-link" href="#method/terracodec">TerraCodec</a> instead predicts cloud-covered parts from two other dates.`],
+  legacy: () => [`Embed2Scale 2025 挑战赛的冠军方案用更简单的办法：大多数模型对四个季节各自算特征，拼接起来，再用两层网络压成 1024 个数，总压缩比 7351:1。<a class="text-link" href="#method/terracodec">TerraCodec</a> 的时间模型则用三个日期里云最少的两个，预测被云遮住的部分。`,
+    `The winning entry of the 2025 Embed2Scale challenge takes a simpler route: most of its models compute features for each of four seasons, these are placed side by side, and two network layers squeeze them into 1,024 numbers, 7351:1 overall. The temporal model of <a class="text-link" href="#method/terracodec">TerraCodec</a> instead predicts cloud-covered parts from the two least cloudy of three dates.`],
   modules: ["fusion", "learned"],
 });
 
@@ -575,8 +575,8 @@ defineEntry("geondc", {
     ["查询时，只在问到的位置和时间上计算。", "To answer a query, compute only at the places and times asked for."],
   ],
   deep: [fusionSection("geondc")],
-  tradeoff: ["训练很费计算，新增一个日期可能要重新训练。结果没有逐像素的误差上限，对突然、短暂的变化尤其不准。",
-    "Training is expensive, and adding a date may mean training again. There is no error limit per pixel, and sudden brief changes suffer most."],
+  tradeoff: ["训练很费计算，论文把动态更新列为以后的工作，按我们的理解，新增一个日期可能要重新训练。不存残差层时，结果没有逐像素的误差上限，对突然、短暂的变化尤其不准。",
+    "Training is expensive, and the paper leaves dynamic updating to future work; by our reading, adding a date may mean training again. Without the residual layer there is no error limit per pixel, and sudden brief changes suffer most."],
   legacy: () => [`更早也有人用公式代替影像：Zhu 等人在 2015 年用每个像素的季节曲线合成任意日期的 Landsat 图。区别在于那里每个像素单独拟合一条曲线，这里由一个网络描述所有像素。`,
     `Formulas have stood in for images before: in 2015 Zhu and colleagues used a seasonal curve for each pixel to synthesize Landsat images for any date. There, every pixel has its own curve; here one network describes them all.`],
   modules: ["fusion", "learned"],

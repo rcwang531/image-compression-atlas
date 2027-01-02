@@ -120,9 +120,9 @@ defineTerms({
             [link("centroid", "Centroid"), L("一组图的平均图", "the average of a group of pictures"), L("增删一张图，平均图就变了", "adding or removing a picture changes the average")],
             [link("mctf", L("时间小波", "Temporal wavelet")), L("相邻两张的平均，一层层往上", "averages of neighboring pictures, level by level"), L("编码时要拿到整组图", "the whole group is needed to encode")],
             [link("terracodec", "TerraCodec"), L("前两个日期，用来估计概率", "the two dates before, used to estimate probabilities"), L("要按顺序解码", "dates must be decoded in order")],
-            [link("earthplus-2024", "Earth+"), L("别的卫星刚拍到的无云图", "a recent cloud-free picture from another satellite"), L("要占用上行，把参考传给卫星", "the reference must be sent up to the satellite")],
+            [link("earthplus-2024", "Earth+"), L("整个星座里最新的无云图，可以来自别的卫星", "the newest cloud-free picture from the whole constellation, possibly from another satellite"), L("要占用上行，把参考传给卫星", "the reference must be sent up to the satellite")],
             [link("wyner-ziv", "Wyner–Ziv"), L("只有解码端有的相关数据", "related data that only the decoder has"), L("要事先知道两份数据有多像", "how alike the two are must be known beforehand")],
-            [link("ldmic-2023", "LDMIC"), L("其他相机的画面，只在解码端用", "views from other cameras, used only at the decoder"), L("解码很慢", "decoding is slow")],
+            [link("ldmic-2023", "LDMIC"), L("其他相机的画面，只在解码端用", "views from other cameras, used only at the decoder"), L("解码很重，在处理器上很慢", "decoding is heavy, and slow on a CPU")],
           ], { prose: true })}
           <p>${L(
             "用之前常要先对齐：位置要对上，光线也要调到一致。Earth+ 就先用一次线性拟合对齐光照，再比较。",

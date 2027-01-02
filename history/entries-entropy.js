@@ -77,12 +77,12 @@ defineEntry("huffman", {
     "Keep merging the two rarest symbols into one group; the tree you build from the bottom up gives the best possible symbol-by-symbol code.",
   ],
   problem: () => [
-    `Shannon 和 Fano 已经知道常见符号该配短码，他们的做法是自上而下把符号按概率“对半分”，但这样分出来的码<b>不一定最短</b>。码还必须是${term("prefix-code")}，比特串才能不靠分隔符读回。1951 年，MIT 学生 Huffman 在 Fano 的课上接下了这个题目：怎样构造平均码长最短的前缀码？`,
-    `Shannon and Fano already knew that common symbols should get short codes. Their method split the symbols top-down into two halves of roughly equal probability, but the result was <b>not always the shortest</b>. The code also had to be a ${term("prefix-code")} so the bitstream can be read back without separators. In 1951 Huffman, a student in Fano's class at MIT, took on the question: how do you build the prefix code with the shortest average length?`,
+    `Shannon 和 Fano 已经知道常见符号该配短码，也各自给出了编码方法。Fano 的做法是自上而下把符号按概率“对半分”，但这样分出来的码<b>不一定最短</b>。码还必须是${term("prefix-code")}，比特串才能不靠分隔符读回。1951 年，MIT 学生 Huffman 在 Fano 的课上接下了这个题目：怎样构造平均码长最短的前缀码？`,
+    `Shannon and Fano already knew that common symbols should get short codes, and each gave a method. Fano's split the symbols top-down into two halves of roughly equal probability, but the result was <b>not always the shortest</b>. The code also had to be a ${term("prefix-code")} so the bitstream can be read back without separators. In 1951 Huffman, a student in Fano's class at MIT, took on the question: how do you build the prefix code with the shortest average length?`,
   ],
   idea: () => [
-    `换个方向，<b>自下而上</b>：最罕见的两个符号一定在树的最深处、只差最后一位，那就先把它们合并成一个“组合符号”，概率相加。问题少了一个符号，重复同样的步骤，直到只剩一个根。从根走到叶子的路径（左 0 右 1）就是码字。`,
-    `Work <b>bottom-up</b> instead. The two rarest symbols must end up deepest in the tree, differing only in their last bit, so merge them first into one combined symbol whose probability is their sum. The problem now has one symbol fewer; repeat until a single root is left. The path from the root to each leaf (left 0, right 1) is that symbol's codeword.`,
+    `换个方向，<b>自下而上</b>：最罕见的两个符号总可以放在树的最深处、只差最后一位，那就先把它们合并成一个“组合符号”，概率相加。问题少了一个符号，重复同样的步骤，直到只剩一个根。从根走到叶子的路径（左 0 右 1）就是码字。`,
+    `Work <b>bottom-up</b> instead. The two rarest symbols can always be placed deepest in the tree, differing only in their last bit, so merge them first into one combined symbol whose probability is their sum. The problem now has one symbol fewer; repeat until a single root is left. The path from the root to each leaf (left 0, right 1) is that symbol's codeword.`,
   ],
   figure: () => {
     const leaf = (x, y, s, p, cls) => fig.box(x - 30, y - 15, 60, 30, s + "  " + p, cls);
@@ -132,8 +132,8 @@ defineEntry("arithmetic", {
   short: ["算术编码", "Arithmetic coding"],
   parentNotes: {
     shannon: [
-      "沿用 Shannon 论文里的构造：用累积概率在 [0, 1) 上标出位置，码字就是这个位置的二进制展开；只是现在对整条消息这样做。",
-      "It reuses a construction from Shannon's paper: mark a position in [0, 1) using cumulative probabilities and take its binary expansion as the codeword, now done for the whole message.",
+      "思路和 Shannon 论文里的一个构造相同（这是我们的对照）：用累积概率在 [0, 1) 上标出位置，码字就是这个位置的二进制展开。Shannon 要先把所有可能的消息按概率排好序；算术编码不用排，逐个符号就能算出位置。",
+      "It shares an idea with a construction in Shannon's paper (our comparison): mark a position in [0, 1) using cumulative probabilities and take its binary expansion as the codeword. Shannon first had to sort all possible messages by probability; arithmetic coding needs no sorting and finds the position symbol by symbol.",
     ],
     huffman: [
       "它要突破的正是 Huffman 的“每个符号至少 1 比特”，并把固定码表换成可以逐符号变化的概率模型。",
@@ -207,7 +207,7 @@ defineEntry("ans", {
       "It keeps arithmetic coding's precision (any probabilities, fractional-bit costs, integer frequency tables) but replaces the two-ended interval with a single integer state.",
     ],
     huffman: [
-      "目标是 Huffman 的速度：查表版本 tANS 解码时每个符号只查一次表，和 Huffman 解码器一样快。",
+      "目标是 Huffman 的速度：查表版本 tANS 解码时每个符号只查一次表，和 Huffman 解码器一样。",
       "It aims for Huffman's speed: the table-driven variant, tANS, decodes each symbol with one table lookup, just like a Huffman decoder.",
     ],
   },
@@ -263,8 +263,8 @@ defineEntry("ans", {
     "Last in, first out means the encoder must buffer a block and code it backwards so the decoder can read forwards, which takes extra care when the model depends on symbols just decoded. The table version, tANS, must build its table in advance and rebuild it when the probabilities change, so fast-changing adaptive models are more often paired with arithmetic coding or rANS.",
   ],
   legacy: [
-    "Duda 的想法（2009 年首次发表，2013 年这篇论文系统化）很快被采用：Zstandard 和 Apple 的 LZFSE 用 tANS，JPEG XL 用 ANS 编码残差和系数。它的“栈”性质还意外地成就了 bits-back 编码：解码一个符号等于“借出”比特，学习型无损压缩用这一点来高效编码隐变量。",
-    "Duda's idea (first published in 2009, systematized in this 2013 paper) was adopted quickly: Zstandard and Apple's LZFSE use tANS, and JPEG XL codes its residuals and coefficients with ANS. Its stack-like behavior also made bits-back coding practical: decoding a symbol “borrows” bits, which learned lossless compressors use to code hidden variables efficiently.",
+    "Duda 的想法最早出现在他 2007 年一篇 arXiv 论文的后续版本里（不晚于 2008 年），2009 年单独成文，2013 年的这篇给出了更多变体。它随后被广泛采用：Zstandard 和 Apple 的 LZFSE 用 tANS，JPEG XL 用 ANS 编码残差和系数。它的“栈”性质还意外地成就了 bits-back 编码：解码一个符号等于“借出”比特，学习型无损压缩用这一点来高效编码隐变量。",
+    "Duda's idea first appeared in later versions (by 2008) of an arXiv paper he posted in 2007, got its own paper in 2009, and gained more variants in this 2013 one. It was then widely adopted: Zstandard and Apple's LZFSE use tANS, and JPEG XL codes its residuals and coefficients with ANS. Its stack-like behavior also made bits-back coding practical: decoding a symbol “borrows” bits, which learned lossless compressors use to code hidden variables efficiently.",
   ],
   modules: ["entropy", "arithmetic", "ans"],
 });
@@ -273,8 +273,8 @@ defineEntry("lz77", {
   short: ["LZ77", "LZ77"],
   parentNotes: {
     shannon: [
-      "它追求的仍是 Shannon 的极限，但不需要事先知道概率：后来证明，数据足够长时它的码率会逼近信源的熵率。",
-      "It still aims at Shannon's limit, but without knowing the probabilities in advance: later proofs showed its rate approaches the source's entropy rate on long enough data.",
+      "它追求的仍是 Shannon 的极限，但不需要事先知道概率：后来证明，数据足够长、窗口也足够大时，它的码率会逼近信源的熵率。",
+      "It still aims at Shannon's limit, but without knowing the probabilities in advance: later proofs showed its rate approaches the source's entropy rate when the data are long enough and the window large enough.",
     ],
   },
   hook: [
@@ -286,8 +286,8 @@ defineEntry("lz77", {
     `Huffman coding needs each symbol's probability, which is often unknown before the data arrives. Counting characters one at a time also misses <b>repeated stretches</b>: a word, or a row of pixels that repeats, is regular because the whole stretch is the same, not because one character is common.`,
   ],
   idea: () => [
-    `把<b>已经处理过的数据本身当作字典</b>。编码器在最近的一段${term("sliding-window", "窗口")}里找和接下来内容最长的匹配，找到了就写一个${term("back-reference")} ⟨距离, 长度⟩，找不到就原样写一个${term("literal")}。解码器手里有同样的前文，照着复制即可。像在笔记里写“同上”。`,
-    `Use <b>the data already processed as the dictionary</b>. The encoder searches a recent ${term("sliding-window", "window")} for the longest match with what comes next. If it finds one, it writes a ${term("back-reference")} ⟨distance, length⟩; if not, it writes a ${term("literal")}. The decoder has the same earlier text, so it just copies. It is like writing “ditto” in your notes.`,
+    `把<b>已经处理过的数据本身当作字典</b>。编码器在最近的一段${term("sliding-window", "窗口")}里找和接下来内容最长的匹配，找到了就写一个${term("back-reference")} ⟨距离, 长度⟩，找不到就原样写一个${term("literal")}（这是 DEFLATE 等后来格式的写法；1977 年的原版每一步都写固定长度的三样东西：位置、长度、下一个符号）。解码器手里有同样的前文，照着复制即可。像在笔记里写“同上”。`,
+    `Use <b>the data already processed as the dictionary</b>. The encoder searches a recent ${term("sliding-window", "window")} for the longest match with what comes next. If it finds one, it writes a ${term("back-reference")} ⟨distance, length⟩; if not, it writes a ${term("literal")}. (That is how later formats such as DEFLATE do it; the 1977 original always writes three things in a fixed-length codeword: position, length, and the next symbol.) The decoder has the same earlier text, so it just copies. It is like writing “ditto” in your notes.`,
   ],
   figure: () => {
     const text = [..."TO BE OR NOT TO BE"];
@@ -322,8 +322,8 @@ defineEntry("lz77", {
     "It only recognizes <b>exact</b> repeats. In a photo, neighboring pixels are close but noisy, with almost no long byte-for-byte repeats, so LZ77 alone does poorly on photographs; a prediction step, like PNG's filters, has to come first. Searching for matches is also slow for the encoder, more so with bigger windows, while the decoder only copies and is very fast.",
   ],
   legacy: [
-    "LZ77 衍生出一大家族：DEFLATE（zip、gzip、PNG）把它和 Huffman 结合；LZMA、Brotli、Zstandard 用更大的窗口和更强的熵编码。图像格式里，PNG 在滤波之后使用它，WebP 无损模式给“上一行、左边一个”这类二维近邻的距离配上最短的代码，JPEG XL 也保留了 LZ77 选项，专门对付截图和图标里的重复。",
-    "LZ77 started a large family: DEFLATE (zip, gzip, PNG) pairs it with Huffman coding; LZMA, Brotli, and Zstandard use bigger windows and stronger entropy coders. Among image formats, PNG applies it after filtering, WebP Lossless gives the shortest distance codes to nearby 2-D offsets such as “one row up, one pixel left”, and JPEG XL keeps an LZ77 option for the repeats in screenshots and icons.",
+    "LZ77 衍生出一大家族：DEFLATE（zip、gzip、PNG）把它和 Huffman 结合；LZMA、Brotli、Zstandard 用更大的窗口和更强的熵编码。图像格式里，PNG 在滤波之后使用它，WebP 无损模式给“上一行、左边一个”这类二维近邻的距离配上最小的编号，JPEG XL 也保留了 LZ77 选项，专门对付截图和图标里的重复。",
+    "LZ77 started a large family: DEFLATE (zip, gzip, PNG) pairs it with Huffman coding; LZMA, Brotli, and Zstandard use bigger windows and stronger entropy coders. Among image formats, PNG applies it after filtering, WebP Lossless gives the smallest distance codes to nearby 2-D offsets such as “one row up, one pixel left”, and JPEG XL keeps an LZ77 option for the repeats in screenshots and icons.",
   ],
   modules: ["lz77", "huffman"],
 });

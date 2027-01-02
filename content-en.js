@@ -131,13 +131,13 @@ const englishChapters = {
   baq: [
     "BAQ block adaptive quantization (Magellan radar)",
     "Radar echoes look like noise and cannot be predicted; estimate each block's strength, scale, and quantize with a few bits.",
-    "Raw echoes from a synthetic aperture radar are the sum of echoes from many scatterers, so they look like noise and neighbouring samples barely predict each other. But their strength changes slowly: cut the echoes into blocks, estimate each block's strength, scale by it, quantize with a 2–4-bit quantizer designed for a bell curve, and send the strength alongside. JPL designed it for the Magellan Venus radar in 1989, and nearly every radar satellite since has used it.",
+    "Raw echoes from a synthetic aperture radar are the sum of echoes from many scatterers, so they look like noise and neighbouring samples barely predict each other. But their strength changes slowly: cut the echoes into blocks, estimate each block's strength, scale by it, quantize with a 2–4-bit quantizer designed for a bell curve, and send the strength alongside. JPL designed it for the Magellan Venus radar in 1989, and many later radar satellites have used it.",
     ["Estimate each block's strength", "Scale and quantize with few bits", "Scale back and focus on the ground"],
   ],
   fdbaq: [
     "Sentinel-1's FDBAQ",
     "BAQ with a variable rate: blocks well above the noise get a finer quantizer, then Huffman codes.",
-    "Each block of 128 echo samples is scaled by its strength; the coder estimates how far the signal stands above the thermal noise, picks one of five quantizers (4 to 16 levels per magnitude) and writes the magnitudes with Huffman codes. Blocks near the noise cost very few bits, for an average of about 2.5 to 4.2 bits per sample (from 10) at a quality similar to fixed 3-bit BAQ. Sentinel-1 has used it since 2014.",
+    "Each block of 128 echo samples is scaled by its strength; the coder estimates how far the signal stands above the thermal noise, picks one of five quantizers (4 to 16 levels per magnitude) and writes the magnitudes with Huffman codes. Blocks near the noise cost the fewest bits, for an average of about 2.5 to 4.2 bits per sample (from 10): a data rate similar to fixed 3-bit BAQ, with clearly better radiometric quality. Sentinel-1 has used it since 2014.",
     ["Estimate strength and signal-to-noise", "Pick one of five quantizers", "Huffman-code the magnitudes"],
   ],
   "hdf5-shuffle": [
@@ -155,7 +155,7 @@ const englishChapters = {
   "kodak-adpcm": [
     "Kodak ADPCM (IKONOS)",
     "Guess the next value, send only the coarsely rounded miss, and let the step follow the scene.",
-    "On IKONOS, Kodak's adaptive DPCM cut each 11-bit sample to about 2.5 bits, lossily, before a 320 Mbit/s downlink. QuickBird and WorldView-1 also used Kodak-supplied ADPCM. The details of the algorithm are not public.",
+    "On IKONOS, Kodak's adaptive DPCM cut each 11-bit sample to about 2.6 bits (4.25 to 1), lossily, before a 320 Mbit/s downlink. QuickBird and WorldView-1 also used Kodak-supplied ADPCM. We found no published details of the algorithm.",
     ["Guess from rebuilt values", "Round the miss at an adaptive step", "Send the level's number"],
   ],
   "dove-jpeg": [
@@ -238,7 +238,7 @@ const englishChapters = {
   ],
   "median-uncertainty": [
     "The median of uncertain data",
-    "Know only a range for each number, and pin down the median with the fewest look-ups.",
+    "Know only a range for each number, and pin down the median at the lowest cost.",
     "Each number has a lower and an upper limit, and finding it exactly has a cost. Feder and colleagues give optimal algorithms for fixing the median to the precision needed.",
     ["Give each number limits", "Corner the median", "Look up only overlaps"],
   ],
@@ -257,7 +257,7 @@ const englishChapters = {
   "binmedian": [
     "binmedian: the median by binning",
     "Count in bins, then zoom into the middle one.",
-    "The median is within one standard deviation of the mean. Count in bins over that range and keep zooming into the middle bin; when data are added, only the counts change.",
+    "The median is within one standard deviation of the mean. Count in bins over that range and keep zooming into the middle bin; when data are added, only the counts change, as long as the median stays in the original range.",
     ["Mean and deviation", "Count in bins", "Zoom into the middle"],
   ],
   "range-quantile": [
@@ -275,7 +275,7 @@ const englishChapters = {
   "latent-inference": [
     "Inference directly on latents",
     "Skip the decoder and let a network read the compressed latents.",
-    "Torfason and colleagues feed a learned codec's latents to classification and segmentation networks. Accuracy is close to decoding first, with about half the computation.",
+    "Torfason and colleagues feed a learned codec's latents to classification and segmentation networks. Accuracy is close to decoding first, with between a half and two thirds of the computation for classification.",
     ["Take the latents", "Drop the first layers", "Answer directly"],
   ],
   "qoi-retrieval": [
@@ -341,7 +341,7 @@ const englishChapters = {
   "ccsds-123": [
     "CCSDS 123 multispectral and hyperspectral compression",
     "Predict from neighbors in the band and from earlier bands, with weights that learn as they go.",
-    "Each value is predicted by weighting a local average of already-coded neighbors in its band and the values at the same spot in earlier bands; the weights are adjusted after every value, and the decoder adjusts them the same way. Misses are written with Golomb–Rice codes. The 2012 first issue is lossless only; the 2019 second issue adds a per-value error limit (near-lossless).",
+    "Each value is predicted from a local average of already-coded neighbors in its band, corrected by a weighted sum of how far the values at the same spot in earlier bands sit from their own local averages; the weights are adjusted after every value, and the decoder adjusts them the same way. Misses are written with Golomb–Rice codes. The 2012 first issue is lossless only; the 2019 second issue adds a per-value error limit (near-lossless).",
     ["Neighbors in the band + earlier bands", "Weighted guess, then adjust the weights", "Code the miss"],
   ],
   ans: [

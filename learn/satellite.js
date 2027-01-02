@@ -14,8 +14,8 @@ defineTerms({
     en: ["Downlink", "The radio or laser link that carries data from a satellite down to Earth. Its speed is fixed, and it works only while a ground station or a relay satellite is in view.", "downlink"],
   },
   ccsds: {
-    zh: ["CCSDS（空间数据系统咨询委员会）", "各国航天机构 1982 年成立的组织，为航天数据和通信制定标准，让一个机构的航天器发回的数据，别的机构也能读。它的三个压缩标准：121（任何一串数字，无损）、122（单波段图像，小波；配套的 122.1 先做跨波段变换）、123（多波段图像，预测）。", "CCSDS"],
-    en: ["CCSDS (Consultative Committee for Space Data Systems)", "A body founded by space agencies in 1982 that agrees standards for space data and communication, so data from one agency's spacecraft can be read by another's. Its three compression standards are 121 (any stream of numbers, lossless), 122 (one-band images, wavelets, with 122.1 adding a transform across bands) and 123 (many-band images, prediction).", "CCSDS"],
+    zh: ["CCSDS（空间数据系统咨询委员会）", "各国航天机构 1982 年成立的组织，为航天数据和通信制定标准，让一个机构的航天器发回的数据，别的机构也能读。它压缩仪器数据和图像的三个主要标准：121（任何一串数字，无损）、122（单波段图像，小波；配套的 122.1 先做跨波段变换）、123（多波段图像，预测）。", "CCSDS"],
+    en: ["CCSDS (Consultative Committee for Space Data Systems)", "A body founded by space agencies in 1982 that agrees standards for space data and communication, so data from one agency's spacecraft can be read by another's. Its three main standards for compressing instrument data and images are 121 (any stream of numbers, lossless), 122 (one-band images, wavelets, with 122.1 adding a transform across bands) and 123 (many-band images, prediction).", "CCSDS"],
   },
   hyperspectral: {
     zh: ["高光谱", "把每个像素按几百个很窄的颜色波段记录下来，而不是普通照片的红、绿、蓝三个。相邻波段非常相似。"],
@@ -44,6 +44,7 @@ defineTerms({
     ccsds122: ["CCSDS 122.0-B-2 (2017)", "https://public.ccsds.org/Pubs/122x0b2e1.pdf"],
     janus: ["Palumbo et al. · JUICE JANUS (2025)", "https://elib.dlr.de/226174/1/s11214-025-01158-6.pdf"],
     phi: ["Solanki et al. · Solar Orbiter PHI (2020)", "https://arxiv.org/abs/1903.11061"],
+    pleiades12: ["Latry et al. · Pléiades-HR restoration and bit-rate tuning (ISPRS 2012)", "https://isprs-archives.copernicus.org/articles/XXXIX-B1/555/2012/isprsarchives-XXXIX-B1-555-2012.pdf"],
     pleiades: ["Cucchetti et al. · Pléiades compression (ISPRS 2021)", "https://isprs-archives.copernicus.org/articles/XLIII-B3-2021/755/2021/isprs-archives-XLIII-B3-2021-755-2021.pdf"],
     s1spp: ["Sentinel-1 SAR Space Packet Protocol Data Unit", "https://sentinels.copernicus.eu/documents/247904/2142675/Sentinel-1-SAR-Space-Packet-Protocol-Data-Unit.pdf"],
     s1fdbaq: ["Azcueta et al. · FDBAQ performance (2026)", "https://www.mdpi.com/2072-4292/18/21/3682"],
@@ -330,18 +331,18 @@ defineTerms({
         [L("火星车勇气号 / 机遇号", "Mars rovers Spirit and Opportunity"), L("1024×1024 图像，12 比特", "1024×1024 images, 12-bit"), L('大多数图像用 <a class="text-link" href="#method/icer">ICER</a>（小波）；要求无损时用 LOCO（预测，JPEG-LS 的前身）', '<a class="text-link" href="#method/icer">ICER</a> (wavelets) for most images; LOCO (prediction, the ancestor of JPEG-LS) when lossless is needed'),
           L("两者都有", "both"), L("缩略图约 1.27 比特/像素", "thumbnails ≈ 1.27 bits/pixel"), cite("mer", "icer")],
         ["Pléiades-HR", L("全色与多光谱，12 比特", "panchromatic and multispectral, 12-bit"), L("CNES 自己的 9/7 小波 + 按位平面编码，和 CCSDS 122 同一思路", "CNES's own 9/7 wavelet plus bit-plane coding, the same design as CCSDS 122"),
-          "<b>" + L("有损", "lossy") + "</b>", L("每像素 2.5–2.8 比特", "2.5–2.8 bits/pixel"), cite("pleiades")],
+          "<b>" + L("有损", "lossy") + "</b>", L("多光谱 2.86、全色 3.33 比特/像素（2012 年在轨调整后）", "multispectral 2.86, panchromatic 3.33 bits/pixel (as set in orbit, 2012)"), cite("pleiades", "pleiades12")],
         [L("太阳轨道器 PHI · JUICE JANUS", "Solar Orbiter PHI · JUICE JANUS"), L("太阳磁图；木星卫星的图像", "solar magnetograms; images of Jupiter's moons"), L('<a class="text-link" href="#method/ccsds-122">CCSDS 122</a>：三层小波 + 按位平面编码，FPGA 实现', '<a class="text-link" href="#method/ccsds-122">CCSDS 122</a>: three-level wavelet plus bit-plane coding, on an FPGA'),
           L("可选", "either"), L("PHI 约 3–4:1；JANUS 无损 1.5–2.5:1", "PHI about 3–4:1; JANUS lossless 1.5–2.5:1"), cite("phi", "janus")],
         ["IKONOS · QuickBird · WorldView-1", L("Maxar（今 Vantor）的早期卫星，11 比特", "early satellites of today's Vantor (ex-Maxar), 11-bit"), L('<a class="text-link" href="#method/kodak-adpcm">Kodak 的 ADPCM</a>：预测，再按自适应步长取整误差', '<a class="text-link" href="#method/kodak-adpcm">Kodak\'s ADPCM</a>: predict, then round the miss at an adaptive step'),
-          "<b>" + L("有损", "lossy") + "</b>", L("IKONOS 每样本约 2.5 比特；另两颗未写明", "IKONOS about 2.5 bits/sample; not stated for the others"), cite("ikonos", "quickbird", "wv1")],
+          "<b>" + L("有损", "lossy") + "</b>", L("IKONOS 4.25:1，约合每样本 2.6 比特", "IKONOS 4.25:1, about 2.6 bits/sample"), cite("ikonos", "quickbird", "wv1")],
         ["WorldView-2", L("全色与 8 个多光谱波段，11 比特", "panchromatic and 8 multispectral bands, 11-bit"), L("资料没有写算法名。WorldView-3 和 GeoEye-1 的资料没有写压缩方法", "algorithm not named in the source; for WorldView-3 and GeoEye-1 no compression method is stated"),
           "<b>" + L("有损", "lossy") + "</b>", L("全色 2.4–2.75，多光谱 2.4–4.3 比特/样本", "pan 2.4–2.75, multispectral 2.4–4.3 bits/sample"), cite("wv2")],
         [L("Planet Dove（2015 年资料）", "Planet Dove (2015 document)"), L("三色相机，12 比特", "three-color camera, 12-bit"), L('<a class="text-link" href="#method/dove-jpeg">伽马编码到 8 比特，再做 JPEG</a>。八波段 SuperDove 的星上压缩没有公开', '<a class="text-link" href="#method/dove-jpeg">gamma encoding to 8 bits, then JPEG</a>. On-board compression on the eight-band SuperDove is not public'),
           "<b>" + L("有损", "lossy") + "</b>", L("未公开", "not public"), cite("dove", "planet")],
         ["Planet SkySat", L("全色与 4 个多光谱波段", "panchromatic and 4 multispectral bands"), '<a class="text-link" href="#method/jpeg-2000">JPEG 2000</a>',
           L("未写明", "not stated"), L("未写明", "not stated"), cite("skysat")],
-        ["Landsat Next", L("计划中", "planned"), L('考虑用 <a class="text-link" href="#method/ccsds-123">CCSDS 123</a>：跨波段预测，允许设定误差上限', '<a class="text-link" href="#method/ccsds-123">CCSDS 123</a> under consideration: prediction across bands, with an optional error limit'),
+        ["Landsat Next", L("计划中", "planned"), L('选定 <a class="text-link" href="#method/ccsds-123">CCSDS 123</a>：跨波段预测，允许设定误差上限。2026 年任务改组为单颗卫星 <a class="text-link" href="https://science.nasa.gov/mission/landsat-10/" target="_blank" rel="noopener">Landsat 10</a>，是否沿用这个选择，我们还没有核实到', '<a class="text-link" href="#method/ccsds-123">CCSDS 123</a> chosen: prediction across bands, with an optional error limit. In 2026 the mission was reorganized as a single satellite, <a class="text-link" href="https://science.nasa.gov/mission/landsat-10/" target="_blank" rel="noopener">Landsat 10</a>; we have not confirmed that it keeps this choice'),
           L("近无损", "near-lossless"), L("1.5:1 不够用", "1.5:1 would not fit"), cite("landis", "ccsds123")],
       ];
       const thumbs = [
@@ -367,8 +368,8 @@ defineTerms({
             `On-board compression has its own limits. It must keep up with the camera on low-power hardware, and a few bits lost in transmission must not ruin a whole image (the rovers' ICER was designed to contain such damage). So space agencies agreed a few simple standard methods through ${term("ccsds")}: <a class="text-link" href="#method/rice">CCSDS 121</a>, prediction plus Rice codes, lossless; <a class="text-link" href="#method/ccsds-122">CCSDS 122</a>, wavelets; and <a class="text-link" href="#method/ccsds-123">CCSDS 123</a>, prediction across spectral bands, lossless or with an error limit. Each mission picks what it needs:`)}${cite("rice", "ccsds122", "ccsds123")}</p>
           <div class="sat-prose">${table([L("任务", "Mission"), L("数据", "Data"), L("方法", "Method"), L("无损？", "Lossless?"), L("压缩比", "Ratio"), L("来源", "Source")], missions)}</div>
           <p>${L(
-            "差别来自数据量和链路：Landsat 保持每个像素不变，接受只有约 1.5:1；哨兵 2 号每秒 1.3 吉比特的数据，只有有损压缩才能压到链路以下（见实验 1）。Landsat 的下一代数据量更大，1.5:1 就发不完了，所以正在考虑允许设定误差上限的近无损压缩。",
-            "The difference comes from data volume and the link. Landsat keeps every pixel exact and accepts about 1.5:1. Sentinel-2's 1.3 gigabits per second only fit under its link with lossy compression (see Experiment 1). Landsat's successor will produce so much more data that 1.5:1 would no longer fit, so near-lossless compression with an error limit is being considered.")}</p>
+            "差别来自数据量和链路：Landsat 保持每个像素不变，接受只有约 1.5:1；哨兵 2 号每秒 1.3 吉比特的数据，只有有损压缩才能压到链路以下（见实验 1）。Landsat 的下一代数据量更大，1.5:1 就发不完了，所以选了允许设定误差上限的近无损压缩。",
+            "The difference comes from data volume and the link. Landsat keeps every pixel exact and accepts about 1.5:1. Sentinel-2's 1.3 gigabits per second only fit under its link with lossy compression (see Experiment 1). Landsat's successor will produce so much more data that 1.5:1 would no longer fit, so near-lossless compression with an error limit was chosen.")}</p>
 
           <h3 class="sat-q">${L("问题 2：遥感图像的缩略图是怎么压缩的？", "Question 2: how are the thumbnails of remote-sensing images compressed?")}</h3>
           <p class="sat-answer">${L(
@@ -381,8 +382,8 @@ defineTerms({
 
           <h3 class="sat-q">${L("问题 3：雷达和激光雷达卫星也这样压缩吗？", "Question 3: do radar and lidar satellites compress the same way?")}</h3>
           <p class="sat-answer">${L(
-            `<b>不一样。</b>${term("sar")}和${term("lidar")}记录的不是图像，而是回波：雷达回波是成千上万个散射点的回声叠在一起，激光雷达的数据大多是随机到达的背景光子。它们看起来像噪声，没法用邻居预测，所以这些任务不靠预测或变换，而是<b>按块调整量化</b>，或者<b>在星上找到信号、只发那一段</b>。两种都是有损的，但丢掉的主要是噪声。`,
-            `<b>No.</b> A ${term("sar")} and a ${term("lidar")} record echoes, not pictures: a radar echo is the sum of thousands of scatterers, and most lidar data are randomly arriving background photons. Both look like noise and cannot be predicted from neighbours, so these missions do not rely on prediction or transforms. Instead they <b>fit the quantizer to each block</b>, or <b>find the signal on board and send only that stretch</b>. Both are lossy, but what they drop is mostly noise.`)}</p>
+            `<b>不一样。</b>${term("sar")}和${term("lidar")}记录的不是图像，而是回波：雷达回波是成千上万个散射点的回声叠在一起，ICESat-2 这类光子计数激光雷达的数据大多是随机到达的背景光子。它们看起来像噪声，没法用邻居预测，所以这些任务不靠预测或变换，而是<b>按块调整量化</b>，或者<b>在星上找到信号、只发那一段</b>。两种都是有损的，但丢掉的主要是噪声。`,
+            `<b>No.</b> A ${term("sar")} and a ${term("lidar")} record echoes, not pictures: a radar echo is the sum of thousands of scatterers, and most of what a photon-counting lidar such as ICESat-2 records is randomly arriving background photons. Both look like noise and cannot be predicted from neighbours, so these missions do not rely on prediction or transforms. Instead they <b>fit the quantizer to each block</b>, or <b>find the signal on board and send only that stretch</b>. Both are lossy, but what they drop is mostly noise.`)}</p>
           <div class="sat-prose">${table([L("任务", "Mission"), L("仪器", "Instrument"), L("星上", "On board"), L("地面产品", "Ground products"), L("来源", "Source")], [
             [L("哨兵 1 号（2014–）", "Sentinel-1 (2014–)"), L("C 波段雷达，10 比特样本", "C-band radar, 10-bit samples"),
               L('<a class="text-link" href="#method/fdbaq">FDBAQ</a>：每块按信噪比选量化器，再用 Huffman 码；平均每样本约 2.5–4.2 比特', '<a class="text-link" href="#method/fdbaq">FDBAQ</a>: a quantizer chosen per block by signal-to-noise, then Huffman codes; about 2.5–4.2 bits per sample'),
@@ -537,7 +538,7 @@ defineTerms({
         { title: L("预测，再编码差值", "Predict, then code the difference"), methods: [
           { id: "rice", used: L("Landsat 8 / 9（无损）", "Landsat 8 / 9 (lossless)") },
           { id: "kodak-adpcm", used: L("IKONOS、QuickBird、WorldView-1", "IKONOS, QuickBird, WorldView-1") },
-          { id: "ccsds-123", used: L("Landsat Next 正在考虑（近无损）", "under consideration for Landsat Next (near-lossless)") },
+          { id: "ccsds-123", used: L("Landsat Next 选定（近无损）", "chosen for Landsat Next (near-lossless)") },
         ] },
         { title: L("小波，再按位平面发送", "Wavelets, then bit-planes"), methods: [
           { id: "icer", used: L("火星车勇气号和机遇号", "Mars rovers Spirit and Opportunity") },

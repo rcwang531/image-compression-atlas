@@ -109,8 +109,8 @@ defineTerms({
         build: `
           <h3>${L("均值：在系数上相加", "Mean: add the coefficients")}</h3>
           <p>${L(
-            `DCT 和小波都是线性的，所以把各张图的系数相加再除以张数，逆变换一次，就得到均值图。${link("smith-rowe", "Smith 和 Rowe")} 在 JPEG 上做了这件事，后来的 ${link("hzccl", "hZCCL")} 等方法可以直接合并压缩块。`,
-            `The DCT and wavelets are linear, so adding the coefficients of all pictures, dividing by their number and inverting once gives the mean picture. ${link("smith-rowe", "Smith and Rowe")} did this for JPEG, and later methods such as ${link("hzccl", "hZCCL")} merge compressed blocks directly.`)}</p>
+            `DCT 和小波都是线性的，所以把各张图的系数相加再除以张数，逆变换一次，就得到均值图。${link("smith-rowe", "Smith 和 Rowe")} 在 JPEG 上用这个办法混合两张图，后来的 ${link("hzccl", "hZCCL")} 等方法不必完全解压，就能把压缩块相加。`,
+            `The DCT and wavelets are linear, so adding the coefficients of all pictures, dividing by their number and inverting once gives the mean picture. ${link("smith-rowe", "Smith and Rowe")} blended two JPEG pictures this way, and later methods such as ${link("hzccl", "hZCCL")} add compressed blocks without fully decompressing them.`)}</p>
           ${pseudo([
             "function MEAN_PICTURE(pictures):",
             "  total ← 0",
@@ -123,7 +123,7 @@ defineTerms({
           <h3>${L("中位数和分位数", "Medians and quantiles")}</h3>
           ${table([L("方法", "Method"), L("思路", "Idea"), L("限制", "Limit")], [
             [link("bit-median", L("按位求中位数", "Bitwise median")), L("从最高位起，每轮定一位", "settle one bit per round, from the top"), L("轮数等于位数", "as many rounds as bits")],
-            [link("binmedian", "binmedian"), L("分箱计数，再放大中间一箱", "count in bins, then zoom into the middle one"), L("要看到每个数", "looks at every number")],
+            [link("binmedian", "binmedian"), L("分箱计数，再放大中间一箱", "count in bins, then zoom into the middle one"), L("要看到每个数，而且要扫几遍", "looks at every number, in several passes")],
             [link("q-digest", "q-digest"), L("可以合并的计数摘要", "a summary of counts that can be merged"), L("名次有误差", "an error in rank")],
             [link("ddsketch", "DDSketch"), L("按比例变宽的箱子", "bins that widen in proportion"), L("数值有相对误差", "a relative error in value")],
             [link("range-quantile", L("区间分位数", "Range quantiles")), L("用小波树回答任意一段", "a wavelet tree answers for any stretch"), L("只能是连续的一段", "unbroken stretches only")],

@@ -180,8 +180,8 @@ defineTerms({
             `解决办法是${term("prefix-code")}：没有任何码字是另一个码字的开头。前缀码正好对应一棵${term("binary-tree")}——符号放在叶子上，从根走到叶子，左拐写 0，右拐写 1。解码时从根出发按比特走，碰到叶子就输出一个符号并回到根。`,
             `The fix is a ${term("prefix-code")}: no codeword is the beginning of another. A prefix code is exactly a ${term("binary-tree")} with symbols at the leaves; the path from the root to a leaf, writing 0 for left and 1 for right, is the codeword. To decode, start at the root, follow the bits, and whenever you reach a leaf, output its symbol and jump back to the root.`)}</p>
           <p>${L(
-            `剩下的问题是：哪棵树的平均${term("code-length")}最短？Huffman 给出一个贪心（每一步只做眼前最划算的选择）的答案：<b>最罕见的两个符号应该是最深处的一对兄弟</b>。把它们合并成一个“权重为两者之和”的新节点，问题就少了一个符号，然后重复。`,
-            `The remaining question: which tree has the shortest average ${term("code-length")}? Huffman's answer is greedy, meaning each step simply makes the locally best choice: <b>the two rarest symbols should be sibling leaves at the very bottom</b>. Merge them into one node whose weight is their sum, and the problem has one symbol fewer. Repeat.`)}</p>
+            `剩下的问题是：哪棵树的平均${term("code-length")}最短？Huffman 给出一个贪心（每一步只做眼前最划算的选择）的答案：<b>最罕见的两个符号总可以放在最深处，做一对兄弟</b>。把它们合并成一个“权重为两者之和”的新节点，问题就少了一个符号，然后重复。`,
+            `The remaining question: which tree has the shortest average ${term("code-length")}? Huffman's answer is greedy, meaning each step simply makes the locally best choice: <b>the two rarest symbols can always be placed as sibling leaves at the very bottom</b>. Merge them into one node whose weight is their sum, and the problem has one symbol fewer. Repeat.`)}</p>
           ${note("key", "<p>" + L(
             `${term("huffman-code")}在“每个符号单独编码”的方法中是最优的，平均码长落在 [H, H+1) 之间，H 是${term("entropy")}。弱点也来自“整数比特”：一个概率 0.95 的符号信息量只有 0.07 比特，Huffman 却至少要给它 1 比特。下一个模块的${term("arithmetic-coding")}解决了这个问题。`,
             `The ${term("huffman-code")} is optimal among codes that encode each symbol on its own; its average length lies in [H, H+1), where H is the ${term("entropy")}. Its weakness comes from whole bits: a symbol with probability 0.95 carries only 0.07 bits of information, but Huffman must still give it at least 1 bit. ${term("arithmetic-coding", "Arithmetic coding")}, the next module, removes that limit.`) + "</p>")}`,
@@ -280,8 +280,8 @@ defineTerms({
             "有了树，编码就是查表（每个符号 → 它的路径），解码就是沿树走。为什么贪心是对的？在任何最优树里，最深的一对兄弟叶子都可以换成最罕见的两个符号，而平均码长不会变大；合并后剩下的问题与原问题结构相同，于是可以归纳。",
             "Once the tree exists, encoding is a table lookup (symbol → its path) and decoding is a walk down the tree. Why is greedy right? In any optimal tree, the deepest pair of sibling leaves can be swapped for the two rarest symbols without increasing the average length, and after merging them the smaller problem has the same shape, so induction finishes the proof.")}</p>
           ${note("warn", "<p>" + L(
-            "解码器也需要这棵树。实际格式（如 DEFLATE、JPEG）会把每个符号的码长写进码流，再按固定规则重建同一套码（规范 Huffman 码）。这部分开销在短消息上可能比省下的还多。",
-            "The decoder needs the tree too. Real formats such as DEFLATE and JPEG write each symbol's code length into the stream and rebuild the same code by a fixed rule (canonical Huffman codes). For a short message this overhead can exceed the savings.") + "</p>")}`,
+            "解码器也需要这棵树。实际格式（如 DEFLATE、JPEG）只把码长信息写进码流，再按固定规则重建同一套码（规范 Huffman 码）。这部分开销在短消息上可能比省下的还多。",
+            "The decoder needs the tree too. Real formats such as DEFLATE and JPEG write only code-length information, not the codes themselves, into the stream and rebuild the same code by a fixed rule (canonical Huffman codes). For a short message this overhead can exceed the savings.") + "</p>")}`,
 
         remember: [
           L("前缀码 = 叶子上放符号的二叉树，可以无分隔地解码。", "A prefix code is a binary tree with symbols at the leaves; it decodes without separators."),
@@ -424,7 +424,7 @@ defineTerms({
           '<div class="stat-row" style="margin-top:4px">' +
           stat(L("等长码", "Fixed-length code"), fixedTotal) +
           stat("Huffman", total) + "</div>" +
-          '<p class="toy-hint" style="margin:6px 0 0"><b>' + L("平均每个符号的比特数", "Average bits per symbol") + "</b>" + L("：熵是任何码都无法低于的下限。", " (the entropy is a floor no code can go below)") + "</p>" +
+          '<p class="toy-hint" style="margin:6px 0 0"><b>' + L("平均每个符号的比特数", "Average bits per symbol") + "</b>" + L("：熵（只按各符号的次数算）是逐个符号编码无法低于的下限。", " (the entropy, computed from the symbol counts alone, is a floor no symbol-by-symbol code can go below)") + "</p>" +
           '<div class="stat-row" style="margin-top:4px">' +
           stat(L("等长码", "Fixed-length code"), fixed) +
           stat("Huffman", (total / n).toFixed(3)) +

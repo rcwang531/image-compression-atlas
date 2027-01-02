@@ -16,22 +16,22 @@ const onboardCodecsSection = {
     const rows = en => [
       [a("https://arxiv.org/pdf/1903.11061", en ? "Solar Orbiter · PHI (2020)" : "太阳轨道器 · PHI（2020）"), "CCSDS 122", en ? "lossy, about 3–4 : 1, on an FPGA" : "有损，约 3–4 : 1，FPGA 实现"],
       [a("https://elib.dlr.de/226174/1/s11214-025-01158-6.pdf", en ? "JUICE · JANUS camera (2023)" : "JUICE · JANUS 相机（2023）"), "CCSDS 122", en ? "lossless (1.5–2.5 : 1) up to 32 : 1, on a rad-hard FPGA" : "无损（1.5–2.5 : 1）到 32 : 1，抗辐射 FPGA"],
-      [a("https://sentiwiki.copernicus.eu/__attachments/a_0455de9e335377a49716b1835b3fd49fcdd3a2e130fb33b12ac09d605653aeef/S2-PDGS-MPC-ATBD-L1%20-%20Sentinel-2%20Level%201%20Algorithm%20Theoretical%20Bases%20Document%202023%20-%201.1.pdf", en ? "Sentinel-2 · MSI (2015)" : "哨兵 2 号 · MSI（2015）"), en ? "WICOM wavelet, “close to JPEG 2000”" : "WICOM 小波，“接近 JPEG 2000”", en ? "lossy, 2–3 : 1, tuned per band" : "有损，2–3 : 1，每个波段单独调"],
-      [a("https://isprs-archives.copernicus.org/articles/XLIII-B3-2021/755/2021/isprs-archives-XLIII-B3-2021-755-2021.pdf", en ? "Pléiades-HR (2011)" : "Pléiades-HR（2011）"), en ? "CNES's own 9/7 wavelet + bit-plane coder" : "CNES 自己的 9/7 小波 + 位平面编码", en ? "lossy, 2.5–2.8 bits per 12-bit pixel" : "有损，每个 12 比特像素 2.5–2.8 比特"],
+      [a("https://sentiwiki.copernicus.eu/__attachments/a_0455de9e335377a49716b1835b3fd49fcdd3a2e130fb33b12ac09d605653aeef/S2-PDGS-MPC-ATBD-L1%20-%20Sentinel-2%20Level%201%20Algorithm%20Theoretical%20Bases%20Document%202023%20-%201.1.pdf", en ? "Sentinel-2 · MSI (2015)" : "哨兵 2 号 · MSI（2015）"), en ? "WICOM wavelet, “close to JPEG 2000”" : "WICOM 小波，“接近 JPEG 2000”", en ? "lossy, about 2.9 : 1 overall (1.3 Gbit/s to 450 Mbit/s), tuned per band" : "有损，总体约 2.9 : 1（1.3 Gbit/s 压到 450 Mbit/s），每个波段单独调"],
+      [a("https://isprs-archives.copernicus.org/articles/XXXIX-B1/555/2012/isprsarchives-XXXIX-B1-555-2012.pdf", en ? "Pléiades-HR (2011)" : "Pléiades-HR（2011）"), en ? "3-level 9/7 wavelet + bit-plane coder" : "三层 9/7 小波 + 位平面编码", en ? "lossy, 2.86 (multispectral) and 3.33 (panchromatic) bits per 12-bit pixel" : "有损，每个 12 比特像素：多光谱 2.86、全色 3.33 比特"],
       [a("https://ntrs.nasa.gov/api/citations/20250008078/downloads/LandIS_compression_final.pdf", en ? "Landsat 8 / 9 · OLI" : "Landsat 8 / 9 · OLI"), '<a class="text-link" href="' + methodLink("rice") + '">CCSDS 121</a>', en ? "lossless, about 1.5 : 1" : "无损，约 1.5 : 1"],
-      [a("https://ntrs.nasa.gov/api/citations/20180006784/downloads/20180006784.pdf", en ? "ECOSTRESS (2018), EMIT (2022)" : "ECOSTRESS（2018）、EMIT（2022）"), '<a class="text-link" href="' + methodLink("ccsds-123") + '">' + (en ? "FLEX, the basis of CCSDS 123" : "FLEX，即 CCSDS 123 的原型") + "</a>", en ? "lossless (ECOSTRESS 2.3 : 1)" : "无损（ECOSTRESS 2.3 : 1）"],
+      [a("https://ntrs.nasa.gov/api/citations/20180006784/downloads/20180006784.pdf", en ? "ECOSTRESS (2018), EMIT (2022)" : "ECOSTRESS（2018）、EMIT（2022）"), '<a class="text-link" href="' + methodLink("ccsds-123") + '">' + (en ? "FLEX, the basis of CCSDS 123 Issue 2" : "FLEX，CCSDS 123 第二版的原型") + "</a>", en ? "lossless (ECOSTRESS 2.3 : 1)" : "无损（ECOSTRESS 2.3 : 1）"],
       [a("https://pmc.ncbi.nlm.nih.gov/articles/PMC7686239/", en ? "Mars rovers" : "火星车"), '<a class="text-link" href="' + methodLink("icer") + '">ICER</a>, LOCO, JPEG', en ? "both" : "两者都有"],
-      [a("https://hirise.lpl.arizona.edu/pdf/HiRISE_EDR_SIS.pdf", en ? "MRO · HiRISE (2005)" : "MRO · HiRISE（2005）"), en ? "14 → 8-bit lookup table, then FELICS" : "14 → 8 比特查表，再用 FELICS", en ? "table lossy, FELICS lossless (about 2.5 : 1)" : "查表有损，FELICS 无损（约 2.5 : 1）"],
+      [a("https://hirise.lpl.arizona.edu/pdf/HiRISE_EDR_SIS.pdf", en ? "MRO · HiRISE (2005)" : "MRO · HiRISE（2005）"), en ? "14 → 8-bit lookup table, then FELICS" : "14 → 8 比特查表，再用 FELICS", en ? "table lossy, FELICS lossless (about 1.7–2 : 1)" : "查表有损，FELICS 无损（约 1.7–2 : 1）"],
       [a("https://pds-rings.seti.org/cassini/iss/COISS_0011_DOCUMENT/report/iss/5.0/5.5/5.5.1_lossy_com.pdf", en ? "Cassini · ISS (1997)" : "卡西尼 · ISS（1997）"), en ? "hardware DCT (JPEG-like), or Huffman lossless" : "硬件 DCT（类似 JPEG），或 Huffman 无损", en ? "both" : "两者都有"],
     ];
     const head = en => en ? ["Mission", "Codec", "Mode"] : ["任务", "编解码器", "方式"];
     return [
       `<p>CCSDS 122 真正上天的例子不多，确认过的有太阳轨道器的偏振与日震成像仪（PHI）和 JUICE 木星探测器的 JANUS 相机，彗星拦截器（约 2029 年）也计划使用。CCSDS 只是标准之一：许多任务用机构或承包商自己做的压缩器，其中高分辨率对地观测卫星大多用“小波 + 按位平面编码”，和 122 是同一个思路。</p>
         ${table(head(0), rows(0))}
-        <p>常有人以为哨兵 2 号用的是 CCSDS 122，其实不是：它用的是 WICOM 小波模块，ESA 说它“接近 JPEG 2000”。Pléiades 的 CNES 压缩器设计时 122 还没定稿，CNES 后来比较过，两者性能“非常接近”。所以 122 作为标准用得不多，但它代表的方法（星上小波加位平面编码）是光学卫星的主流。多光谱和高光谱方向则越来越统一到 CCSDS 123。</p>`,
+        <p>常有人以为哨兵 2 号用的是 CCSDS 122，其实不是：它用的是 WICOM 小波模块，ESA 说它“接近 JPEG 2000”。Pléiades 用的也是三层 9/7 小波加位平面编码，但它是否就是 CCSDS 122，我们查到的资料说法不一，所以没有把它算作确认的用户。所以 122 作为标准用得不多，但它代表的方法（星上小波加位平面编码）是光学卫星的主流。多光谱和高光谱方向则越来越统一到 CCSDS 123。</p>`,
       `<p>Few missions have flown CCSDS 122 itself. Confirmed users are the Polarimetric and Helioseismic Imager (PHI) on Solar Orbiter and the JANUS camera on ESA's JUICE mission to Jupiter, and Comet Interceptor (around 2029) plans to use it. CCSDS is only one source of codecs: many missions use compressors built by their agency or contractor, and high-resolution Earth-observation satellites mostly use “wavelets plus bit-plane coding”, the same design as 122.</p>
         ${table(head(1), rows(1))}
-        <p>Sentinel-2 is often said to use CCSDS 122, but it does not: it uses the WICOM wavelet module, which ESA calls “close to JPEG 2000”. Pléiades' CNES compressor was designed before 122 was final, and CNES later found the two performed “very similarly”. So 122 as a standard is used by only a few missions, but its method, on-board wavelets plus bit-plane coding, is the mainstream for optical satellites. For multispectral and hyperspectral imagers, missions are increasingly converging on CCSDS 123.</p>`,
+        <p>Sentinel-2 is often said to use CCSDS 122, but it does not: it uses the WICOM wavelet module, which ESA calls “close to JPEG 2000”. Pléiades also uses a three-level 9/7 wavelet with bit-plane coding, but the sources we found disagree on whether it is CCSDS 122 itself, so we do not count it as a confirmed user. So 122 as a standard is used by only a few missions, but its method, on-board wavelets plus bit-plane coding, is the mainstream for optical satellites. For multispectral and hyperspectral imagers, missions are increasingly converging on CCSDS 123.</p>`,
     ];
   },
 };
@@ -53,8 +53,8 @@ defineEntry("ccsds-122", {
     ],
   },
   tldr: [
-    "CCSDS 122 是航天机构为单波段图像定的星上压缩标准，2005 年发布，2017 年出第二版。它先用三层 9/7 小波把图拆成一张小的模糊图和几层细节，再把系数按 64 个一组、按位平面发送，最重要的位先发，所以码流在任何地方都能截断。图被分成互不依赖的段，每段可以设一个字节上限或质量上限；用整数小波时可以完全无损。它比 JPEG 2000 简单得多，适合抗辐射的 FPGA。真正用上它的任务不多，太阳轨道器和 JUICE 的相机是两个例子；哨兵 2 号和 Pléiades 用的是同样思路的自研小波压缩器。",
-    "CCSDS 122 is the space agencies' standard for compressing single-band images on board, published in 2005 with a second issue in 2017. A three-level 9/7 wavelet first splits the image into a small blurry copy plus layers of detail. The coefficients are then sent in groups of 64, bit-plane by bit-plane, most significant first, so the stream can be cut anywhere. The image is split into independent segments, each with its own byte limit or quality limit, and with the integer wavelet it can be exactly lossless. It is far simpler than JPEG 2000, which suits radiation-hardened FPGAs. Few missions fly the standard itself; Solar Orbiter and JUICE's camera are two. Sentinel-2 and Pléiades use their own wavelet compressors built on the same idea.",
+    "CCSDS 122 是航天机构为单波段图像定的星上压缩标准，2005 年发布，2017 年出第二版。它先用三层 9/7 小波把图拆成一张小的模糊图和几层细节，再把系数按 64 个一组、按位平面发送，最重要的位先发，所以码流在任何地方都能截断。图被分成互不依赖的段，每段可以设一个字节上限或质量上限；用整数小波时可以完全无损。它比 JPEG 2000 简单得多，适合抗辐射的 FPGA。真正用上它的任务不多，太阳轨道器和 JUICE 的相机是两个例子；哨兵 2 号和 Pléiades 用的是思路相近的小波压缩器。",
+    "CCSDS 122 is the space agencies' standard for compressing single-band images on board, published in 2005 with a second issue in 2017. A three-level 9/7 wavelet first splits the image into a small blurry copy plus layers of detail. The coefficients are then sent in groups of 64, bit-plane by bit-plane, most significant first, so the stream can be cut anywhere. The image is split into independent segments, each with its own byte limit or quality limit, and with the integer wavelet it can be exactly lossless. It is far simpler than JPEG 2000, which suits radiation-hardened FPGAs. Few missions fly the standard itself; Solar Orbiter and JUICE's camera are two. Sentinel-2 and Pléiades use wavelet compressors built on a similar idea.",
   ],
   hook: [
     "为星上硬件简化的小波压缩：三层 9/7 小波，再按位平面发送，每段可以单独设大小上限。",
@@ -139,8 +139,8 @@ const sarWhySection = {
 defineEntry("baq", {
   short: ["BAQ 块自适应量化", "BAQ"],
   tldr: [
-    "合成孔径雷达的原始回波看起来像噪声：相邻样本无法互相预测，图像要到地面聚焦之后才出现。但回波的强弱变化很慢，所以 JPL 为 1989 年发射的麦哲伦号金星雷达设计了块自适应量化（BAQ）：把回波分成小块，估计每块的强度，把样本按它缩放，再只用几个比特量化，并把每块的强度另外发下去。地面先按强度还原，再聚焦成图。这是有损的，但损失像一点额外的噪声，对聚焦后的图像影响很小。从 Envisat 到 TerraSAR-X，几乎所有雷达卫星都沿用了它，常见设置是每个样本 2 到 4 比特。",
-    "Raw echoes from a synthetic aperture radar look like noise: neighbouring samples cannot predict each other, and the image appears only after focusing on the ground. But the strength of the echoes changes slowly, so JPL designed block adaptive quantization (BAQ) for Magellan, the Venus radar launched in 1989. Cut the echoes into small blocks, estimate each block's strength, scale the samples by it, quantize them with only a few bits, and send each block's strength alongside. On the ground the samples are scaled back and then focused. It is lossy, but the loss behaves like a little extra noise and hardly affects the focused image. Nearly every radar satellite since, from Envisat to TerraSAR-X, has used it, typically at 2 to 4 bits per sample.",
+    "合成孔径雷达的原始回波看起来像噪声：相邻样本无法互相预测，图像要到地面聚焦之后才出现。但回波的强弱变化很慢，所以 JPL 为 1989 年发射的麦哲伦号金星雷达设计了块自适应量化（BAQ）：把回波分成小块，估计每块的强度，把样本按它缩放，再只用几个比特量化，并把每块的强度另外发下去。地面先按强度还原，再聚焦成图。这是有损的，但损失像一点额外的噪声，对聚焦后的图像影响很小。之后许多雷达卫星沿用了它，例如 Envisat 和 TerraSAR-X，常见设置是每个样本 2 到 4 比特。",
+    "Raw echoes from a synthetic aperture radar look like noise: neighbouring samples cannot predict each other, and the image appears only after focusing on the ground. But the strength of the echoes changes slowly, so JPL designed block adaptive quantization (BAQ) for Magellan, the Venus radar launched in 1989. Cut the echoes into small blocks, estimate each block's strength, scale the samples by it, quantize them with only a few bits, and send each block's strength alongside. On the ground the samples are scaled back and then focused. It is lossy, but the loss behaves like a little extra noise and hardly affects the focused image. Many later radar satellites have used it, Envisat and TerraSAR-X among them, typically at 2 to 4 bits per sample.",
   ],
   hook: [
     "雷达回波像噪声，无法预测；但强弱变化很慢。按块估计强度、缩放后再用几个比特量化。",
@@ -210,8 +210,8 @@ defineEntry("fdbaq", {
     ],
   },
   tldr: [
-    "哨兵 1 号雷达卫星从 2014 年起用 FDBAQ 压缩原始回波。它沿用 BAQ 的做法，每 128 个样本一块，按强度缩放后量化，但每块的比特数可变：卫星估计这块信号比热噪声强多少，信号越强，就从五个量化器里选越精细的一个（每个幅度 4 到 16 级），弱到接近噪声的块只花很少的比特。量化后的幅度再用 Huffman 码写出。实测每个样本平均约 2.5 到 4.2 比特，原始是 10 比特，画质和固定 3 比特 BAQ 相当。ESA 把它称为有损压缩，并在 2026 年公开了一批关闭 FDBAQ 采集的数据，供研究比较。",
-    "Since 2014 the Sentinel-1 radar satellites have compressed their raw echoes with FDBAQ. It keeps BAQ's approach, 128-sample blocks scaled by their strength and then quantized, but the bits per block vary: the satellite estimates how far each block's signal stands above the thermal noise, and the stronger it is, the finer the quantizer it picks from five (4 to 16 levels per magnitude), while blocks barely above the noise spend very few bits. The quantized magnitudes are then Huffman coded. In practice it averages about 2.5 to 4.2 bits per sample, down from 10, at a quality similar to fixed 3-bit BAQ. ESA calls it lossy, and in 2026 it released a set of data taken with FDBAQ switched off, for comparison.",
+    "哨兵 1 号雷达卫星从 2014 年起用 FDBAQ 压缩原始回波。它沿用 BAQ 的做法，每 128 个样本一块，按强度缩放后量化，但每块的比特数可变：卫星估计这块信号比热噪声强多少，信号越强，就从五个量化器里选越精细的一个（每个幅度 4 到 16 级），弱到接近噪声的块花的比特最少。量化后的幅度再用 Huffman 码写出。实测每个样本平均约 2.5 到 4.2 比特，原始是 10 比特；数据率和固定 3 比特 BAQ 相当，辐射质量却明显更好。ESA 把它称为有损压缩，并在 2026 年公开了一批关闭 FDBAQ 采集的数据，供研究比较。",
+    "Since 2014 the Sentinel-1 radar satellites have compressed their raw echoes with FDBAQ. It keeps BAQ's approach, 128-sample blocks scaled by their strength and then quantized, but the bits per block vary: the satellite estimates how far each block's signal stands above the thermal noise, and the stronger it is, the finer the quantizer it picks from five (4 to 16 levels per magnitude), while blocks barely above the noise spend the fewest bits. The quantized magnitudes are then Huffman coded. In practice it averages about 2.5 to 4.2 bits per sample, down from 10: a data rate similar to fixed 3-bit BAQ, with clearly better radiometric quality. ESA calls it lossy, and in 2026 it released a set of data taken with FDBAQ switched off, for comparison.",
   ],
   hook: [
     "BAQ 加上可变码率：信号比噪声强的块用更精细的量化，再用 Huffman 码写出，平均每个样本约 3 比特。",
@@ -222,8 +222,8 @@ defineEntry("fdbaq", {
     "Fixed-rate BAQ spends the same bits on every block. Yet in many blocks the echo is barely stronger than the receiver's own thermal noise, as over calm sea or in radar shadow, and spending many bits there only records the noise more precisely. Bright targets, meanwhile, need more bits to keep their detail. Sentinel-1 covers the world's land and sea ice continuously, with tight link and memory budgets, so the bits had to go where they matter.",
   ],
   idea: () => [
-    `每块 128 个样本，先像 BAQ 一样估计强度、缩放；然后估计这块的<b>信号比热噪声</b>强多少，按一张阈值表从五个量化器里选一个：最粗的每个幅度只有 4 级，最细的有 16 级，并把选择（码率码，0–4）随块发下去。符号位单独写，幅度用为每个量化器准备的 ${term("huffman-code", "Huffman 码")}写出，所以每块的长度不可预知。这样，接近噪声的块花的比特很少，亮的块花得多，整体平均约 3 比特，和固定 3 比特 BAQ 的画质相当。`,
-    `Each block of 128 samples is first scaled by its strength, as in BAQ. Then the coder estimates how far the block's <b>signal stands above the thermal noise</b> and, using a table of thresholds, picks one of five quantizers: the coarsest has 4 levels per magnitude, the finest 16, and the choice (a bit-rate code, 0–4) travels with the block. The sign is written separately and the magnitude with a ${term("huffman-code", "Huffman code")} prepared for each quantizer, so a block's length cannot be known in advance. Blocks near the noise thus cost few bits and bright blocks more, for an average of about 3 bits at a quality similar to fixed 3-bit BAQ.`,
+    `每块 128 个样本，先像 BAQ 一样估计强度、缩放；然后估计这块的<b>信号比热噪声</b>强多少，按一张阈值表从五个量化器里选一个：最粗的每个幅度只有 4 级，最细的有 16 级，并把选择（码率码，0–4）随块发下去。符号位单独写，幅度用为每个量化器准备的 ${term("huffman-code", "Huffman 码")}写出，所以每块的长度不可预知。这样，接近噪声的块花的比特很少，亮的块花得多，整体平均约 3 比特：数据率和固定 3 比特 BAQ 相当，辐射质量却明显更好。`,
+    `Each block of 128 samples is first scaled by its strength, as in BAQ. Then the coder estimates how far the block's <b>signal stands above the thermal noise</b> and, using a table of thresholds, picks one of five quantizers: the coarsest has 4 levels per magnitude, the finest 16, and the choice (a bit-rate code, 0–4) travels with the block. The sign is written separately and the magnitude with a ${term("huffman-code", "Huffman code")} prepared for each quantizer, so a block's length cannot be known in advance. Blocks near the noise thus cost few bits and bright blocks more, for an average of about 3 bits: a data rate similar to fixed 3-bit BAQ, with clearly better radiometric quality.`,
   ],
   figure: () => {
     // A strip of blocks shaded by signal-to-noise, each labelled with the quantizer it picks.
@@ -255,8 +255,8 @@ defineEntry("fdbaq", {
     ["把强度和选择随块发下；地面按它们解码、还原，再聚焦。", "Send the strength and the choice with each block; the ground decodes, scales back and focuses."],
   ],
   tradeoff: [
-    "仍然有损，量化噪声大约每多 1 比特降低 6 dB。数据长度随场景变化，星上存储和下行计划要按平均值估算。2026 年的一项分析发现，它在非常暗的海面上反而分配了偏多的比特（约 3.1 比特，陆地约 2.5），哨兵 1C 和 1D 正在考虑改用调整过的阈值表；ESA 表示这对用户的数据质量没有造成影响。",
-    "It is still lossy; quantization noise drops by about 6 dB for each extra bit. Data length varies with the scene, so on-board memory and downlink plans work from averages. A 2026 analysis found that it gives very dark sea slightly too many bits (about 3.1 against 2.5 over land), and a modified threshold table is under consideration for Sentinel-1C and 1D; ESA says the effect has not degraded data quality for users.",
+    "仍然有损，量化噪声大约每多 1 比特降低 6 dB。数据长度随场景变化，星上存储和下行计划要按平均值估算。2026 年的一项分析发现，它在非常暗的海面上反而分配了偏多的比特（在一景马六甲海峡的数据里约 3.1 比特，陆地约 2.5），哨兵 1C 和 1D 正在考虑改用调整过的阈值表；论文作者认为这没有降低用户的数据质量。",
+    "It is still lossy; quantization noise drops by about 6 dB for each extra bit. Data length varies with the scene, so on-board memory and downlink plans work from averages. A 2026 analysis found that it gives very dark sea slightly too many bits (about 3.1 against 2.5 over land in one scene of the Strait of Malacca), and a modified threshold table is under consideration for Sentinel-1C and 1D; the authors conclude that the effect has not degraded data quality for users.",
   ],
   legacy: [
     "哨兵 1A（2014）、1B、1C（2024）和 1D（2025）都用它压缩回波；校准脉冲不压缩，噪声脉冲用固定 5 比特 BAQ。地面上，单视复数（SLC）产品的 GeoTIFF 不压缩；欧盟哥白尼数据空间从 2022 年起把地距（GRD）产品转成用 ZSTD 无损压缩的云优化 GeoTIFF，文件约小 15%。德国宇航中心等正在研究按产品质量要求分配码率、甚至用深度学习选码率的后继方法，面向未来的 ROSE-L 和 Harmony 等任务。",
@@ -322,8 +322,8 @@ defineEntry("bfpq", {
     "On-board quantization is lossy and, like BAQ, behaves as extra noise; NISAR's public documents do not state how many bits each sample keeps on board. The mantissa cut in the ground products is lossy too: clearing the low 13 of a float32's 23 mantissa bits leaves a relative error of about 2⁻¹⁰, roughly one part in a thousand, but lets gzip compress much better. ISCE3's default settings do not truncate the GCOV product.",
   ],
   legacy: [
-    "NISAR 的数据在 NASA 地球数据云上免费开放。它的处理软件 ISCE3 是开源的，可以直接看到产品怎样压缩：RSLC 用 gzip 4 级、GSLC 用 gzip 1 级，都开启 shuffle、512×512 分块、尾数保留 10 位。这种“先截尾数再无损压缩”的做法在气候数据里也很常见，例如欧洲中期天气预报中心的比特舍入。",
-    "NISAR data are free on NASA's Earthdata cloud. Its processing software, ISCE3, is open source, so you can see exactly how products are compressed: RSLC with gzip level 4 and GSLC with gzip level 1, both with shuffle, 512×512 chunks and 10 mantissa bits kept. Cutting mantissas before lossless compression is common in climate data too, as in the bit rounding used at the European weather centre.",
+    "NISAR 的数据在 NASA 地球数据云上免费开放。它的处理软件 ISCE3 是开源的，可以直接看到产品怎样压缩：RSLC 用 gzip 4 级、GSLC 用 gzip 1 级，都开启 shuffle、512×512 分块、尾数保留 10 位。这种“先截尾数再无损压缩”的做法在气候数据里也很常见，例如为哥白尼大气数据提出的比特舍入。",
+    "NISAR data are free on NASA's Earthdata cloud. Its processing software, ISCE3, is open source, so you can see exactly how products are compressed: RSLC with gzip level 4 and GSLC with gzip level 1, both with shuffle, 512×512 chunks and 10 mantissa bits kept. Cutting mantissas before lossless compression is common in climate data too, as in the bit rounding proposed for Copernicus atmosphere data.",
   ],
   modules: ["quantization", "satellite"],
 });
@@ -347,8 +347,8 @@ defineEntry("swot-obp", {
     "Do not send the raw echoes; multiply the two antennas' signals and average on board, then send only the result the ocean needs, one point every 250 m.",
   ],
   problem: [
-    `SWOT 的 ${term("sar", "合成孔径雷达")}每秒发射约 4400 个脉冲，要同时记录两副天线的回波，斜距分辨率约 0.75 米。任务手册说，这些数字化后的数据多到无法全部${term("downlink", "下传")}。通常的压缩也帮不上忙，因为单副天线的回波在统计上很像白噪声，有用的信息要等两副天线的信号互相比较之后才出现。`,
-    `SWOT's ${term("sar", "synthetic aperture radar")} sends about 4,400 pulses a second and records echoes at two antennas at once, with a slant-range resolution of about 0.75 m. The mission handbook says the digitized data are too voluminous to ${term("downlink", "downlink")}. Ordinary compression does not help either: one antenna's echoes behave statistically much like white noise, and the useful information appears only once the two antennas' signals are compared.`,
+    `SWOT 的 ${term("sar", "合成孔径雷达")}向左右两侧各每秒发射约 4400 个脉冲，要同时记录两副天线的回波，斜距分辨率约 0.75 米。任务手册说，这些数字化后的数据多到无法全部${term("downlink", "下传")}。通常的压缩也帮不上忙，因为单副天线的回波在统计上很像白噪声，有用的信息要等两副天线的信号互相比较之后才出现。`,
+    `SWOT's ${term("sar", "synthetic aperture radar")} sends about 4,400 pulses a second to each side of its track and records echoes at two antennas at once, with a slant-range resolution of about 0.75 m. The mission handbook says the digitized data are too voluminous to ${term("downlink", "downlink")}. Ordinary compression does not help either: one antenna's echoes behave statistically much like white noise, and the useful information appears only once the two antennas' signals are compared.`,
   ],
   idea: () => [
     `<b>先算出要的量，再平均，最后才发。</b>雷达的每个复数样本有大小和相位，单看一副天线，相位是随机的，所以把许多样本直接加起来会互相抵消。把一副天线的样本乘以另一副的共轭，随机的部分就抵消了，只剩两条路径的<b>相位差</b>，它由水面高度决定，邻近各点几乎相同。这时再对一大片求平均，噪声越来越小，信号却不变。海面高度变化平缓，平均到约 500 米不会丢掉任务要看的东西。这和${term("quantization", "量化")}不同：省下的不是每个样本的比特数，而是样本的个数。`,
@@ -390,8 +390,8 @@ defineEntry("swot-obp", {
 defineEntry("lidar-window", {
   short: ["激光雷达星上选窗", "Lidar signal windows"],
   tldr: [
-    "星载激光雷达的数据大部分是噪声：ICESat-2 每秒记录约一千万个背景光子，真正的地面回波每次激光脉冲只有 0 到 20 个。它们不靠压缩，而是在星上判断信号在哪里，只发那一段。ICESat-2（2018）用星上的地形图和直方图找到地面，只下传它附近一条窄带里的光子，把每天的数据控制在 577 吉比特以内。同年上天的 GEDI 记录完整的回波波形，但星上先粗搜再细搜找到回波，只下传回波附近的一段样本，每天约 85 吉比特。这是有损的数据选择，丢掉的主要是噪声；落在窗外的真实信号就找不回来了。",
-    "Most of a spaceborne lidar's data is noise: ICESat-2 would record about ten million background photons a second, while the real ground return is 0 to 20 photons per laser shot. Instead of compressing, these instruments decide on board where the signal is and send only that stretch. ICESat-2 (2018) uses an on-board terrain map and histograms to find the surface and downlinks only the photons in a narrow band around it, keeping its data under 577 gigabits a day. GEDI, launched the same year, records whole return waveforms, but finds the return on board with a coarse and then a fine search and downlinks only the samples around it, about 85 gigabits a day. This is lossy data selection that mostly throws away noise, but a real signal that falls outside the window cannot be recovered.",
+    "星载激光雷达的数据大部分是噪声：ICESat-2 白天每秒会收到约一千万个背景光子，真正的地面回波每次激光脉冲只有 0 到 20 个。它们不靠压缩，而是在星上判断信号在哪里，只发那一段。ICESat-2（2018）用星上的地形图和直方图找到地面，只下传它附近一条窄带里的光子，把每天的数据控制在 577 吉比特以内。同年上天的 GEDI 记录完整的回波波形，但星上先粗搜再细搜找到回波，只下传回波附近的一段样本，每天约 85 吉比特。这是有损的数据选择，丢掉的主要是噪声；落在窗外的真实信号就找不回来了。",
+    "Most of a spaceborne lidar's data is noise: in daylight ICESat-2 receives about ten million background photons a second, while the real ground return is 0 to 20 photons per laser shot. Instead of compressing, these instruments decide on board where the signal is and send only that stretch. ICESat-2 (2018) uses an on-board terrain map and histograms to find the surface and downlinks only the photons in a narrow band around it, keeping its data under 577 gigabits a day. GEDI, launched the same year, records whole return waveforms, but finds the return on board with a coarse and then a fine search and downlinks only the samples around it, about 85 gigabits a day. This is lossy data selection that mostly throws away noise, but a real signal that falls outside the window cannot be recovered.",
   ],
   hook: [
     "不压缩，而是在星上找到信号，只发它附近的样本或光子：丢掉的大部分是噪声。",

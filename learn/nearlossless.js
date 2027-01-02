@@ -79,8 +79,8 @@ defineTerms({
             ["#edf6e5", L("q = 0 这一格：−2…2 都被当成 0，误差最多 2", "the q = 0 bin: −2…2 are all sent as 0, so the error is at most 2")],
           ])}
           ${note("warn", "<p>" + L(
-            `陷阱在预测上。如果编码器用<b>原始</b>左邻居做预测，而解码器只有<b>重建</b>的左邻居，两边的预测就不一样了。每一步的量化误差会一个个叠加起来，这叫${term("drift")}。解决办法是${term("closed-loop")}：编码器自己也先重建，再用重建值预测。`,
-            `The trap is in prediction. If the encoder predicts from the <b>original</b> left neighbor while the decoder only has the <b>reconstructed</b> one, their predictions differ. Each step's quantization error then piles onto the previous ones: this is ${term("drift")}. The fix is ${term("closed-loop")}: the encoder reconstructs each pixel itself and predicts from that.`) + "</p>")}`,
+            `陷阱在预测上。如果编码器用<b>原始</b>左邻居做预测，而解码器只有<b>重建</b>的左邻居，两边的预测就不一样了。每一步的量化误差会一个个叠加起来，这叫${term("drift")}。解决办法是${term("closed-loop")}：编码器自己也先重建，再用重建值预测。另一种办法是先把所有像素取整，再对取整后的值做无损预测，SZOps 和 hZCCL 就是这样：编码器手里的值本来就和解码器一样。`,
+            `The trap is in prediction. If the encoder predicts from the <b>original</b> left neighbor while the decoder only has the <b>reconstructed</b> one, their predictions differ. Each step's quantization error then piles onto the previous ones: this is ${term("drift")}. The fix is ${term("closed-loop")}: the encoder reconstructs each pixel itself and predicts from that. Another way is to round all pixels first and then predict the rounded values losslessly, as SZOps and hZCCL do: the encoder then already holds the same values as the decoder.`) + "</p>")}`,
 
         play: `
           <div class="toy" data-near-toy>
@@ -173,8 +173,8 @@ defineTerms({
 
         build: `
           <p>${L(
-            "下面是 JPEG-LS（一种无损/近无损图像标准）近无损模式的核心循环（这里只用左邻居预测，JPEG-LS 实际用左、上、左上三个邻居）。关键在第 5 行和第 8 行：预测来自重建值，编码器算出的 x̂ 与解码器完全一致。",
-            "Here is the core loop of the near-lossless mode of JPEG-LS (a lossless and near-lossless image standard) (simplified to a left-neighbor prediction; JPEG-LS really uses the left, upper, and upper-left neighbors). The key lines are 5 and 8: prediction uses reconstructed values, and the encoder's x̂ is exactly what the decoder will compute.")}</p>
+            "下面是 JPEG-LS（一种无损/近无损图像标准）近无损模式的核心循环（这里只用左邻居预测，JPEG-LS 实际用左、上、左上三个邻居，还有上下文修正和游程模式）。关键在第 5 行和第 8 行：预测来自重建值，编码器算出的 x̂ 与解码器完全一致。",
+            "Here is the core loop of the near-lossless mode of JPEG-LS (a lossless and near-lossless image standard) (simplified to a left-neighbor prediction; JPEG-LS really uses the left, upper, and upper-left neighbors, plus context correction and a run mode). The key lines are 5 and 8: prediction uses reconstructed values, and the encoder's x̂ is exactly what the decoder will compute.")}</p>
           ${pseudo([
             "function ENCODE_NEAR_LOSSLESS(pixels, δ):",
             "  step ← 2δ + 1",
@@ -197,7 +197,7 @@ defineTerms({
         remember: [
           L("近无损控制的是每个像素的最大误差，而不是平均误差。", "Near-lossless controls the worst pixel's error, not the average error."),
           L("步长 2δ+1 的整数量化保证 |误差| ≤ δ；δ = 0 就是无损。", "Integer quantization with step 2δ+1 guarantees |error| ≤ δ; δ = 0 is lossless."),
-          L("预测必须用重建值（闭环），否则误差会漂移、累积。", "Predict from reconstructed values (closed loop), or errors drift and accumulate."),
+          L("预测必须用解码器也会得到的值（闭环，或先整体取整），否则误差会漂移、累积。", "Predict from values the decoder will also have (closed loop, or round everything first), or errors drift and accumulate."),
         ],
 
         check: [

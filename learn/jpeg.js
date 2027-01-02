@@ -2,8 +2,8 @@
 
 defineTerms({
   ycbcr: {
-    zh: ["YCbCr 颜色", "把 RGB 改写成一个亮度 Y 和两个色差 Cb（偏蓝）、Cr（偏红）。人眼对亮度细节敏感、对颜色细节迟钝，所以 JPEG 先做这一步，再把颜色存得粗一些。换算系数是小数，存回整数时要取整。"],
-    en: ["YCbCr color", "RGB rewritten as one brightness channel Y and two color-difference channels, Cb (blue-ish) and Cr (red-ish). Eyes see fine detail in brightness but not in color, so JPEG converts first and then stores color more coarsely. The conversion factors are fractions, so storing the result as integers means rounding.", "YCbCr"],
+    zh: ["YCbCr 颜色", "把 RGB 改写成一个亮度 Y 和两个色差 Cb（偏蓝）、Cr（偏红）。人眼对亮度细节敏感、对颜色细节迟钝，所以 .jpg 通常先做这一步，再把颜色存得粗一些。换算系数是小数，存回整数时要取整。"],
+    en: ["YCbCr color", "RGB rewritten as one brightness channel Y and two color-difference channels, Cb (blue-ish) and Cr (red-ish). Eyes see fine detail in brightness but not in color, so a .jpg normally converts first and then stores color more coarsely. The conversion factors are fractions, so storing the result as integers means rounding.", "YCbCr"],
   },
   "chroma-subsampling": {
     zh: ["色度抽样（4:2:0）", "只为每 2×2 个像素存一组颜色（Cb、Cr），亮度仍逐像素保存。颜色数据少了 3/4，但颜色边界会变模糊。"],
@@ -35,8 +35,8 @@ defineTerms({
   const MILESTONES = [
     { year: 1974, lane: "org", std: "Ahmed, Natarajan & Rao",
       name: ["DCT：用波纹图样描述像素块", "The DCT: describing pixels with wave patterns"],
-      before: ["相邻像素几乎一样，但一个一个地存像素，利用不上这种相似。", "Neighboring pixels are nearly equal, but storing pixels one by one makes no use of that."],
-      idea: ["把一小块像素改写成几种标准波纹图样的混合，从完全平坦到很细的条纹。平滑的画面只需要前几种图样，其余的权重接近 0，几乎不占空间。", "Rewrite a small block of pixels as a mix of standard wave patterns, from perfectly flat to fine stripes. A smooth picture needs only the first few patterns; the rest get weights near 0 and cost almost nothing."],
+      before: ["相邻的数值很像，已有几种变换能利用这一点。其中最好的一种（KLT）取决于数据的统计规律，又没有通用的快速算法。", "Neighboring values are alike, and several transforms could already use that. The best one (the KLT) depends on the statistics of the data and has no general fast algorithm."],
+      idea: ["用一组固定的余弦波纹图样，从完全平坦到很细的条纹，而且可以快速计算。在相邻数值相关的统计模型上，效果几乎和 KLT 一样好。论文面向的是模式识别和滤波，不是照片压缩。", "Use one fixed set of cosine wave patterns, from perfectly flat to fine stripes, that can be computed fast. On a statistical model of correlated neighbors it does almost as well as the KLT. The paper was aimed at pattern recognition and filtering, not photo compression."],
       result: ["18 年后成为 JPEG 的核心。", "Eighteen years later it became the heart of JPEG."],
       src: [["Ahmed, Natarajan & Rao · Discrete Cosine Transform (1974)","https://doi.org/10.1109/T-C.1974.223784"]] },
     { year: 1986, lane: "org", std: "ISO + CCITT (ITU-T)",
@@ -56,12 +56,12 @@ defineTerms({
       before: ["标准写在纸上没用，得有软件实现它。", "A standard on paper does nothing until software implements it."],
       idea: ["独立 JPEG 小组（IJG）免费发布了能在各种电脑上运行的代码。", "The Independent JPEG Group gave away code that ran on almost any computer."],
       result: ["任何程序都能读写 JPEG，这是它普及的一大原因。", "Any program could read and write JPEG, a big reason it spread everywhere."],
-      src: [["IJG · jpeg-1 README (7 Oct 1991)","https://fuchsia.googlesource.com/third_party/libjpeg-turbo/+/refs/tags/jpeg-1/README"]] },
+      src: [["IJG · jpeg-1 README (7 Oct 1991)","https://github.com/libjpeg-turbo/libjpeg-turbo/blob/jpeg-1/README"]] },
     { year: 1992, lane: "both", key: true, short: "JPEG", std: "T.81 (Sep 1992) · ISO/IEC 10918-1 (1994)",
       name: ["JPEG：丢掉眼睛不在乎的部分", "JPEG: throw away what the eye won't miss"],
       before: ["不压缩的彩色照片每像素 24 比特，一张 640×480 的图约 0.9 MB，对当年的硬盘和调制解调器太大。", "An uncompressed color photo takes 24 bits per pixel; a 640×480 image is about 0.9 MB, too big for the disks and modems of the day."],
-      idea: ["三步丢掉看不出的信息：① 颜色只存亮度四分之一的细节，因为人眼主要靠明暗看细节；② 把每个 8×8 块改写成波纹图样（DCT）；③ 细条纹的权重粗略取整，因为微弱的细纹人眼很难察觉。大多数权重变成 0，写起来很省。", "Three moves that drop what you can't see: (1) keep color at a quarter of the detail of brightness, because eyes see detail mostly through light and dark; (2) rewrite each 8×8 block as wave patterns (the DCT); (3) round the fine-stripe weights coarsely, because faint fine ripples are hard to see. Most weights become 0, which are cheap to write."],
-      result: ["每像素 1.5–2 比特通常和原图看不出差别：一张 1200 万像素的照片从 36 MB 变成 2–3 MB，约 1/15。", "At 1.5–2 bits per pixel the result usually looks identical to the original: a 12-megapixel photo drops from 36 MB to 2–3 MB, about 1/15."],
+      idea: ["三步丢掉看不出的信息：① 颜色通常只存亮度四分之一的细节，因为人眼主要靠明暗看细节；② 把每个 8×8 块改写成波纹图样（DCT）；③ 细条纹的权重粗略取整，因为微弱的细纹人眼很难察觉。大多数权重变成 0，写起来很省。", "Three moves that drop what you can't see: (1) usually keep color at a quarter of the detail of brightness, because eyes see detail mostly through light and dark; (2) rewrite each 8×8 block as wave patterns (the DCT); (3) round the fine-stripe weights coarsely, because faint fine ripples are hard to see. Most weights become 0, which are cheap to write."],
+      result: ["每像素 1.5–2 比特通常和原图看不出差别：一张 1200 万像素的照片从 36 MB 变成 2–3 MB，约 1/16 到 1/12。", "At 1.5–2 bits per pixel the result usually looks identical to the original: a 12-megapixel photo drops from 36 MB to 2–3 MB, about 1/16 to 1/12."],
       lossless: ["这条路不行：取整是内置的，质量 100 也一样。但同一个标准另有无损模式：用左边和上方的邻居猜每个像素，只存猜错的那一点。约压到一半。", "Not this way: rounding is built in, even at quality 100. But the same standard has a separate lossless mode: guess each pixel from its left and upper neighbors and store only the small guessing error. Files shrink to about half."],
       src: [T81, WALLACE] },
     { year: 1992, lane: "org", std: "JFIF 1.02 (1992) · Exif (1995) · T.871 (2011)",
@@ -74,7 +74,7 @@ defineTerms({
       name: ["JPEG-LS：更会猜的无损压缩", "JPEG-LS: lossless coding that guesses better"],
       before: ["1992 年的无损模式整张图只用一个猜法，遇到边缘就猜错；平坦的天空和杂乱的草地也用同一套码长。", "The 1992 lossless mode used one guessing rule for the whole picture, so it guessed badly at edges, and it gave flat sky and busy grass the same code lengths."],
       idea: ["两个想法：① 会看边缘的猜法：周围像素显示有边缘时，照抄边缘同一侧的邻居，而不是跨边缘取平均；② 按邻域的“忙碌”程度给像素分类，每类单独统计，平静的区域就能用更短的码。", "Two ideas: (1) a guess that notices edges: when the nearby pixels show an edge, copy the neighbor on the same side instead of averaging across it; (2) sort pixels by how busy their neighborhood is and keep separate statistics for each kind, so calm areas get shorter codes."],
-      result: ["在标准测试图上平均每个值 3.19 比特，1992 无损模式是 4.08，小了约 22%，而且速度快。还能做近无损：保证每个像素的误差不超过设定值。", "On standard test images it averaged 3.19 bits per value versus 4.08 for the 1992 mode, about 22% smaller, and fast. It can also be near-lossless: every pixel is guaranteed to stay within a set error."],
+      result: ["在 17 张测试图上平均每个值 3.19 比特；1992 无损模式用常见的 Huffman 版本是 4.08，小了约 22%，用算术编码版本是 3.40，小了约 6%。而且速度快。还能做近无损：保证每个像素的误差不超过设定值。", "On 17 test images it averaged 3.19 bits per value, versus 4.08 for the 1992 mode in its common Huffman version (about 22% smaller) and 3.40 in its arithmetic-coded version (about 6% smaller). It is also fast. It can also be near-lossless: every pixel is guaranteed to stay within a set error."],
       lossless: ["能，这是它的主要用途。", "Yes, that is its main purpose."],
       src: [["Weinberger, Seroussi & Sapiro · LOCO-I (2000), Table II","https://www.sfu.ca/~jiel/courses/861/ref/LOCOI.pdf"], ["ITU-T T.87","https://www.itu.int/rec/T-REC-T.87-199806-I/en"]] },
     { year: 2000, lane: "both", key: true, short: "JPEG 2000", std: "ISO/IEC 15444-1 (Dec 2000) · T.800 (2002)",
@@ -86,13 +86,13 @@ defineTerms({
       src: [["ITU-T T.800","https://www.itu.int/ITU-T/recommendations/rec.aspx?id=5281"], ["Taubman · EBCOT","https://www.ee.nthu.edu.tw/~cwlin/courses/multimedia/notes/EBCOT.pdf"]] },
     { year: 2009, lane: "encoder", std: "IJG libjpeg 7 (27 Jun 2009)",
       name: ["算术编码终于能用了", "Arithmetic coding becomes usable"],
-      before: ["1992 标准里就有更省的最后一步编码（算术编码，文件小 5–10%），但被专利挡住，没人敢用。", "The 1992 standard already included a better final coding step (arithmetic coding, 5–10% smaller files), but patents kept everyone away."],
-      idea: ["专利到期后，免费的 IJG 代码加入了它。", "Once the patents expired, the free IJG code added it."],
+      before: ["1992 标准里就有更省的最后一步编码（算术编码，文件小 5–10%），但受专利限制，几乎没人用；IJG 写好了代码，又在 1991 年首次发布前拿掉了。", "The 1992 standard already included a better final coding step (arithmetic coding, 5–10% smaller files), but patents kept almost everyone away; the IJG had written the code and took it out before its first release in 1991."],
+      idea: ["专利到期后，免费的 IJG 代码把它加了回来。", "Once the patents expired, the free IJG code put it back."],
       result: ["格式没变，只是一个老功能能用了；但很多看图软件仍不支持，所以依然少见。", "Nothing in the format changed; an old feature became usable. Many viewers still don't support it, so it remains rare."],
       src: [WALLACE] },
     { year: 2009, lane: "both", std: "T.832 (Mar 2009) · ISO/IEC 29199-2",
       name: ["JPEG XR：轻量、高精度", "JPEG XR: light and high-precision"],
-      before: ["JPEG 2000 计算量大；JPEG 每种颜色最多 256 级（8 比特），存不下强光和暗部同时都有的高反差场景。", "JPEG 2000 is heavy to compute, and JPEG stores at most 256 levels (8 bits) per color, too few for high-contrast scenes with bright lights and deep shadows."],
+      before: ["JPEG 2000 计算量大；常用的 JPEG 每种颜色最多 256 级（8 比特），存不下强光和暗部同时都有的高反差场景。", "JPEG 2000 is heavy to compute, and everyday JPEG stores at most 256 levels (8 bits) per color, too few for high-contrast scenes with bright lights and deep shadows."],
       idea: ["像 JPEG 一样用小方块，但变换全用整数、可以精确撤销；再在方块边界做一点平滑，并支持 16 位和浮点像素。", "Small blocks like JPEG, but a transform made only of whole-number steps that undo exactly, light smoothing across block borders, and support for 16-bit and floating-point pixels."],
       result: ["一个轻量编解码器同时做有损和无损；Windows 之外很少用。", "One light codec does both lossy and lossless; little used outside Windows."],
       lossless: ["能：整数变换可以精确撤销。", "Yes: the whole-number transform undoes exactly."],
@@ -114,7 +114,7 @@ defineTerms({
       name: ["Guetzli：让人眼模型当裁判", "Guetzli: a model of the eye as judge"],
       before: ["很多比特花在了人看不出的差别上。", "Many bits are spent on differences nobody can see."],
       idea: ["试很多个版本，用一个模拟人眼的程序打分，留下看起来一样里最小的那个。", "Try many versions, score each with a program that imitates human vision, and keep the smallest one that looks the same."],
-      result: ["Google 称文件小约 35%，但每百万像素要算约 1 分钟。", "Google reports files about 35% smaller, but it takes about a minute per megapixel."],
+      result: ["Google 的公告称文件小 35%，代码说明里写的是通常小 20–30%；每百万像素要算约 1 分钟。", "Google's announcement says 35% smaller files, its code page says typically 20–30%, and it takes about a minute per megapixel."],
       src: [["Google Research · Announcing Guetzli","https://research.google/blog/announcing-guetzli-a-new-open-source-jpeg-encoder/"]] },
     { year: 2019, lane: "lossy", std: "ISO/IEC 21122-1 (2019; 2022; 2024)",
       name: ["JPEG XS：为直播视频而生", "JPEG XS: built for live video"],
@@ -122,7 +122,7 @@ defineTerms({
       idea: ["每次只处理几行像素，步骤极简单，只求人眼看不出差别，不求文件最小。", "Compress a few lines at a time with very simple steps, aiming for no visible difference rather than the smallest file."],
       result: ["延迟不到一毫秒，小芯片就能做；用于广播。", "Delay under a millisecond, small enough for tiny chips; used in broadcasting."],
       lossless: ["第一版不能；2022 和 2024 年的新版加入了真正的无损。", "Not at first; the 2022 and 2024 editions added true lossless coding."],
-      src: [["ISO/IEC 21122-1:2024","https://www.iso.org/standard/86420.html"], ["JPEG · JPEG XS","https://jpeg.org/jpegxs/"]] },
+      src: [["ISO/IEC 21122-1:2024","https://www.iso.org/standard/85247.html"], ["JPEG · JPEG XS","https://jpeg.org/jpegxs/"]] },
     { year: 2022, lane: "both", key: true, short: "JPEG XL", std: "ISO/IEC 18181-1 (Mar 2022)",
       name: ["JPEG XL：一个格式做所有事", "JPEG XL: one format for everything"],
       before: ["照片用 JPEG，要求一个像素都不能变的用 PNG；网上几十亿张旧 JPEG 想再压小，就得再损失一次画质。", "Photos used JPEG, exact images used PNG, and the billions of old JPEGs online could not be made smaller without losing more quality."],
@@ -145,7 +145,7 @@ defineTerms({
     { year: 2025, lane: "lossy", std: "ISO/IEC 6048-1 · T.840.1 (2025)",
       name: ["JPEG AI：让神经网络学会压缩", "JPEG AI: compression learned by neural networks"],
       before: ["人设计的图样（波纹、小波）很难同时适合天空、毛发、文字和人脸。", "Hand-designed patterns (waves, wavelets) can't fit sky, fur, text and faces equally well."],
-      idea: ["用大量照片训练神经网络，让它自己学出描述图像的紧凑方式。解码网络写进标准，保证每台设备看到同样的图。", "Neural networks trained on many photos learn their own compact way to describe an image. The decoding network is fixed by the standard, so every device shows the same picture."],
+      idea: ["用大量照片训练神经网络，让它自己学出描述图像的紧凑方式。解码网络写进标准，有轻重不同的三个，设备按能力选用，所以画质会略有差别。", "Neural networks trained on many photos learn their own compact way to describe an image. The decoding networks are fixed by the standard: three of them, from light to heavy, so a device can pick what it can run, with slightly different quality."],
       result: ["委员会称同样观感下比最好的传统标准少约 30% 比特。", "The committee reports about 30% fewer bits than the best older standards at the same visual quality."],
       lossless: ["不能，第一版只做有损。", "No, version 1 is lossy only."],
       src: [["JPEG · JPEG AI","https://jpeg.org/jpegai/"], ["ISO/IEC 6048-1:2025","https://www.iso.org/standard/88911.html"]] },
@@ -600,14 +600,14 @@ defineTerms({
   }
   const STORY = [
     { kind: "jpeg", year: 1992, name: "JPEG", how: ["固定的小方块", "Fixed small squares"], lesson: "dct",
-      text: ["人眼不容易看出细小的波纹，所以波纹越细，取整越粗；颜色也只保留亮度四分之一的细节。", "Eyes miss faint, fine ripples, so the finer the wave, the more coarsely its weight is rounded. Color keeps only a quarter of the detail of brightness."],
+      text: ["人眼不容易看出细小的波纹，所以波纹越细，取整越粗；颜色通常也只保留亮度四分之一的细节。", "Eyes miss faint, fine ripples, so the finer the wave, the more coarsely its weight is rounded. Color usually keeps only a quarter of the detail of brightness."],
       more: ["大多数权重变成 0，一长串 0 几乎不占空间。一张 36 MB 的照片变成 2–3 MB，通常看不出差别。", "Most weights become 0, and a long run of zeros takes almost no space. A 36 MB photo becomes 2–3 MB and usually looks the same."] },
     { kind: "j2k", year: 2000, name: "JPEG 2000", how: ["整张图，一层层拆", "The whole picture, layer by layer"], lesson: "wavelet",
       text: ["小波把图拆成一张模糊的小图，加上几层细节。文件里先写最重要的部分，所以只读开头就是预览，一个文件能满足各种大小和质量。", "Wavelets split the picture into a small blurry copy plus layers of detail. The most important parts are written first, so the start of the file is already a preview, and one file serves every size and quality."],
       more: ["另有一种只用整数的小波，可以做到无损。它主要用在数字影院和医学影像里。", "A second wavelet uses only whole numbers, which makes it lossless. The format is used mainly in digital cinema and medical imaging."] },
     { kind: "xl", year: 2022, name: "JPEG XL", how: ["大小合适的方块 + 预测", "Squares that fit, plus prediction"], lesson: "prediction",
       text: ["平坦的天空用大块（最大 256×256），边缘用小块。预测用在两处：方块的平均亮度，以及无损模式下的每个像素；猜的规则是针对每张图学出来的。", "Flat sky gets large squares (up to 256×256), edges get small ones. Prediction is used in two places: for the average brightness of the squares, and for every pixel in lossless mode, with guessing rules learned for each picture."],
-      more: ["它还能把旧 .jpg 重写得小约 20%，并能原样还原。小波只是其中一个可选工具（叫 Squeeze），主要用来做预览。", "It can also rewrite an old .jpg about 20% smaller and restore it exactly. Wavelets remain only as an optional tool (called Squeeze), mainly for previews."] },
+      more: ["它还能把旧 .jpg 重写得小约 20%，并能原样还原。小波只是其中一个可选工具（叫 Squeeze），用来做渐进预览和辅助有损压缩。", "It can also rewrite an old .jpg about 20% smaller and restore it exactly. Wavelets remain only as an optional tool (called Squeeze), for progressive previews and to help lossy coding."] },
   ];
   const storyCards = () => '<ol class="jh-story">' + STORY.map(m => '<li>' + storyPicture(m.kind) +
     '<div><p class="jh-year">' + m.year + "</p><h3>" + m.name + '</h3><p class="jh-how">' + pick(m.how) + "</p><p>" + pick(m.text) + "</p><p>" + pick(m.more) + "</p>" +
@@ -917,8 +917,8 @@ defineTerms({
             <div class="jh-board" data-jh-bars></div>
             <p class="explain" data-jh-board-explain></p>
             ${note("example", "<p>" + L(
-            "真实成绩（JPEG-LS 设计者 2000 年的论文，17 张标准测试图，原图每个值 8 比特）：1992 无损模式 4.08 比特，JPEG-LS 3.19 比特。和这里的趋势一样：最大的一跳在最前面。",
-            "Real results (the JPEG-LS designers' 2000 paper, 17 standard test images, raw = 8 bits per value): 1992 lossless mode 4.08 bits, JPEG-LS 3.19. Same trend as here: the biggest jump came first.") + "</p>")}
+            "真实成绩（JPEG-LS 设计者 2000 年的论文，17 张标准测试图，原图每个值 8 比特）：1992 无损模式 4.08 比特（Huffman 版；算术编码版 3.40），JPEG-LS 3.19 比特。和这里的趋势一样：最大的一跳在最前面。",
+            "Real results (the JPEG-LS designers' 2000 paper, 17 standard test images, raw = 8 bits per value): 1992 lossless mode 4.08 bits (Huffman version; 3.40 with arithmetic coding), JPEG-LS 3.19. Same trend as here: the biggest jump came first.") + "</p>")}
           </div>
           <p>${L(
             "1992 无损模式：用邻居猜每个像素，只存猜错量。小的猜错量最常见，所以给它们最短的码。",
@@ -964,7 +964,7 @@ defineTerms({
             q: L("用看图软件把照片存成质量 100 的 JPEG，它是无损的吗？", "You save a photo as a quality-100 JPEG in an image editor. Is it lossless?"),
             options: [L("是，质量 100 就是无损", "Yes, quality 100 means lossless"), L("否，取整和色度抽样仍会改变像素", "No, rounding and chroma subsampling still change pixels"), L("取决于图片大小", "It depends on the image size")],
             answer: 1,
-            why: L("质量 100 只让量化步长都变成 1。颜色换算、DCT 系数、反变换输出仍要取整，多数软件还默认 4:2:0 色度抽样。", "Quality 100 only makes every quantization step 1. The color conversion, the DCT coefficients and the inverse transform output are still rounded, and most software also subsamples chroma 4:2:0 by default."),
+            why: L("质量 100 只让量化步长都变成 1。颜色换算、DCT 系数、反变换输出仍要取整，不少软件还默认 4:2:0 色度抽样。", "Quality 100 only makes every quantization step 1. The color conversion, the DCT coefficients and the inverse transform output are still rounded, and many programs also subsample chroma 4:2:0 by default."),
           },
           {
             q: L("1992 年的 JPEG 标准用什么做无损？", "What does the 1992 JPEG standard use for lossless coding?"),

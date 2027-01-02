@@ -164,11 +164,11 @@ defineTerms({
           ${table([L("方法", "Method"), L("文件里有什么", "What the file holds"), L("怎么画细节", "How detail is drawn"), L("论文说明的代价", "Costs stated in the paper")], [
             [link("hific", "HiFiC"), L("学出来的潜变量", "learned latents"), L("对抗训练的生成器", "a generator trained against a judge"), L("很小的文字和人脸可能出错", "very small text and faces can go wrong")],
             [link("cdc-2023", "CDC"), L("图像的主要内容", "the main content of the image"), L(`${term("diffusion-model")}逐步去噪`, `a ${term("diffusion-model")} removes noise step by step`), L("17 步约 1.04 秒，HiFiC 约 5 毫秒", "17 steps take about 1.04 s; HiFiC takes about 5 ms")],
-            [link("perco-2024", "PerCo"), L("极小的布局码和一句话", "a tiny layout code and a sentence"), L("预训练的文生图扩散模型", "a pretrained text-to-image diffusion model"), L("会补出原图没有的内容，例如灯塔变城堡", "adds content that was not there, such as a castle for a lighthouse")],
+            [link("perco-2024", "PerCo"), L("极小的布局码和一句话", "a tiny layout code and a sentence"), L("预训练的文生图扩散模型", "a pretrained text-to-image diffusion model"), L("会补出原图没有的内容；换掉说明文字，画面也会跟着变", "adds content that was not there; changing the caption changes the picture")],
           ], { prose: true })}
           <p>${L(
-            "CDC 有一个旋钮，可以在“忠实”和“逼真”之间调。HiFiC 的评测主要靠人来看，因为逐像素的误差恰好量不出它的长处：受试者更喜欢 HiFiC，而不是用了约两倍比特的 BPG。",
-            "CDC has a dial between “faithful” and “realistic”. HiFiC was judged mainly by people, because error per pixel cannot show what it does well: viewers preferred it to BPG at about twice the bits.")}</p>
+            "CDC 有一个旋钮，可以在“忠实”和“逼真”之间调。HiFiC 除了用多种指标评测，还请人来比较，因为没有一个指标能完全猜中人的排序：受试者更喜欢 HiFiC，而不是用了约两倍比特的 BPG。",
+            "CDC has a dial between “faithful” and “realistic”. HiFiC was measured with several metrics and also judged by people, because no metric fully predicted how people ranked the methods: viewers preferred it to BPG at about twice the bits.")}</p>
           ${note("warn", "<p>" + L(
             "清晰不等于正确。模糊至少告诉你“这里看不清”；画出来的细节错了，图上却没有任何提示。",
             "Sharp does not mean correct. A blur at least tells you that something is unclear. When a drawn detail is wrong, nothing in the picture says so.") + "</p>")}`,

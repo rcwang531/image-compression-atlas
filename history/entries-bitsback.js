@@ -28,8 +28,8 @@ defineEntry("local-bits-back", {
     "Lets continuous flow models compress losslessly: instead of sending a rounded f(x), borrow bits to draw a z near it, and get the extra precision refunded.",
   ],
   problem: () => [
-    `${term("normalizing-flow", "标准化流")}用可逆网络 f 把图像 x 变成 z = f(x)，能精确算出 p(x)，看上去是理想的压缩模型。但 z 是实数，写进文件前必须取整，而取整后的 z 经过 f 的逆往往回不到原来的 x。把 z 存得很细虽然可以保证还原，却要为每个数多付许多比特。<a class="text-link" href="#method/idf">整数离散流</a>的办法是规定网络只能做整数运算；Ho、Lohn 与 Abbeel（2019）则想直接使用已经训练好的连续流。`,
-    `A ${term("normalizing-flow")} turns an image x into z = f(x) with a reversible network and gives p(x) exactly, which looks ideal for compression. But z is a real number and must be rounded before it goes into a file, and the inverse of f then often fails to land on the original x. Storing z very finely fixes that, at the price of many extra bits per number. <a class="text-link" href="#method/idf">Integer discrete flows</a> restrict the network to integer operations; Ho, Lohn and Abbeel (2019) wanted to use continuous flows that were already trained.`,
+    `${term("normalizing-flow", "标准化流")}用可逆网络 f 把图像 x 变成 z = f(x)，能精确算出 p(x)，看上去是理想的压缩模型。但 z 是实数，写进文件前必须取整，而取整后的 z 经过 f 的逆往往回不到原来的 x。把 z 存得很细虽然可以保证还原，却要为每个数多付许多比特。<a class="text-link" href="#method/idf">整数离散流</a>的办法是让每一层都把整数一对一地变成整数；Ho、Lohn 与 Abbeel（2019）则想直接使用已经训练好的连续流。`,
+    `A ${term("normalizing-flow")} turns an image x into z = f(x) with a reversible network and gives p(x) exactly, which looks ideal for compression. But z is a real number and must be rounded before it goes into a file, and the inverse of f then often fails to land on the original x. Storing z very finely fixes that, at the price of many extra bits per number. <a class="text-link" href="#method/idf">Integer discrete flows</a> make every layer map integers one-to-one to integers; Ho, Lohn and Abbeel (2019) wanted to use continuous flows that were already trained.`,
   ],
   idea: () => [
     `在很小的范围内，任何光滑函数都近似一条直线。所以在 x 周围放一小团噪声，经过 f 之后就是 f(x) 周围一团被拉伸的噪声，拉伸多少由 f 的斜率（多维时是${term("jacobian", "雅可比矩阵")} J）决定。把这团噪声当作 q(z|x)，就能套用 bits-back：z 存得再细，多出的精度也只是“借来的”比特，解码时会还回去。噪声足够小时，净码长就等于流模型给出的理想值 −log₂ p(x)（x 按网格精度计）。`,
@@ -77,7 +77,7 @@ defineEntry("hilloc", {
   short: ["HiLLoC", "HiLLoC"],
   parentNotes: {
     "bits-back": ["直接沿用 BB-ANS 的借还顺序，再解决把它用到大图上的三个障碍：图像尺寸、多层潜变量的取整，以及初始比特。", "It uses BB-ANS's borrow-and-repay order as is, and removes three obstacles to using it on large images: image size, rounding many layers of latents, and the initial bits."],
-    vae: ["模型是一个有 24 层潜变量的卷积 VAE（ResNet VAE），训练目标仍是 −ELBO，也就是最后的平均文件大小。", "The model is a convolutional VAE with 24 layers of latents (a ResNet VAE), still trained on the −ELBO, which is the average file size in the end."],
+    vae: ["模型是一个有 24 层潜变量的卷积 VAE（ResNet VAE），训练目标仍以 −ELBO 为主（各层 KL 设了下限，即 free bits），而 −ELBO 就是最后的平均文件大小。", "The model is a convolutional VAE with 24 layers of latents (a ResNet VAE), still trained essentially on the −ELBO (with a floor on each KL term, known as free bits), and the −ELBO is the average file size in the end."],
   },
   hook: [
     "把 BB-ANS 用到任意尺寸的真实照片上：只用卷积的 VAE 只在 32×32 小图上训练，却能直接压缩整张大图。",

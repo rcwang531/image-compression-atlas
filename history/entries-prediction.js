@@ -72,8 +72,8 @@ defineEntry("png", {
     ["解码器反过来：DEFLATE 解压，然后按同样的顺序算出同样的预测，把残差加回去。", "The decoder runs backwards: inflate with DEFLATE, then compute the same predictions in the same order and add the residuals back."],
   ],
   tradeoff: () => [
-    `DEFLATE 并不“懂”图像：它只看字节，不知道残差一般在 0 附近；它的 Huffman 码表最多每个数据块（几万字节）换一次，不会按每个像素周围的情况调整概率。所以 PNG 在照片上明显不如专门的图像编码器（如 JPEG-LS、WebP Lossless），每行选哪种滤波器也只能靠经验规则来猜。`,
-    `DEFLATE does not “understand” images: it only sees bytes, does not know that residuals usually sit near 0, and changes its Huffman tables at most once per block of tens of kilobytes, never according to each pixel's surroundings. On photographs PNG is clearly beaten by dedicated image coders such as JPEG-LS and WebP Lossless, and choosing a filter per row comes down to rules of thumb.`,
+    `DEFLATE 并不“懂”图像：它只看字节，不知道残差一般在 0 附近；它的 Huffman 码表最多每个数据块（通常几万字节）换一次，不会按每个像素周围的情况调整概率。所以 PNG 在照片上明显不如专门的图像编码器（如 JPEG-LS、WebP Lossless），每行选哪种滤波器也只能靠经验规则来猜。`,
+    `DEFLATE does not “understand” images: it only sees bytes, does not know that residuals usually sit near 0, and changes its Huffman tables at most once per block (typically tens of kilobytes), never according to each pixel's surroundings. On photographs PNG is clearly beaten by dedicated image coders such as JPEG-LS and WebP Lossless, and choosing a filter per row comes down to rules of thumb.`,
   ],
   legacy: [
     "PNG 至今是网页上最常见的无损格式，截图、图标和带透明度的图片尤其如此。它“先预测、再交给通用压缩器”的结构被 WebP Lossless 和 JPEG XL 继承并改进：后者换上了更聪明的预测和真正为图像设计的概率模型。",
@@ -123,9 +123,9 @@ defineEntry("fax", {
   ],
   how: [
     ["上一行作为参考行（第一行的参考行假想为全白）。编码器沿当前行从左往右找下一个颜色切换点 a₁，并在参考行上找与它对应的切换点 b₁。", "The row above is the reference line (for the first row, an imaginary all-white line). Moving left to right, the encoder finds the next color change a₁ on the current row and the matching change b₁ on the reference line."],
-    ["如果 a₁ 离 b₁ 不超过 3 格，用垂直模式：只写偏移量。偏移 0 用 1 比特，±1 用 3 比特，±2、±3 用 6–7 比特。", "If a₁ is within 3 pixels of b₁, use vertical mode and write only the offset: 1 bit for 0, 3 bits for ±1, 6–7 bits for ±2 or ±3."],
-    ["如果参考行上的一段笔画在到达 a₁ 之前就结束了（它的终点 b₂ 在 a₁ 左边），用通过模式（0001）跳过这段笔画。", "If a stroke on the reference line ends before reaching a₁ (its end b₂ lies left of a₁), pass mode (0001) skips over that stroke."],
-    ["否则说明这里出现了新的边缘，用水平模式：先写 001，再用 Modified Huffman 码写出两段游程的长度。", "Otherwise a new edge has appeared, so use horizontal mode: write 001, then the lengths of the next two runs with Modified Huffman codes."],
+    ["先看参考行：如果上面的一段笔画在到达 a₁ 之前就结束了（它的终点 b₂ 在 a₁ 左边），用通过模式（0001）跳过这段笔画。", "Check the reference line first: if a stroke there ends before reaching a₁ (its end b₂ lies left of a₁), pass mode (0001) skips over that stroke."],
+    ["否则，如果 a₁ 离 b₁ 不超过 3 格，用垂直模式：只写偏移量。偏移 0 用 1 比特，±1 用 3 比特，±2、±3 用 6–7 比特。", "Otherwise, if a₁ is within 3 pixels of b₁, use vertical mode and write only the offset: 1 bit for 0, 3 bits for ±1, 6–7 bits for ±2 or ±3."],
+    ["两种都不符合，说明这里出现了新的边缘，用水平模式：先写 001，再用 Modified Huffman 码写出两段游程的长度。", "If neither applies, a new edge has appeared, so use horizontal mode: write 001, then the lengths of the next two runs with Modified Huffman codes."],
     ["解码器手里有同一条参考行，按相同规则找到 b₁，加上偏移就得到边缘位置，一行一行重建整页。", "The decoder has the same reference line, finds b₁ by the same rule, adds the offset to get each edge, and rebuilds the page row by row."],
   ],
   tradeoff: [
@@ -196,8 +196,8 @@ defineEntry("calic", {
   how: [
     ["测梯度：dh = |W−WW| + |N−NW| + |N−NE| 衡量横向变化，dv = |W−NW| + |N−NN| + |NE−NNE| 衡量竖向变化，用到的都是已解码的邻居。", "Measure gradients: dh = |W−WW| + |N−NW| + |N−NE| for horizontal change and dv = |W−NW| + |N−NN| + |NE−NNE| for vertical change, all from decoded neighbors."],
     ["梯度调整预测（GAP）：dv − dh > 80 时取 W，dh − dv > 80 时取 N；其他情况从 (W+N)/2 + (NE−NW)/4 出发，差值越大，越往 W 或 N 靠。", "Gradient-adjusted prediction (GAP): if dv − dh > 80 use W, if dh − dv > 80 use N; otherwise start from (W+N)/2 + (NE−NW)/4 and lean toward W or N the larger the difference."],
-    ["按邻居的纹理图样和梯度大小，把当前位置归入一类上下文，加上这类上下文过去误差的平均值，消掉系统偏差。", "Put the position into a context class from the neighbors' texture pattern and gradient size, and add that class's average past error to cancel systematic bias."],
-    ["用 dh + dv 加上左边像素的误差大小，估计这里“预计会错多少”，分成 8 档；每档一张自适应概率表，用算术编码写出残差。", "Estimate how big the error is likely to be from dh + dv plus the size of the left pixel's error, split it into 8 levels, and code the residual by arithmetic coding with that level's adaptive probability table."],
+    ["按邻居的纹理图样和“预计会错多少”（由梯度和左边像素的误差估出，见下一步），把当前位置归入一类上下文，加上这类上下文过去误差的平均值，消掉系统偏差。", "Put the position into a context class from the neighbors' texture pattern and the expected error size (estimated from the gradients and the left pixel's error, see the next step), and add that class's average past error to cancel systematic bias."],
+    ["用 dh + dv 加上左边像素误差大小的 2 倍，估计这里“预计会错多少”，分成 8 档；每档一张自适应概率表，用算术编码写出残差。", "Estimate how big the error is likely to be from dh + dv plus twice the size of the left pixel's error, split it into 8 levels, and code the residual by arithmetic coding with that level's adaptive probability table."],
     ["解码器从同样的邻居算出同样的预测和上下文，读出残差加回去。（遇到只有两种灰度值的区域，CALIC 还会切换到专门的二值模式。）", "The decoder computes the same prediction and context from the same neighbors, reads the residual, and adds it back. (In areas with only two gray values, CALIC switches to a special binary mode.)"],
   ],
   tradeoff: [
@@ -205,8 +205,8 @@ defineEntry("calic", {
     "It is far more complex than its rivals: each pixel needs several gradients, lookups and updates over hundreds of context statistics, and arithmetic coding, which was slow on 1990s hardware and also encumbered by patents. The JPEG committee finally chose LOCO-I (JPEG-LS), which compresses slightly worse but is much simpler. Thresholds such as 80, 32, and 8 were set by experience and are not tuned per image.",
   ],
   legacy: [
-    "很长一段时间里，CALIC 是手工设计的无损编码器的标杆，新方法常拿它比较。它的配方——用梯度判断局部结构、按上下文修正偏差、按上下文选概率表——被 JPEG-LS 简化后成了标准；PixelCNN 等神经网络模型则可以看作把“由邻居推出概率分布”这件事交给了学习。",
-    "For years CALIC was the benchmark for hand-designed lossless coders. Its recipe — read local structure from gradients, correct bias per context, pick probability tables per context — was simplified into the JPEG-LS standard, and neural models such as PixelCNN can be seen as handing “from neighbors to a probability distribution” over to learning.",
+    "很长一段时间里，CALIC 是手工设计的无损编码器的标杆，新方法常拿它比较。它的配方——用梯度判断局部结构、按上下文修正偏差、按上下文选概率表——在并行开发的 LOCO-I 里有一个简单得多的版本，后者成了 JPEG-LS 标准；PixelCNN 等神经网络模型则可以看作把“由邻居推出概率分布”这件事交给了学习。",
+    "For years CALIC was the benchmark for hand-designed lossless coders. Its recipe — read local structure from gradients, correct bias per context, pick probability tables per context — has a much simpler counterpart in LOCO-I, developed in parallel, which became the JPEG-LS standard, and neural models such as PixelCNN can be seen as handing “from neighbors to a probability distribution” over to learning.",
   ],
   modules: ["prediction", "context", "arithmetic"],
 });
@@ -214,12 +214,12 @@ defineEntry("calic", {
 defineEntry("jpeg-ls", {
   short: ["JPEG-LS", "JPEG-LS"],
   parentNotes: {
-    calic: ["LOCO-I 与 CALIC 是同一次征集里并行开发的对手，CALIC 是它要追赶的压缩率标杆。两者配方相同——用局部梯度分上下文、在每类上下文里修正预测偏差——但 LOCO-I 每一步都选更便宜的做法：用 W、N、W+N−NW 三者的中值代替 GAP，用 Golomb-Rice 码代替算术编码。", "LOCO-I was developed in parallel with CALIC for the same call, and CALIC was the compression benchmark it chased. The recipe is the same — contexts from local gradients, bias correction inside each context — but LOCO-I takes the cheaper option at every step: the median of W, N, and W+N−NW instead of GAP, Golomb-Rice codes instead of arithmetic coding."],
+    calic: ["LOCO-I 与 CALIC 是同一次征集里并行开发的对手，LOCO-I 的论文把 CALIC 当作实际可得的最好压缩率来对照。两者思路相近——用局部梯度分上下文、在每类上下文里修正预测偏差——但 LOCO-I 每一步都选更便宜的做法：用 W、N、W+N−NW 三者的中值代替 GAP，用 Golomb-Rice 码代替算术编码。", "LOCO-I was developed in parallel with CALIC for the same call, and the LOCO-I paper uses CALIC as the best compression available in practice. The ideas are similar — contexts from local gradients, bias correction inside each context — but LOCO-I takes the cheaper option at every step: the median of W, N, and W+N−NW instead of GAP, Golomb-Rice codes instead of arithmetic coding."],
     jpeg: ["它取代了原 JPEG 标准里的无损模式：那个模式也用左、上、左上邻居预测，但整幅图只用一个固定公式，也没有上下文建模。", "It replaced the lossless mode of the original JPEG standard, which predicted from the same left, upper, and upper-left neighbors but with one fixed formula per image and no context modeling."],
   },
   hook: [
-    "和 CALIC 同样的配方，压缩到每个像素只要几次比较和加减，成为 JPEG 的无损标准。",
-    "The same recipe as CALIC, cut down to a few comparisons and additions per pixel, became JPEG's lossless standard.",
+    "和 CALIC 思路相近，也是按上下文预测和修正，但运算简单得多，成为 JPEG 的无损标准。",
+    "Context-based prediction and correction, similar in spirit to CALIC but with far simpler arithmetic, became JPEG's lossless standard.",
   ],
   problem: [
     "1995 年的评测表明，上下文建模能明显提高无损压缩率，最好的 CALIC 却运算多，还要用算术编码，芯片和嵌入式设备很难负担。医学影像、卫星、扫描仪这些场合需要的是：压缩率接近 CALIC，同时简单到能做进硬件。",
@@ -266,7 +266,7 @@ defineEntry("jpeg-ls", {
     ["由三个局部差值 NE−N、N−NW、NW−W 判断情况：每个差值分成 9 档，再按正负对称合并，共 365 类上下文。三个差值都为 0（完全平坦）时进入游程模式。", "Classify the situation from three local differences NE−N, N−NW, NW−W: each is split into 9 levels, and merging sign-symmetric cases gives 365 contexts. If all three are 0 (perfectly flat), enter run mode."],
     ["用 MED 预测，再加上这类上下文记录的偏差修正值。", "Predict with MED, then add the bias correction stored for this context."],
     ["残差按正负交错编号，用 Golomb-Rice 码写出，k 由这类上下文累计的平均误差大小决定；随后更新该上下文的统计。", "Renumber the residual by zigzag mapping and write it with a Golomb-Rice code whose k comes from the context's running average error size; then update that context's statistics."],
-    ["游程模式下，只写出与左边相同的像素连续有多少个，遇到不同的值再回到普通模式。", "In run mode, write only how many pixels in a row equal the left neighbor, and return to normal mode at the first different value."],
+    ["游程模式下，只写出与左边相同的像素连续有多少个，遇到不同的值时，用专门的上下文编码这个打断游程的像素，再回到普通模式。", "In run mode, write only how many pixels in a row equal the left neighbor, code the first different pixel with its own special contexts, then return to normal mode."],
     () => [`设 NEAR > 0 就变成${term("near-lossless")}：残差按 2·NEAR+1 的步长量化，编码器用重建值而不是原值做后续预测，和解码器保持同步。`, `Setting NEAR > 0 turns it into ${term("near-lossless")}: residuals are quantized with step 2·NEAR+1, and the encoder predicts from reconstructed rather than original values to stay in sync with the decoder.`],
   ],
   tradeoff: [
@@ -274,8 +274,8 @@ defineEntry("jpeg-ls", {
     "Simplicity has a price: it compresses slightly worse than CALIC. Golomb-Rice codes fit only single-peaked “smaller is more common” distributions and waste bits on other shapes; it looks only at the immediate neighbors, so it cannot spot repeated patterns or text in screenshots. Pixels must be processed strictly one after another, which is hard to parallelize.",
   ],
   legacy: [
-    "JPEG-LS 在 1998–1999 年成为标准（ITU-T T.87 / ISO/IEC 14495-1），至今用于 DICOM 医学影像等场合。MED 预测器被许多后来的编码器采用，JPEG XL 的 Gradient 预测器本质上就是它。它的 NEAR 参数是“逐像素误差有上限”的近无损压缩的经典参照，后来的两阶段近无损方法常拿它作对比或组件。",
-    "JPEG-LS became a standard in 1998–1999 (ITU-T T.87 / ISO/IEC 14495-1) and is still used in places such as DICOM medical imaging. Many later coders adopted the MED predictor; JPEG XL's Gradient predictor is essentially the same thing. Its NEAR parameter is the classic reference for near-lossless coding with a per-pixel error bound, and later two-stage near-lossless methods use it as a baseline or a building block.",
+    "JPEG-LS 在 1998–1999 年成为标准（ITU-T T.87 / ISO/IEC 14495-1），至今用于 DICOM 医学影像等场合。FFV1、FLIF 和 JPEG XL（其中叫 Gradient）也用同样的预测器。它的 NEAR 参数是“逐像素误差有上限”的近无损压缩的经典参照，后来的两阶段近无损方法常拿它作对比或组件。",
+    "JPEG-LS became a standard in 1998–1999 (ITU-T T.87 / ISO/IEC 14495-1) and is still used in places such as DICOM medical imaging. FFV1, FLIF, and JPEG XL (where it is called Gradient) use the same predictor. Its NEAR parameter is the classic reference for near-lossless coding with a per-pixel error bound, and later two-stage near-lossless methods use it as a baseline or a building block.",
   ],
   modules: ["prediction", "context", "nearlossless"],
 });
@@ -327,7 +327,7 @@ defineEntry("webp", {
     "① Each small block picks its own predictor (L left, T top, TL top-left, Avg average, Sel = Select). ② A pixel with red, green, blue 200, 190, 180 becomes 10 and −10 for red and blue after subtracting green. ③ This row repeats the row above, so it is written as “copy 8 pixels from straight above”.",
   ],
   how: [
-    ["按需做几种可逆变换：颜色少时换成调色板编号；减去绿色；按块用绿预测红和蓝的跨颜色变换；按块选择的空间预测。", "Apply any of several reversible transforms: a palette when colors are few; subtract green; a per-block cross-color transform that predicts red and blue from green; per-block spatial prediction."],
+    ["按需做几种可逆变换：颜色少时换成调色板编号；减去绿色；按块的跨颜色变换（用绿预测红，用绿和红预测蓝）；按块选择的空间预测。", "Apply any of several reversible transforms: a palette when colors are few; subtract green; a per-block cross-color transform that predicts red from green, and blue from green and red; per-block spatial prediction."],
     ["把变换后的像素按扫描顺序排开，先找重复：以整个像素为单位的 LZ77 回引用，常见的近距离用 120 个二维近邻码表示；没有重复就查颜色缓存；都不行才写出像素值本身。", "Lay out the transformed pixels in scan order and look for repeats first: LZ77 back-references over whole pixels, with 120 special codes for nearby 2-D offsets; if there is no repeat, try the color cache; only then write the pixel value itself."],
     ["用 Huffman 码写出所有符号；图像的不同区域可以用不同的几组码表，适应各自的统计。", "Write all symbols with Huffman codes; different regions of the image may use different sets of code tables to fit their own statistics."],
     ["解码器先读出码表和各变换的参数，解出像素，再按相反顺序撤销各个变换。", "The decoder reads the code tables and transform parameters, decodes the pixels, and undoes the transforms in reverse order."],
@@ -348,7 +348,7 @@ defineEntry("jpeg-xl", {
   parentNotes: {
     jpeg: ["它能把已有的 JPEG 文件无损转码：直接重新编码 JPEG 内部的 DCT 系数，文件约小 20%，需要时还能逐字节还原原文件。它的有损模式 VarDCT 也是 JPEG 分块 DCT 的后代。", "It can transcode existing JPEG files losslessly: it recodes the JPEG's own DCT coefficients, saving about 20%, and can restore the original file byte for byte. Its lossy mode, VarDCT, is also a descendant of JPEG's block DCT."],
     webp: ["无损部分吸收了 WebP Lossless 的经验（Jyrki Alakuijala 两者都参与设计）：Select 预测器、减绿一类的颜色变换、LZ77 回引用，以及让图像不同部分使用不同的码表。", "Its lossless side absorbs the lessons of WebP Lossless (Jyrki Alakuijala helped design both): the Select predictor, color transforms like subtract-green, LZ77 back-references, and letting different parts of the image use different code tables."],
-    ans: ["熵编码默认用 ANS：和算术编码一样，一个符号可以只花零点几个比特，但解码更快，适合在几百张按上下文切换的概率表之间来回切换。", "Its entropy coder is ANS by default: like arithmetic coding, a symbol can cost a fraction of a bit, yet decoding is faster, which suits hopping between hundreds of context-specific probability tables."],
+    ans: ["熵编码默认用 ANS：和算术编码一样，一个符号可以只花零点几个比特，但解码更快，适合在许多张按上下文切换的概率表之间来回切换。", "Its entropy coder is ANS by default: like arithmetic coding, a symbol can cost a fraction of a bit, yet decoding is faster, which suits hopping between many context-specific probability tables."],
     "jpeg-ls": ["它的 Gradient 预测器就是 JPEG-LS 的 MED；MA 树则把 JPEG-LS 写死的、按梯度划分的上下文，变成编码器为每张图学出的规则。", "Its Gradient predictor is JPEG-LS's MED unchanged, and its MA tree turns JPEG-LS's fixed gradient-based contexts into rules the encoder learns per image."],
   },
   hook: [
@@ -401,8 +401,8 @@ defineEntry("jpeg-xl", {
     ["解码器读出这棵树，对每个像素走同一条路径，得到同样的预测和概率表，读回残差并还原像素。", "The decoder reads the tree, walks the same path for every pixel, gets the same prediction and table, reads the residual, and restores the pixel."],
   ],
   tradeoff: [
-    "灵活带来复杂：标准很大，写一个完整的解码器很费工夫；编码器要搜索树结构和变换组合，最高压缩档位非常慢，快速档位用简单的树，压缩率也随之下降。逐像素的预测仍是串行的。最大的障碍曾是普及：Chrome 在 2023 年移除了实验性支持，直到 2026 年（Chrome 155）才正式支持解码，所以它在网页上长期不像 PNG、WebP 那样随处可用。",
-    "Flexibility brings complexity: the standard is large and a complete decoder takes real effort; the encoder must search tree structures and transform combinations, so the top effort levels are very slow, and fast levels use simple trees and compress less. Per-pixel prediction is still sequential. The biggest obstacle was adoption: Chrome removed its experimental support in 2023 and only shipped decoding in 2026 (Chrome 155), so for years it was far less usable on the web than PNG or WebP.",
+    "灵活的代价主要在编码端：编码器要搜索树结构和变换组合，最高压缩档位非常慢，快速档位用简单的树，压缩率也随之下降。每个分组（128×128 到 1024×1024）内部的逐像素预测仍是串行的，不同分组可以并行解码。最大的障碍曾是普及：Chrome 在 2023 年移除了实验性支持，直到 2026 年（Chrome 155）才正式支持解码，所以它在网页上长期不像 PNG、WebP 那样随处可用。",
+    "Flexibility costs mostly on the encoding side: the encoder must search tree structures and transform combinations, so the top effort levels are very slow, and fast levels use simple trees and compress less. Per-pixel prediction is still sequential inside each group (128×128 to 1024×1024), though groups can be decoded in parallel. The biggest obstacle was adoption: Chrome removed its experimental support in 2023 and only shipped decoding in 2026 (Chrome 155), so for years it was far less usable on the web than PNG or WebP.",
   ],
   legacy: [
     "JPEG XL 在 2022 年成为 ISO/IEC 18181 标准，Safari（自 2023 年的 Safari 17）、苹果系统和许多图像软件已经支持；2026 年 10 月，Chrome 155 用纯 Rust 写的解码器 jxl-rs 提供了解码支持，Firefox 158 也默认开启，三大浏览器引擎从此都能解码 JPEG XL。DNG 1.7 也可以用它压缩相机原始数据。“由编码器学出上下文规则、随文件一起传”这一思路，介于手工规则（CALIC、JPEG-LS）和神经网络概率模型（PixelCNN 之后的学习型压缩）之间。",

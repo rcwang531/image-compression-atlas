@@ -341,8 +341,8 @@ defineTerms({
       "One equation, three jobs: H(X) = I(X;C) + H(X|C).",
     ],
     tldr: [
-      "压缩、决策树和自编码器看起来毫不相干，其实都在问同一件事：知道了一个信息，对另一个信息还剩多少不确定？任何不确定性都可以分成两部分：一个问题的答案告诉你的，和听完答案之后仍然不知道的。在无损压缩里，问题问的是已经解码的像素，仍然不知道的部分就是要付的比特，所以越小越好。决策树要预测一个标签，每一步都挑最能说明这个标签的问题。自编码器把输入压成一段短编码，再从它还原；编码说明了输入的一部分，需要传送，没说明的部分就成了误差，训练就是在两者之间权衡。三者真正的区别在于谁能看什么：压缩只能用解码器已经有的内容，决策树只能用特征，而自编码器可以看输入本身，所以它的编码必须付费传送。",
-      "Compression, decision trees and autoencoders seem unrelated, but they all ask the same thing: once you know one piece of information, how much about another is still uncertain? Any uncertainty splits into two parts, what the answer to a question tells you and what you still don't know afterwards. In lossless compression the question is about pixels already decoded, and what you still don't know is the bits you have to pay, so it should be as small as possible. A decision tree tries to predict a label, and at each step it picks the question that says the most about that label. An autoencoder squeezes its input into a short code and rebuilds it from there; the code describes part of the input and has to be sent, the rest becomes error, and training balances the two. The real difference is who may look at what. Compression may use only what the decoder already has and a tree only the features, but an autoencoder sees the input itself, which is why its code has to be paid for.",
+      "压缩、决策树和自编码器看起来毫不相干，其实都在问同一件事：知道了一个信息，对另一个信息还剩多少不确定？任何不确定性都可以分成两部分：一个问题的答案告诉你的，和听完答案之后仍然不知道的。在无损压缩里，问题问的是已经解码的像素，仍然不知道的部分就是要付的比特，所以越小越好。决策树要预测一个标签，每一步都挑最能说明这个标签的问题。自编码器把输入压成一段短编码，再从它还原；用来压缩时，编码说明了输入的一部分，需要传送，没说明的部分就成了误差，训练就是在两者之间权衡。三者真正的区别在于谁能看什么：压缩只能用解码器已经有的内容，决策树只能用特征，而自编码器可以看输入本身，所以它的编码必须付费传送。",
+      "Compression, decision trees and autoencoders seem unrelated, but they all ask the same thing: once you know one piece of information, how much about another is still uncertain? Any uncertainty splits into two parts, what the answer to a question tells you and what you still don't know afterwards. In lossless compression the question is about pixels already decoded, and what you still don't know is the bits you have to pay, so it should be as small as possible. A decision tree tries to predict a label, and at each step it picks the question that says the most about that label. An autoencoder squeezes its input into a short code and rebuilds it from there. When it is used for compression, the code describes part of the input and has to be sent, the rest becomes error, and training balances the two. The real difference is who may look at what. Compression may use only what the decoder already has and a tree only the features, but an autoencoder sees the input itself, which is why its code has to be paid for.",
     ],
     needs: ["entropy", "context", "quantization", "learned"],
     milestones: ["calic", "jpeg-xl", "vae", "balle-2017"],
@@ -382,12 +382,12 @@ defineTerms({
                 <dt>X</dt><dd>${L("标签（要预测的类别）", "the label (the class to predict)")}</dd>
                 <dt>C</dt><dd>${L("关于特征的一个问题（常为是/否）", "a question about the features (often yes/no)")}</dd>
                 <dt>${L("C 能看什么", "C may look at")}</dt><dd>${L("特征，不能看标签", "features, never the label")}</dd>
-                <dt>${L("账单", "The bill")}</dt><dd>${L("叶子里剩的 <b>H(X|C)</b>", "<b>H(X|C)</b> left in the leaves")}</dd>
+                <dt>${L("账单", "The bill")}</dt><dd>${L("叶子里剩的 <b>H(X|C)</b>（也有很多树用基尼不纯度代替熵）", "<b>H(X|C)</b> left in the leaves (many trees use Gini impurity instead of entropy)")}</dd>
               </dl>
               <div class="goal">max<sub>C</sub> I(X; C)</div>
             </article>
             <article class="lens-card">
-              <h3>${L("自编码器", "Autoencoder")}</h3>
+              <h3>${L("自编码器（用于压缩）", "Autoencoder (for compression)")}</h3>
               ${pipe(["x", L("编码器", "encoder"), pick(lenses.ae.part), L("解码器", "decoder"), "x̂"], 2)}
               <dl>
                 <dt>${L("用在", "Used in")}</dt><dd><b>${pick(lenses.ae.part)}</b></dd>
@@ -530,14 +530,14 @@ defineTerms({
             </style>
           </div>
           ${note("example", "<p>" + L(
-            `真实例子：JPEG XL 的 MA 树（meta-adaptive，元自适应树）是编码器为每张图学出的决策树，按已解码邻居提问，叶子选预测器和概率表——压缩镜头。Feng 与 Zhou（AAAI 2018）的 eForest 把森林里每棵树的叶子编号拼成代码，解码时取所有叶子方盒的交集——自编码器镜头。`,
-            `Real examples: JPEG XL's MA (meta-adaptive) tree is a decision tree the encoder learns per image; it asks about decoded neighbors and its leaves pick a predictor and a probability table (the compression lens). Feng and Zhou's eForest (AAAI 2018) joins the leaf numbers of every tree in a forest into a code and decodes by intersecting the leaves' boxes (the autoencoder lens).`) + "</p>")}`,
+            `真实例子：JPEG XL 的 MA 树（meta-adaptive，元自适应树）是编码器可以为每张图专门学出的决策树（最快的几档用固定的树），按已解码的邻居和位置等提问，叶子选预测器和概率表——压缩镜头。Feng 与 Zhou（AAAI 2018）的 eForest 把森林里每棵树的叶子编号拼成代码，解码时取所有叶子方盒的交集——自编码器镜头。`,
+            `Real examples: JPEG XL's MA (meta-adaptive) tree is a decision tree the encoder can learn for each image (the fastest settings use a fixed tree); it asks about decoded neighbors, position and the like, and its leaves pick a predictor and a probability table (the compression lens). Feng and Zhou's eForest (AAAI 2018) joins the leaf numbers of every tree in a forest into a code and decodes by intersecting the leaves' boxes (the autoencoder lens).`) + "</p>")}`,
 
         remember: [
           L("无损时 z 只需带“解码器猜不到的部分”。解码器背下了图，z 就是 0 比特，编码器无事可做；但信息全搬进了解码器权重，而权重也得发送。", "For lossless coding z carries only what the decoder cannot guess. If the decoder memorized the image, z is 0 bits and the encoder has nothing to do; but the information has moved into the decoder's weights, which must be sent too."),
           L("H(X) = I(X;C) + H(X|C)：问题 C 把不确定性切成“告诉你的”和“还剩的”。", "H(X) = I(X;C) + H(X|C): a question C splits uncertainty into what it tells you and what is left."),
           L("压缩：C 只能用解码器已有的信息；账单是 H(X|C)。", "Compression: C may use only what the decoder already has; the bill is H(X|C)."),
-          L("决策树：C 只能用特征；每个节点挑 I 最大的问题。", "Decision tree: C may use only the features; each node picks the question with the largest I."),
+          L("决策树：C 只能用特征；以熵为标准的树，每个节点挑 I 最大的问题。", "Decision tree: C may use only the features; in a tree that splits by entropy, each node picks the question with the largest I."),
           L("自编码器：C = z 由 x 算出并要发送；码率 H(z) = I(X;z)，H(X|z) 是解码器无法确定的部分（以比特衡量失真时即为失真）。", "Autoencoder: C = z is computed from x and must be sent; rate H(z) = I(X;z), and H(X|z) is what the decoder cannot pin down (the distortion, when distortion is measured in bits)."),
         ],
         check: [

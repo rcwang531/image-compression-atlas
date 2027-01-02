@@ -36,7 +36,7 @@
   const SEAGATE26 = "https://s24.q4cdn.com/101481333/files/doc_financials/2026/q4/STX-US-CORRECTED-TRANSCRIPT-Seagate-Technology-Holdings-PlcSTXUS-Q4-2026-Earnings-Call-28-ET-PM-27-07-2026-2026-07-27-0.pdf";
   const ECMWF26 = "https://www.ecmwf.int/en/about/media-centre/focus/2026/mars-exabyte-scale-meteorological-data";
   const NASA26 = "https://www.earthdata.nasa.gov/about/data-metrics";
-  const IA26 = "https://www.digitalpreservation.gov/meetings/DSA2026/0117_jonah_edwards_ia_dsa_2026.pdf";
+  const IA26 = "https://guides.loc.gov/ld.php?content_id=86792382";
   const RUBIN = "https://www6.slac.stanford.edu/news/2025-06-23-ever-changing-universe-revealed-first-imagery-nsf-doe-vera-c-rubin-observatory";
   const CERN_TAPE = "https://home.cern/cern-hits-one-exabyte-stored-experimental-data-lhc/";
 
@@ -87,7 +87,7 @@
     { pb: 78, shown: "78 PB", sector: "eo", name: ["哥白尼 Sentinel 卫星档案", "Copernicus Sentinel archive"], asOf: "2024-12", note: ["欧盟 / 欧空局", "EU / ESA"], url: "https://dataspace.copernicus.eu/node/2872" },
     { pb: 60, shown: "60 PB", sector: "climate", name: ["NOAA 环境信息中心 NCEI", "NOAA NCEI environmental archive"], asOf: "2026-12", note: ["含备份", "with backup"], url: "https://ncei.noaa.gov/about" },
     { pb: 43, shown: "> 43 PB", sector: "life", name: ["NCBI 测序数据库 SRA", "NCBI Sequence Read Archive"], asOf: "2021-05", note: ["DNA 测序数据", "DNA sequencing data"], url: "https://ncbiinsights.ncbi.nlm.nih.gov/2021/05/27/nih-open-access-cloud-sra/" },
-    { pb: 33.4, shown: "33.4 PB", sector: "web", name: ["美国国会图书馆数字保存库", "Library of Congress preservation store"], asOf: "2026-03", note: ["12.5 亿个对象", "1.25 billion objects"], url: "https://www.digitalpreservation.gov/meetings/DSA2026/0101_0102_watts_barr_DSA2026-LOC.pdf" },
+    { pb: 33.4, shown: "33.4 PB", sector: "web", name: ["美国国会图书馆数字保存库", "Library of Congress preservation store"], asOf: "2026-03", note: ["12.5 亿个对象", "1.25 billion objects"], url: "https://guides.loc.gov/ld.php?content_id=86791977" },
     { pb: 30, shown: "> 30 PB", sector: "ai", owner: "commercial", name: ["Hugging Face 模型与数据集仓库", "Hugging Face Hub"], asOf: "2024-11", note: ["模型与数据集", "models and datasets"], url: "https://huggingface.co/blog/from-files-to-chunks" },
     { pb: 16, shown: "16 PB", sector: "climate", name: ["CMIP6 气候模式输出", "CMIP6 climate-model output"], asOf: "2025-11", note: ["IPCC 报告所用的模拟", "the runs behind IPCC reports"], url: "https://gmd.copernicus.org/articles/19/8977/2026/" },
     { pb: 11.3, shown: "> 10 PiB", sector: "ai", name: ["Common Crawl 网页语料", "Common Crawl web corpus"], asOf: "2026-12", note: ["2019–23 年 47 个大模型中至少 64% 用它训练", "used by ≥ 64% of 47 LLMs studied (2019–23)"], url: "https://commoncrawl.org/about" },
@@ -113,12 +113,12 @@
     { value: "700T+", sector: "web", label: ["亚马逊 S3 存的对象（文件）数，约合地球上每人 8.5 万个", "Objects (files) in Amazon S3: ≈85,000 for every person on Earth"], src: "AWS · 2026-11", url: S3 },
     { value: "9T+", sector: "web", label: ["Google Photos 里的照片和视频，每人 1,000 多个", "Photos and videos in Google Photos: over 1,000 per person on Earth"], src: "Google · 2025-05", url: GPHOTOS },
     { value: "500 h / min", sector: "web", label: ["每分钟上传到 YouTube 的视频（35% 为 4K）", "Video uploaded to YouTube every minute (35% of it 4K)"], src: ["Digiday 引述 YouTube · 2025-03", "Digiday citing YouTube · 2025-03"], url: YOUTUBE },
-    { value: "63,000 / s", sector: "web", label: ["2025 年每秒发出的 Snap（全年近 2 万亿）", "Snaps sent per second in 2025 (nearly 2 trillion that year)"], src: "Snap · 2026-03", url: SNAP },
+    { value: "63,000 / s", sector: "web", label: ["2025 年每秒创作的 Snap（全年近 2 万亿）", "Snaps created per second in 2025 (nearly 2 trillion that year)"], src: "Snap · 2026-03", url: SNAP },
     { value: "100s × EB", sector: "web", label: ["Meta：“数百个艾字节级存储集群”支撑所有产品", "Meta: “hundreds of exabyte-scale storage clusters” behind all its products"], src: "Meta · 2026-07", url: META_STORAGE },
     { value: "600,000+", sector: "web", label: ["Dropbox 自建存储里的硬盘数", "Hard drives in Dropbox's own storage system"], src: "Dropbox / InfoQ · 2023-05", url: DROPBOX_MP },
     { value: "300M km² / day", sector: "eo", label: ["PlanetScope 每天可拍面积，约为全球陆地的两倍", "Area PlanetScope can image per day: ≈2× Earth's land area"], src: "Planet · 2026", url: PLANET_DAY },
     { value: "4.2B / yr", sector: "life", label: ["全球每年的医学影像检查次数", "Medical imaging exams performed worldwide per year"], src: "GE HealthCare · 2025-03", url: GE_IMAGING },
-    { value: "270M mi", sector: "ai", label: ["Waymo 全无人驾驶里程，每一英里都有传感器记录", "Waymo fully driverless miles, every one recorded by sensors"], src: "Waymo · 2026-09", url: WAYMO },
+    { value: "270M mi", sector: "ai", label: ["Waymo 全无人驾驶总里程（截至 2026 年 6 月）", "Waymo fully driverless miles, through June 2026"], src: "Waymo · 2026-09", url: WAYMO },
   ];
 
   // Dated news, oldest first. fig = the headline number.
@@ -157,7 +157,7 @@
       url: "https://www.jpl.nasa.gov/news/nasa-turns-to-the-cloud-for-help-with-next-generation-earth-missions" },
     { date: "2022-12-15", kind: "save", owner: "public", img: "https://ncbiinsights.ncbi.nlm.nih.gov/wp-content/uploads/2022/11/SRA_Storage_Model-1-e1671036235553.png",
       sector: "life", org: "NCBI", fig: "−60%",
-      text: ["为降低存储成本，SRA 默认改为精简格式 SRA Lite（去掉逐碱基质量分数），原始提交文件改从冷存储提供；典型文件缩小约 60%。", "To cut storage costs, SRA switched its default to the smaller SRA Lite format (per-base quality scores dropped); original submitted files are served from cold storage. Typical files shrink ≈60%."],
+      text: ["为降低存储成本，NCBI 宣布将在随后一年里把精简格式 SRA Lite（去掉逐碱基质量分数）作为标准格式，原始提交文件改从冷存储提供；典型文件缩小约 60%。", "To cut storage costs, NCBI said the smaller SRA Lite format (per-base quality scores dropped) would become SRA's standard over the following year, with original submitted files served from cold storage. Typical files shrink ≈60%."],
       url: "https://ncbiinsights.ncbi.nlm.nih.gov/2022/12/15/sra-data-distribution/" },
     { date: "2023-08-24", owner: "commercial", sector: "web", org: "Dropbox", fig: "∞ → 15 TB",
       text: ["Advanced 套餐取消无限存储，改为 3 人共享 15 TB、每加 1 人 5 TB；部分用户曾用来挖 Chia 币和转售空间。", "Advanced plan ended unlimited storage: 15 TB for 3 licences plus 5 TB per extra licence; some users had been mining Chia or reselling space."],
@@ -176,7 +176,7 @@
       url: "https://huggingface.co/blog/xethub-joins-hf" },
     { date: "2024-11-20", kind: "save", owner: "commercial", img: "https://huggingface.co/blog/assets/from-files-to-chunks/thumbnail.png",
       sector: "ai", org: "Hugging Face", fig: "30–85% dup",
-      text: ["仓库超过 30 PB；微调模型和检查点之间有 30–85% 的重复，计划按数据块去重：仅 PyTorch 检查点一项预计就能一次省下约 100 TB。", "Hub passed 30 PB; fine-tuned models and checkpoints were 30–85% duplicate, so it planned chunk-level deduplication: ≈100 TB saved at once on PyTorch checkpoints alone (projected)."],
+      text: ["仓库超过 30 PB；部分微调模型和许多检查点有 30–85% 的重复，计划按数据块去重：仅 PyTorch 检查点一项预计就能一次省下约 100 TB。", "Hub passed 30 PB; some fine-tuned models and many checkpoints were 30–85% duplicate, so it planned chunk-level deduplication: ≈100 TB saved at once on PyTorch checkpoints alone (projected)."],
       url: "https://huggingface.co/blog/from-files-to-chunks" },
     { date: "2024-12-10", owner: "commercial", sector: "ai", org: "Hugging Face", fig: "100 GB / 1 TB",
       text: ["私有存储设上限：免费账户 100 GB，付费账户 1 TB，超出收费。", "Private storage capped: 100 GB for free accounts, 1 TB for paid accounts, billed above that."],
@@ -187,7 +187,7 @@
       url: "https://techcrunch.com/2025/02/20/twitch-caps-streamers-storage-at-100-hours-of-highlights-and-uploads" },
     { date: "2025-06-23", owner: "public", img: "https://www6.slac.stanford.edu/sites/default/files/styles/extra_large_card/public/2025-06/lm4-Trifid-4k%20%281%29.png?h=12c8a5da&itok=TpoS-ibA",
       sector: "physics", org: "Vera C. Rubin Observatory", fig: "500 PB",
-      text: ["发布首批图像：10 年巡天每晚约 20 TB，总计约 500 PB。", "First images released: the 10-year survey will take ≈20 TB a night, ≈500 PB in total."],
+      text: ["发布首批图像：10 年巡天每晚约 20 TB；加上处理产生的数据，总计约 500 PB。", "First images released: the 10-year survey will take ≈20 TB a night; with processed data, ≈500 PB in total."],
       url: RUBIN },
     { date: "2025-07-15", kind: "save", owner: "commercial", img: "https://huggingface.co/blog/assets/migrating-the-hub-to-xet/thumbnail.png",
       sector: "ai", org: "Hugging Face", fig: "20 PB",
@@ -221,7 +221,7 @@
       url: "https://www.trendforce.com/presscenter/news/20260303-12943.html" },
     { date: "2026-03-09", owner: "public", sector: "web", org: "Library of Congress", fig: "33.4 PB",
       text: ["数字保存库 12.5 亿个对象、33.4 PB（单份），预计今后每年增长约 13%（目前 7%）；新建起步 40 PB 的磁带系统。", "Preservation store: 1.25 billion objects, 33.4 PB (one copy), growth projected at ≈13% a year (7% now); building a new tape system starting at 40 PB."],
-      url: "https://www.digitalpreservation.gov/meetings/DSA2026/0101_0102_watts_barr_DSA2026-LOC.pdf" },
+      url: "https://guides.loc.gov/ld.php?content_id=86791977" },
     { date: "2026-03-23", owner: "public", img: "https://www.ecmwf.int/sites/default/files/2025-09/ECMWF%20Atos%20high-performance%20computing%20facility.jpg",
       sector: "climate", org: "ECMWF", fig: "480 TB/day",
       text: ["气象档案 MARS 达到艾字节级、6,700 亿个气象场，每天增长约 480 TB；整体复制到商业云“贵得无法承受”。", "MARS archive is exabyte-scale with 670 billion weather fields, growing ≈480 TB a day; replicating it in commercial cloud would be “prohibitively expensive”."],
@@ -243,7 +243,7 @@
 
   // ── The response, part 1: build more. Announced spending, in the currency announced;
   // usd = rough US-dollar equivalent in billions, used only for bar length (log scale).
-  const STARGATE = "https://openai.com/index/announcing-the-stargate-project/";
+  const STARGATE = "https://openai.com/index/five-new-stargate-sites/";
   const INVESTAI = "https://ec.europa.eu/commission/presscorner/detail/en/ip_25_467";
   const MSFT26 = "https://www.microsoft.com/en-us/investor/events/fy-2027/earnings-fy-2027-q1";
   const AMZN26 = "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000038/amzn-20260930xex991.htm";
@@ -264,7 +264,7 @@
   const SKA_CA = "https://uvic.ca/research-innovation/office-vpri/announcements/13june24-ska.php";
 
   const buildout = [
-    { usd: 500, shown: "$500B", sector: "ai", owner: "commercial", name: ["Stargate（OpenAI / 软银 / 甲骨文）", "Stargate (OpenAI / SoftBank / Oracle)"], asOf: "2025-01", note: ["4 年、目标 10 GW", "4 years, 10 GW target"], url: STARGATE },
+    { usd: 500, shown: "$500B", sector: "ai", owner: "commercial", name: ["Stargate（OpenAI / 软银 / 甲骨文）", "Stargate (OpenAI / SoftBank / Oracle)"], asOf: "2025-09", note: ["4 年、目标 10 GW", "4 years, 10 GW target"], url: STARGATE },
     { usd: 310, shown: "₩450T", sector: "hardware", owner: "commercial", name: ["三星 5 年韩国投资计划", "Samsung 5-year Korea plan"], asOf: "2025-11", note: ["约 3,100 亿美元；含平泽 P5 存储芯片厂（为全部国内投资）", "≈$310B; includes memory fab P5 (all domestic investment)"], url: SAMSUNG },
     { usd: 230, shown: "€200B", sector: "ai", owner: "public", name: ["欧盟 InvestAI", "EU InvestAI"], asOf: "2025-02", note: ["含 200 亿欧元 AI 超级工厂基金", "incl. €20B for AI gigafactories"], url: INVESTAI },
     { usd: 220, shown: "≈$220B", sector: "ai", owner: "commercial", name: ["亚马逊 2026 年资本支出", "Amazon 2026 capex"], asOf: "2026-10", note: ["现金资本支出", "cash capex"], url: AMZN26 },
@@ -279,7 +279,7 @@
     { usd: 1.0, shown: "$1B", sector: "hpc", owner: "public", name: ["美国能源部橡树岭两台超算", "US DOE Oak Ridge, two supercomputers"], asOf: "2025-10", note: ["Lux 与 Discovery", "Lux and Discovery"], url: ORNL },
     { usd: 1.0, shown: "£750M", sector: "hpc", owner: "public", name: ["英国下一代国家超算（爱丁堡）", "UK next national supercomputer (Edinburgh)"], asOf: "2025-06", note: ["ARCHER2 的继任者", "successor to ARCHER2"], url: EDINBURGH },
     { usd: 0.58, shown: "€500M", sector: "hpc", owner: "public", name: ["欧洲首台百亿亿次超算 JUPITER", "JUPITER, Europe's first exascale system"], asOf: "2025-09", note: ["硬件加运行", "hardware and operation"], url: JUPITER },
-    { usd: 0.457, shown: "$457M", sector: "hpc", owner: "public", name: ["NSF Horizon 超算设施（TACC）", "NSF Horizon facility (TACC)"], asOf: "2024-07", note: ["配套磁带档案容量 1 EB", "tape archive with an exabyte of capacity"], url: HORIZON },
+    { usd: 0.457, shown: "$457M", sector: "hpc", owner: "public", name: ["NSF Horizon 超算设施（TACC）", "NSF Horizon facility (TACC)"], asOf: "2024-07", note: ["TACC 的磁带档案 Ranch 容量 1 EB", "TACC's Ranch tape archive holds 1 EB"], url: HORIZON },
     { usd: 0.17, shown: "≈€150M", sector: "eo", owner: "public", name: ["哥白尼数据空间（欧空局合同）", "Copernicus Data Space (ESA contract)"], asOf: "2023-01", note: ["6 年；档案从 34 PB 增到 80 PB 以上", "6 years; archive 34 → > 80 PB"], url: CDSE },
     { usd: 0.107, shown: "£80.7M", sector: "life", owner: "public", name: ["EMBL-EBI 基础设施升级（UKRI）", "EMBL-EBI infrastructure upgrade (UKRI)"], asOf: "2023-11", note: ["6 年：存储、网络、计算", "6 years: storage, network, compute"], url: EBI_UKRI },
     { usd: 0.025, shown: "C$34.7M", sector: "physics", owner: "public", name: ["加拿大 SKA 区域数据中心", "Canadian SKA Regional Centre"], asOf: "2024-06", note: ["8 年", "8 years"], url: SKA_CA },
@@ -291,17 +291,17 @@
   // grade: measured in production, a paper/benchmark result, or a plan / vendor claim.
   const savings = [
     { left: 100 / 169, shown: "169×", sector: "global", owner: "commercial", lossy: false, grade: "measured", name: ["Uber 日志（CLP）", "Uber logs (CLP)"], how: ["针对日志结构的压缩，压缩后仍可搜索", "log-aware compression, still searchable"], asOf: "2022-09", url: "https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/" },
-    { left: 100 / 17, shown: "÷17", sector: "climate", owner: "public", lossy: true, grade: "paper", name: ["CAMS 大气数据（比特舍入）", "CAMS atmospheric data (bit-rounding)"], how: ["去掉不含信息的比特，保留 99% 的真实信息", "drop bits that carry no information; 99% of real information kept"], asOf: "2021-11", url: "https://www.nature.com/articles/s43588-021-00156-2" },
+    { left: 100 / 17, shown: "÷17", sector: "climate", owner: "public", lossy: true, grade: "paper", name: ["CAMS 大气数据（比特舍入）", "CAMS atmospheric data (bit-rounding)"], how: ["去掉不含信息的比特，保留 99% 的真实信息；相对 64 位浮点数", "drop bits that carry no information; 99% of real information kept; vs 64-bit floats"], asOf: "2021-11", url: "https://www.nature.com/articles/s43588-021-00156-2" },
     { left: 25, shown: "÷4", sector: "physics", owner: "public", lossy: true, grade: "paper", name: ["LOFAR / SKA-low 射电数据（Dysco）", "LOFAR / SKA-low radio data (Dysco)"], how: ["有损可见度压缩，偏差可忽略", "lossy visibility compression, negligible bias"], asOf: "2024-07", url: "https://arxiv.org/abs/2407.11557" },
-    { left: 100 / 3.5, shown: "÷3.5", sector: "ai", owner: "commercial", lossy: true, grade: "claim", name: ["NVIDIA NVFP4 模型权重", "NVIDIA NVFP4 model weights"], how: ["4 比特权重，相对 FP16；精度损失 ≤ 1%", "4-bit weights vs FP16; ≤ 1% accuracy loss"], asOf: "2025-06", url: "https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/" },
-    { left: 100 / 3, shown: "3 : 1", sector: "eo", owner: "public", lossy: true, grade: "plan", name: ["Landsat Next 卫星下传", "Landsat Next downlink"], how: ["近无损 CCSDS 123；Landsat 8/9 无损只有约 1.5 : 1", "near-lossless CCSDS 123; Landsat 8/9 lossless gets ≈1.5 : 1"], asOf: "2025-07", url: "https://ntrs.nasa.gov/citations/20250008078" },
+    { left: 100 / 3.5, shown: "÷3.5", sector: "ai", owner: "commercial", lossy: true, grade: "claim", name: ["NVIDIA NVFP4 模型权重", "NVIDIA NVFP4 model weights"], how: ["4 比特权重，体积相对 FP16；精度比 FP8 低不超过 1%", "4-bit weights, size vs FP16; accuracy within 1% of FP8"], asOf: "2025-06", url: "https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/" },
+    { left: 100 / 3, shown: "3 : 1", sector: "eo", owner: "public", lossy: true, grade: "plan", name: ["Landsat Next 卫星下传（2026 年改组为 Landsat 10）", "Landsat Next downlink (reorganized as Landsat 10 in 2026)"], how: ["近无损 CCSDS 123；Landsat 8/9 无损只有约 1.5 : 1", "near-lossless CCSDS 123; Landsat 8/9 lossless gets ≈1.5 : 1"], asOf: "2025-07", url: "https://ntrs.nasa.gov/citations/20250008078" },
     { left: 40, shown: "−60%", sector: "life", owner: "public", lossy: true, grade: "measured", name: ["NCBI SRA Lite 测序数据", "NCBI SRA Lite sequencing data"], how: ["简化逐碱基质量分数", "simplified per-base quality scores"], asOf: "2022-12", url: "https://www.ncbi.nlm.nih.gov/sra/docs/sra-data-formats/" },
-    { left: 40, shown: "−50–70%", sector: "life", owner: "public", lossy: false, grade: "paper", name: ["CRAM 3.1 对比 BAM（基因组比对）", "CRAM 3.1 vs BAM (genome alignments)"], how: ["参考序列压缩加更好的熵编码", "reference-based compression plus better entropy coding"], asOf: "2022-01", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8896640/" },
+    { left: 40, shown: "−50–70%", sector: "life", owner: "public", lossy: false, grade: "paper", name: ["CRAM 3.1 对比 BAM（基因组比对）", "CRAM 3.1 vs BAM (genome alignments)"], how: ["按数据类型分列存放、各用合适的编码，再加参考序列压缩；Illumina 数据", "each data type stored in its own column with a fitting coder, plus reference-based compression; Illumina data"], asOf: "2022-01", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8896640/" },
     { left: 58, shown: "−42%", sector: "climate", owner: "public", lossy: false, grade: "paper", name: ["ECMWF 预报数据（GRIB2 + CCSDS）", "ECMWF forecast data (GRIB2 + CCSDS)"], how: ["换用 CCSDS/AEC 打包；只算打包一项为 −32%", "CCSDS/AEC packing; −32% from the packing alone"], asOf: "2022-08", url: "https://www.ecmwf.int/en/elibrary/81320-impact-grib-compression-weather-forecast-data-and-data-handling-applications" },
     { left: 64, shown: "−36%", sector: "web", owner: "commercial", lossy: true, grade: "measured", name: ["Netflix AV1 胶片颗粒合成（≥1080p）", "Netflix AV1 film-grain synthesis (≥ 1080p)"], how: ["编码前去颗粒，播放时再合成", "remove grain before encoding, re-create it in the player"], asOf: "2025-07", url: "https://ibc.org/content-management/news/netflix-rolls-out-av1-film-grain-synthesis-for-classic-movies/22018" },
     { left: 65, shown: "−35%", sector: "web", owner: "commercial", lossy: true, grade: "claim", name: ["Google Jpegli（高质量 JPEG）", "Google Jpegli (high-quality JPEG)"], how: ["更好的 JPEG 编码器，旧解码器照样能读", "a better JPEG encoder; old decoders still read it"], asOf: "2024-04", url: "https://opensource.googleblog.com/2024/04/introducing-jpegli-new-jpeg-coding-library.html" },
     { left: 100 * 2 / 3, shown: "−⅓", sector: "web", owner: "commercial", lossy: true, grade: "measured", name: ["Netflix AV1 流媒体", "Netflix AV1 streaming"], how: ["对比 AVC 和 HEVC；AV1 已占约 30% 的播放", "vs AVC and HEVC; AV1 now ≈30% of streaming"], asOf: "2025-12", url: "https://www.tvtechnology.com/news/av1-open-video-codec-now-powers-30-percent-of-netflix-streaming" },
-    { left: 67, shown: "−33%", sector: "ai", owner: "public", lossy: false, grade: "paper", name: ["ZipNN 模型权重（IBM 研究院）", "ZipNN model weights (IBM Research)"], how: ["利用权重指数分布不均的无损压缩", "lossless, exploits skewed weight exponents"], asOf: "2025-06", url: "https://research.ibm.com/blog/Zip-NN-AI-compression" },
+    { left: 67, shown: "−33%", sector: "ai", owner: "commercial", lossy: false, grade: "paper", name: ["ZipNN 模型权重（IBM 研究院）", "ZipNN model weights (IBM Research)"], how: ["利用权重指数分布不均的无损压缩", "lossless, exploits skewed weight exponents"], asOf: "2025-06", url: "https://research.ibm.com/blog/Zip-NN-AI-compression" },
     { left: 77, shown: "−23%", sector: "web", owner: "commercial", lossy: false, grade: "measured", name: ["Google 搜索结果页（压缩字典）", "Google Search pages (compression dictionaries)"], how: ["共享字典的 Brotli，对比普通 Brotli", "shared-dictionary Brotli vs plain Brotli"], asOf: "2025-05", url: "https://developer.chrome.com/blog/search-compression-dictionaries" },
     { left: 78, shown: "−22%", sector: "web", owner: "commercial", lossy: false, grade: "measured", name: ["Dropbox Lepton（已存储的 JPEG）", "Dropbox Lepton (stored JPEGs)"], how: ["逐位还原的 JPEG 再压缩；160 亿张图，省下数 PB", "bit-exact JPEG recompression; 16 billion images, petabytes saved"], asOf: "2016-07", url: "https://dropbox.tech/infrastructure/lepton-image-compression-saving-22-losslessly-from-images-at-15mbs" },
   ];
@@ -309,7 +309,7 @@
 
   // News cards for the response side.
   const commercialNews = [
-    { date: "2023-09-01", owner: "commercial", sector: "eo", org: "Planet Labs", fig: "> 50 PB · 30 TB/day",
+    { date: "2023-09-14", owner: "commercial", sector: "eo", org: "Planet Labs", fig: "> 50 PB · 30 TB/day",
       img: "https://breakingdefense.com/wp-content/uploads/sites/13/2023/08/tsel_base_asipovichy_district_mogilev_region_belarus_s115_20230630T051522Z_rgb_2880px_50cm_logo_wm-scaled.jpg",
       text: ["Planet 高管：每天下传超过 30 TB，完整档案超过 50 PB（赞助文章）。卫星群每天可拍约 3 亿平方公里。", "A Planet executive: well over 30 TB downlinked every day into an archive of more than 50 PB (sponsored article). The constellation can image ≈300 million km² a day."],
       url: PLANET },
@@ -321,11 +321,11 @@
       text: ["YouTube 20 周年：平均每分钟上传 500 小时视频，其中 35% 是 4K。", "YouTube at 20: an average of 500 hours of video uploaded every minute, 35% of it in 4K."],
       url: YOUTUBE },
     { date: "2025-03-18", owner: "commercial", sector: "life", org: "GE HealthCare", fig: "4.2B exams/yr",
-      text: ["全球每年约做 42 亿次医学影像检查。GE 另一篇文章估计医院产生的数据约 97% 从未被使用。", "About 4.2 billion medical imaging exams are performed worldwide each year. Another GE article estimates 97% of hospital data goes unused."],
+      text: ["全球每年约做 42 亿次医学影像检查。", "About 4.2 billion medical imaging exams are performed worldwide each year."],
       url: GE_IMAGING },
     { date: "2025-03-26", owner: "commercial", sector: "web", org: "Google Cloud", fig: "> 10 EB × 2",
       img: "https://storage.googleapis.com/gweb-cloudblog-publish/images/33_-_Storage__Data_Transfer_QsgjqZW.max-2600x2600.jpg",
-      text: ["谷歌的 Colossus 有两套文件系统各超过 10 EB，许多套都有数 EB；每套都比 CERN 的全部档案大 10 倍。", "Google runs two Colossus file systems of more than 10 EB each, and many with several EB; each is over 10× CERN's whole archive."],
+      text: ["谷歌的 Colossus 有两套文件系统各超过 10 EB，许多套都有数 EB；每套都是 CERN 全部 LHC 数据（1 EB）的 10 倍以上。", "Google runs two Colossus file systems of more than 10 EB each, and many with several EB; each is over 10× CERN's 1 EB of LHC data."],
       url: COLOSSUS },
     { date: "2025-05-28", owner: "commercial", sector: "web", org: "Google Photos", fig: "9T photos",
       img: "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/GooglePhotos-10year-Blog-header.width-1300.png",
@@ -339,7 +339,7 @@
       url: TEMPUS },
     { date: "2026-03-24", owner: "commercial", sector: "web", org: "Snap", fig: "2T Snaps",
       img: "https://images.ctfassets.net/o1znirz7lzo4/2Uil5k3WVNRMVXuqbeWeB4/c957f2ff8cbded91af947cb65ff3018d/SENT2025_16x9_No_text.png?q=40&h=512",
-      text: ["2025 年用户发出近 2 万亿条 Snap：每天 55 亿、每秒 6.3 万。", "Nearly 2 trillion Snaps sent in 2025: 5.5 billion a day, 63,000 a second."],
+      text: ["2025 年用户创作了近 2 万亿条 Snap：每天 55 亿、每秒 6.3 万。", "Nearly 2 trillion Snaps created in 2025: 5.5 billion a day, 63,000 a second."],
       url: SNAP },
     { date: "2026-07-01", owner: "commercial", sector: "web", org: "Meta", fig: "100s × EB",
       img: "https://engineering.fb.com/wp-content/uploads/2026/06/Metas-AI-Storage-Blueprint-at-Scale-Hero-1.png",
@@ -347,7 +347,7 @@
       url: META_STORAGE },
     { date: "2026-09-24", owner: "commercial", sector: "ai", org: "Waymo", fig: "270M mi",
       img: "https://lh3.googleusercontent.com/e2ykamgoeAtykxn0wK0UbuGIuDwvuoFGyVjVmlf2OHdHSb6BvvGmV74UD6fSq2mtu7DlJQVwaK-ioXkpks8c0BQI3c0SWp0N7Q",
-      text: ["截至 2026 年 6 月底，Waymo 全无人驾驶里程超过 2.7 亿英里，每一英里都由摄像头、激光雷达和雷达记录。", "Waymo passed 270 million fully driverless miles by the end of June 2026, every mile recorded by cameras, lidar and radar."],
+      text: ["截至 2026 年 6 月底，Waymo 全无人驾驶里程超过 2.7 亿英里。", "Waymo passed 270 million fully driverless miles by the end of June 2026."],
       url: WAYMO },
     { date: "2026-11-18", owner: "commercial", sector: "web", org: "Amazon S3", fig: "700T objects",
       img: "https://d2908q01vomqb2.cloudfront.net/e1822db470e60d090affd0956d743cb0e7cdf113/2026/11/18/AWS-named-a-Leader-in-IDC-MarketScape-for-public-cloud-object-storage.png",
@@ -380,10 +380,10 @@
       url: HYPERION },
     { date: "2026-08-07", kind: "build", owner: "commercial", sector: "hardware", org: "SK hynix", fig: "₩54T",
       img: "https://image.koreajoongangdaily.com/12536781.jpg?imageId=12536781&width=800&height=455",
-      text: ["SK 海力士董事会一天内批准约 54 万亿韩元（约 380 亿美元）建两座厂：龙仁 DRAM/HBM 厂和清州企业级 SSD 用 NAND 厂（2031 年完工）。", "SK hynix's board approved ≈₩54 trillion (≈$38B) for two fabs in one day: Yongin for DRAM/HBM and Cheongju for enterprise-SSD NAND (finished 2031)."],
+      text: ["SK 海力士董事会一天内批准约 54 万亿韩元（约 380 亿美元）建两座厂：龙仁 DRAM/HBM 厂和清州企业级 SSD 用 NAND 厂（首个洁净室 2028 年 12 月启用）。", "SK hynix's board approved ≈₩54 trillion (≈$38B) for two fabs in one day: Yongin for DRAM/HBM and Cheongju for enterprise-SSD NAND (first clean room December 2028)."],
       url: HYNIX },
     { date: "2026-09-30", kind: "build", owner: "commercial", sector: "hardware", org: "Micron", fig: "≈$25B / 6 mo",
-      text: ["美光 2027 财年上半年资本支出约 250 亿美元，主要用于加快洁净室建设；新加坡 NAND 厂 2028 年下半年才出货，闪存供应紧张到 2027–28 年。", "Micron guided ≈$25B of capex for the first half of FY27, mostly to speed up cleanroom construction; its Singapore NAND fab only ships from late 2028, and flash stays supply-constrained through 2027–28."],
+      text: ["美光 2027 财年上半年资本支出约 250 亿美元；全年支出上调，主要是为了加快洁净室建设；新加坡 NAND 厂 2028 年下半年才出货，闪存供应紧张到 2027–28 年。", "Micron guided ≈$25B of capex for the first half of FY27, and raised the full year mainly to speed up cleanroom construction; its Singapore NAND fab only ships from late 2028, and flash stays supply-constrained through 2027–28."],
       url: "https://s25.q4cdn.com/621799436/files/doc_financials/2026/q4/Q4-FY26-Prepared-Remarks.pdf" },
     { date: "2026-10-28", kind: "build", owner: "commercial", sector: "ai", org: "Microsoft", fig: "≈$170B",
       text: ["微软 2026 日历年资本支出约 1,700 亿美元；称下半财年支出还会加速，原因之一是“内存和存储成本上升”。", "Microsoft put calendar-2026 capex at ≈$170B and said spending would accelerate later in the fiscal year, partly on “higher memory and storage costs”."],
@@ -426,7 +426,7 @@
       url: "https://www.thestar.com.my/tech/tech-news/2026/09/28/esa-taps-ovhcloud-cgi-to-build-system-for-earth-observation-data" },
     { date: "2026-11-03", kind: "build", owner: "public", sector: "climate", org: "Met Office / Microsoft", fig: "£1.2B",
       img: "https://www.metoffice.gov.uk/api/images/file/weather-datajpg-1-1024x512.jpg?prefix=images",
-      text: ["英国气象局完成向云端超算的迁移（约 180 万核，政府 10 年投入 12 亿英镑），档案库 MASS 也迁上云以容纳未来增长。", "The Met Office finished moving to a cloud supercomputer (≈1.8M cores; £1.2B of government money over ten years) and moved its MASS archive to the cloud for future growth."],
+      text: ["英国气象局完成向云端超算的迁移（约 180 万核，政府 2020 年宣布 10 年投入至多 12 亿英镑），档案库 MASS 也迁上云以容纳未来增长。", "The Met Office finished moving to a cloud supercomputer (≈1.8M cores; up to £1.2B of government money over ten years, announced in 2020) and moved its MASS archive to the cloud for future growth."],
       url: METOFFICE },
   ];
 
@@ -441,7 +441,7 @@
       url: "https://engineering.fb.com/2018/12/19/core-infra/zstandard/" },
     { date: "2021-11-25", kind: "save", owner: "public", sector: "climate", org: "Klöwer et al. · ECMWF CAMS", fig: "÷17",
       img: "https://media.springernature.com/m685/springer-static/image/art%3A10.1038%2Fs43588-021-00156-2/MediaObjects/43588_2021_156_Fig1_HTML.png",
-      text: ["把不携带真实信息的比特舍掉再无损压缩：CAMS 大气数据整体压缩 17 倍，保留 99% 的真实信息；四维压缩超过 60 倍。", "Round away bits that carry no real information, then compress losslessly: CAMS atmospheric data shrank 17× with 99% of real information kept; beyond 60× in four dimensions."],
+      text: ["把不携带真实信息的比特舍掉再无损压缩：研究者把 CAMS 大气数据压到 64 位浮点数的 1/17，保留 99% 的真实信息；四维压缩超过 60 倍。", "Round away bits that carry no real information, then compress losslessly: in this study CAMS atmospheric data came out 17× smaller than 64-bit floats with 99% of real information kept; beyond 60× in four dimensions."],
       url: "https://www.nature.com/articles/s43588-021-00156-2" },
     { date: "2022-08", kind: "save", owner: "public", sector: "climate", org: "ECMWF", fig: "−32% → −42%",
       text: ["技术备忘录 900：GRIB2 改用 CCSDS 打包可让产出数据减少 32%，GRIB1 全部迁到 GRIB2 后减少 42%。", "Technical Memo 900: switching GRIB2 to CCSDS packing would cut data volume by 32%, and by 42% once GRIB1 is fully replaced."],
@@ -466,9 +466,9 @@
       url: "https://developer.chrome.com/blog/search-compression-dictionaries" },
     { date: "2025-06-24", kind: "save", owner: "commercial", sector: "ai", org: "NVIDIA", fig: "÷3.5",
       img: "https://developer-blogs.nvidia.com/wp-content/uploads/2025/06/nvidia-blackwell.png",
-      text: ["4 比特格式 NVFP4 让模型显存占用比 FP16 小约 3.5 倍、比 FP8 小 1.8 倍，DeepSeek-R1 精度损失不超过 1%。", "The 4-bit NVFP4 format cuts model memory ≈3.5× vs FP16 and 1.8× vs FP8, with ≤ 1% accuracy loss on DeepSeek-R1."],
+      text: ["4 比特格式 NVFP4 让模型显存占用比 FP16 小约 3.5 倍、比 FP8 小 1.8 倍，DeepSeek-R1 的精度比 FP8 低不超过 1%。", "The 4-bit NVFP4 format cuts model memory ≈3.5× vs FP16 and 1.8× vs FP8, with DeepSeek-R1's accuracy within 1% of FP8."],
       url: "https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/" },
-    { date: "2025-06-30", kind: "save", owner: "public", sector: "ai", org: "IBM Research", fig: "−33%",
+    { date: "2025-06-30", kind: "save", owner: "commercial", sector: "ai", org: "IBM Research", fig: "−33%",
       img: "https://research.ibm.com/_next/image?url=https%3A%2F%2Fresearch-website-prod-cms-uploads.s3.us.cloud-object-storage.appdomain.cloud%2Fblog_compression_still_Image_4552de3eb6.jpg&w=1200&q=75",
       text: ["ZipNN 无损压缩利用权重指数分布不均，把 BF16 的 Llama、Granite、Mistral 模型缩小 33%。", "ZipNN, lossless compression that exploits skewed weight exponents, shrinks BF16 Llama, Granite and Mistral models by 33%."],
       url: "https://research.ibm.com/blog/Zip-NN-AI-compression" },
@@ -606,7 +606,7 @@
           <h2>${L("扩建：已宣布的数据中心、芯片厂和科研设施投资", "Build-out: announced spending on data centers, chip fabs and science facilities")}</h2>
           <div class="mon-kpis">
             <a class="mon-kpi" href="${AMZN26}" target="_blank" rel="noopener"><b>≈ $730B</b><span>${L("亚马逊、谷歌、微软、Meta 2026 年资本支出合计（指引中值）", "Amazon, Alphabet, Microsoft and Meta, combined 2026 capex (guidance midpoints)")}</span><small>${L("四家财报 · 2026-10", "Q3 filings · 2026-10")}</small></a>
-            <a class="mon-kpi" href="${STARGATE}" target="_blank" rel="noopener"><b>$500B</b><span>${L("Stargate：4 年、10 GW 的 AI 数据中心计划", "Stargate: a 4-year, 10 GW AI data-center plan")}</span><small>OpenAI · 2025-01</small></a>
+            <a class="mon-kpi" href="${STARGATE}" target="_blank" rel="noopener"><b>$500B</b><span>${L("Stargate：4 年、10 GW 的 AI 数据中心计划", "Stargate: a 4-year, 10 GW AI data-center plan")}</span><small>OpenAI · 2025-09</small></a>
             <a class="mon-kpi" href="${HYNIX}" target="_blank" rel="noopener"><b>₩54T</b><span>${L("SK 海力士一天内批准的两座存储芯片新厂", "Two new memory fabs SK hynix approved in one day")}</span><small>SK hynix · 2026-08</small></a>
             <a class="mon-kpi" href="${MSFT26}" target="_blank" rel="noopener"><b>${L("存储涨价", "Storage costs")}</b><span>${L("微软把下半财年支出加速部分归因于内存和存储涨价", "Microsoft attributes part of its spending acceleration to higher memory and storage costs")}</span><small>Microsoft · 2026-10</small></a>
           </div>
@@ -616,8 +616,8 @@
           </div>
           <p class="mon-axis">${L("按宣布时的货币显示 · 条形长度按约合美元、对数刻度（每格 10 倍）", "Shown in the currency announced · bar length in approximate US dollars, log scale (each step is 10×)")}</p>
           ${bars(buildout, row => row.usd, { log: true })}
-          <p class="mon-note">${L("但新厂要到 2028–2031 年才出货：美光新加坡 NAND 厂 2028 年下半年，纽约厂约 2030 年，SK 海力士清州厂 2031 年。希捷则不建新厂，靠提高单盘密度（HAMR）扩容。在那之前，同样的硬盘和闪存要装下更多数据。",
-            "But the new fabs ship only in 2028–2031: Micron's Singapore NAND fab in late 2028, New York ≈2030, SK hynix's Cheongju fab 2031. Seagate is building no new factories, growing capacity through denser drives (HAMR) instead. Until then, the same drives and flash must hold more data.")}</p>
+          <p class="mon-note">${L("但新厂要到 2028–2030 年才陆续投产：美光新加坡 NAND 厂 2028 年下半年，纽约厂约 2030 年，SK 海力士清州厂的首个洁净室 2028 年 12 月启用。希捷的硬盘产量大致不变，靠提高单盘密度（HAMR）扩容。在那之前，同样的硬盘和闪存要装下更多数据。",
+            "But the new fabs only come online in 2028–2030: Micron's Singapore NAND fab in late 2028, New York ≈2030, the first clean room of SK hynix's Cheongju fab in December 2028. Seagate is keeping the number of drives it makes roughly stable and growing capacity through denser drives (HAMR). Until then, the same drives and flash must hold more data.")}</p>
         </section>
 
         <section class="mon-panel mon-response">
@@ -626,13 +626,13 @@
           <div class="mon-kpis">
             <a class="mon-kpi" href="https://www.tvtechnology.com/news/av1-open-video-codec-now-powers-30-percent-of-netflix-streaming" target="_blank" rel="noopener"><b>−⅓</b><span>${L("Netflix 用 AV1 少用的带宽；AV1 已占约 30% 的播放", "Bandwidth Netflix saves with AV1, now ≈30% of its streaming")}</span><small>Netflix · 2025-12</small></a>
             <a class="mon-kpi" href="https://dropbox.tech/infrastructure/lepton-image-compression-saving-22-losslessly-from-images-at-15mbs" target="_blank" rel="noopener"><b>−22%</b><span>${L("Dropbox 对已存 JPEG 的无损再压缩，省下数 PB", "Dropbox's lossless recompression of stored JPEGs: petabytes saved")}</span><small>Dropbox · 2016-07</small></a>
-            <a class="mon-kpi" href="https://www.nature.com/articles/s43588-021-00156-2" target="_blank" rel="noopener"><b>÷17</b><span>${L("大气数据舍掉无信息比特后的压缩倍数，保留 99% 的信息", "Atmospheric data after dropping information-free bits, 99% of information kept")}</span><small>Nature Comp. Sci. · 2021-11</small></a>
-            <a class="mon-kpi" href="https://www.ncbi.nlm.nih.gov/sra/docs/sra-data-formats/" target="_blank" rel="noopener"><b>−60%</b><span>${L("NCBI 测序数据改用 SRA Lite 后的典型体积", "Typical sequencing file after NCBI's switch to SRA Lite")}</span><small>NCBI · 2022-12</small></a>
+            <a class="mon-kpi" href="https://www.nature.com/articles/s43588-021-00156-2" target="_blank" rel="noopener"><b>÷17</b><span>${L("大气数据舍掉无信息比特后，相对 64 位浮点数的压缩倍数，保留 99% 的信息", "Atmospheric data after dropping information-free bits, vs 64-bit floats; 99% of information kept")}</span><small>Nature Comp. Sci. · 2021-11</small></a>
+            <a class="mon-kpi" href="https://www.ncbi.nlm.nih.gov/sra/docs/sra-data-formats/" target="_blank" rel="noopener"><b>−60%</b><span>${L("NCBI 测序数据的 SRA Lite 格式，相对保留完整质量分数的格式", "Typical SRA Lite sequencing file, against the format that keeps full quality scores")}</span><small>NCBI · 2022-12</small></a>
           </div>
           <p class="mon-axis">${L("条形 = 压缩后剩下的大小（占原来的 %）· 斜纹 = 省下的部分 · 越短越好", "Bar = size left after compression (% of before) · hatched = saved · shorter is better")}</p>
           ${savingBars(savings)}
-          <p class="mon-note">${L("无损的节省通常在两到三成（JPEG 再压缩、网页、模型权重）；有损方法丢掉的是测量噪声或看不出的细节，能省到十几倍。这门课后面会讲这两类方法分别靠什么。",
-            "Lossless savings are usually 20–35% (JPEG recompression, web pages, model weights); lossy methods discard measurement noise or invisible detail and reach 10× or more. The rest of this course explains what each kind relies on.")}</p>
+          <p class="mon-note">${L("无损的节省，在 JPEG 再压缩、网页和模型权重上是两到三成，在日志、测序这类重复多的数据上大得多；有损方法丢掉的是测量噪声或看不出的细节，能省到十几倍。这门课后面会讲这两类方法分别靠什么。",
+            "Lossless savings are 20–35% for JPEG recompression, web pages and model weights, and much larger for repetitive data such as logs and sequencing files; lossy methods discard measurement noise or invisible detail and reach 10× or more. The rest of this course explains what each kind relies on.")}</p>
         </section>
 
         <section class="mon-panel">
@@ -640,7 +640,7 @@
           <ul class="mon-coming">
             <li data-sector="physics" data-owner="public">${swatch("physics")}<b>10×</b><span>${L("高亮度 LHC 的数据量是现在的 10 倍；CERN 现有 1 EB 只是未来十年所需的约 10%", "High-Luminosity LHC: 10× today's data; CERN's 1 EB is ≈10% of the next decade's need")}</span>${ext(CERN_TAPE, "CERN")}</li>
             <li data-sector="physics" data-owner="public">${swatch("physics")}<b>&gt; 700 PB / ${L("年", "yr")}</b><span>${L("平方公里阵列射电望远镜（SKA）每年归档量", "Square Kilometre Array, archived per year")}</span>${ext("https://www.skao.int/en/explore/big-data", "SKAO")}</li>
-            <li data-sector="physics" data-owner="public">${swatch("physics")}<b>500 PB</b><span>${L("鲁宾天文台 10 年巡天总量", "Rubin Observatory, 10-year survey total")}</span>${ext(RUBIN, "SLAC")}</li>
+            <li data-sector="physics" data-owner="public">${swatch("physics")}<b>500 PB</b><span>${L("鲁宾天文台 10 年巡天总量（含处理后的数据）", "Rubin Observatory, 10-year survey total (with processed data)")}</span>${ext(RUBIN, "SLAC")}</li>
             <li data-sector="global">${swatch("global")}<b>&gt; 26 ZB</b><span>${L("2030 年全球装机存储容量（IDC 预测）", "Installed storage worldwide in 2030 (IDC forecast)")}</span>${ext(IDC26, "IDC")}</li>
             <li data-sector="hardware">${swatch("hardware")}<b>2027</b><span>${L("TrendForce 预计闪存转为供过于求、价格下跌", "TrendForce expects flash oversupply and falling prices")}</span>${ext("https://www.trendforce.com/presscenter/news/20261119-13314.html", "TrendForce")}</li>
           </ul>
@@ -668,8 +668,8 @@
       "A storage-pressure monitor: numbers, facts and news.",
     ],
     tldr: [
-      "全世界产生的数据，远远多于存得下的数据。2026 年预计会产生约 274 ZB（1 ZB 是一万亿 GB），而所有已装机的存储加起来只有约 13 ZB，不到 5%。大部分数据本来就不打算保留，但档案馆、云服务和实验室仍然越存越满，而加硬盘也越来越难：希捷大容量硬盘的大部分产能已经排到 2028 年，闪存也供应紧张。剩下的选择是删除、花钱，或者压缩，其中只有压缩既保住数据，又不需要新硬盘。它在大规模下确实有效：Dropbox 把存储的 JPEG 照片缩小了 22%，还能一个比特不差地还原；欧洲中期天气预报中心先去掉不含真实信息的数位，把一批大气数据缩小到 1/17。后面的课程就来讲，这样的节省是怎么做到的。",
-      "The world creates far more data than it can store. In 2026 it is expected to generate about 274 zettabytes (one zettabyte is a trillion gigabytes), while all the storage installed worldwide holds about 13, less than 5% of that. Most of this data was never meant to be kept, but archives, cloud services and labs still keep filling up, and adding drives is getting harder: most of Seagate's output of large drives is already allocated into 2028, and flash memory is in short supply. What remains is to delete, to pay, or to compress, and only compression keeps the data without needing new drives. It works at scale: Dropbox made its stored JPEG photos 22% smaller and can still restore every bit, and the European weather centre shrank a set of atmospheric data 17 times by first removing digits that carried no real information. The lessons that follow explain how savings like these are possible.",
+      "全世界产生的数据，远远多于存得下的数据。2026 年预计会产生约 274 ZB（1 ZB 是一万亿 GB），而所有已装机的存储加起来只有约 13 ZB，不到 5%。大部分数据本来就不打算保留，但档案馆、云服务和实验室仍然越存越满，而加硬盘也越来越难：希捷大容量硬盘的大部分产能已经排到 2028 年，闪存也供应紧张。剩下的选择是删除、花钱，或者压缩，其中只有压缩既保住数据，又不需要新硬盘。它在大规模下确实有效：Dropbox 把存储的 JPEG 照片缩小了 22%，还能一个比特不差地还原；一项研究先去掉不含真实信息的数位，把欧洲的一批大气数据缩小到 64 位浮点数存储的 1/17。后面的课程就来讲，这样的节省是怎么做到的。",
+      "The world creates far more data than it can store. In 2026 it is expected to generate about 274 zettabytes (one zettabyte is a trillion gigabytes), while all the storage installed worldwide holds about 13, less than 5% of that. Most of this data was never meant to be kept, but archives, cloud services and labs still keep filling up, and adding drives is getting harder: most of Seagate's output of large drives is already allocated into 2028, and flash memory is in short supply. What remains is to delete, to pay, or to compress, and only compression keeps the data without needing new drives. It works at scale: Dropbox made its stored JPEG photos 22% smaller and can still restore every bit, and a study made a set of European atmospheric data 17 times smaller than its 64-bit form by first removing digits that carried no real information. The lessons that follow explain how savings like these are possible.",
     ],
     page,
 

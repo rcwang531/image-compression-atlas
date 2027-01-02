@@ -260,8 +260,8 @@ defineTerms({
       toy.querySelector("[data-elbo-explain]").innerHTML = !gaussian
         ? L(`解码器和编码器完全匹配，所以每个 r 的点都正好落在斜线 R + D = H 上：<b>无损文件永远是 8 bit</b>，r 只决定比特在 z 和“修正”之间怎么分。对有损压缩，r 才是全部：r 越小越省，误差越大。这就是率失真权衡。`,
             `Decoder and encoder match exactly, so every r lands right on the diagonal R + D = H: <b>the lossless file is always 8 bits</b>, and r only decides how the bits are split between z and the correction. For lossy compression r is everything: a smaller r saves bits and costs error. That is the rate–distortion trade-off.`)
-        : L(`高斯解码器 σ = ${sigma.toFixed(1)}，相当于有损训练里 λ = 1/(2σ²) = ${lambda.toFixed(3)}。点离斜线越远，模型的分布越不合适，−ELBO 比 H 多得越多。这个 σ 下 R + D 最小的是 <b>r = ${best.r}</b>（蓝圈）：用这个 λ 训练出来的编码器会停在那里。σ 越大（λ 越小），最佳 r 越小，也就是越省比特、误差越大。`,
-            `Gaussian decoder σ = ${sigma.toFixed(1)}, equivalent to λ = 1/(2σ²) = ${lambda.toFixed(3)} in lossy training. The further a point sits above the diagonal, the worse the model's distribution fits, and the more the −ELBO exceeds H. For this σ the lowest R + D is at <b>r = ${best.r}</b> (blue ring): an encoder trained with this λ would settle there. A larger σ (smaller λ) moves the best r down: fewer bits, more error.`);
+        : L(`高斯解码器 σ = ${sigma.toFixed(1)}，相当于有损训练里 λ = 1/(2σ²) = ${lambda.toFixed(3)}（码率按自然对数计；按比特计要再除以 ln 2）。点离斜线越远，模型的分布越不合适，−ELBO 比 H 多得越多。这个 σ 下 R + D 最小的是 <b>r = ${best.r}</b>（蓝圈）：用这个 λ 训练出来的编码器会停在那里。σ 越大（λ 越小），最佳 r 越小，也就是越省比特、误差越大。`,
+            `Gaussian decoder σ = ${sigma.toFixed(1)}, equivalent to λ = 1/(2σ²) = ${lambda.toFixed(3)} in lossy training (with the rate in natural-log units; divide by ln 2 for bits). The further a point sits above the diagonal, the worse the model's distribution fits, and the more the −ELBO exceeds H. For this σ the lowest R + D is at <b>r = ${best.r}</b> (blue ring): an encoder trained with this λ would settle there. A larger σ (smaller λ) moves the best r down: fewer bits, more error.`);
     };
     rIn.addEventListener("input", draw);
     sIn.addEventListener("input", () => { gaussian = true; draw(); });
@@ -308,8 +308,8 @@ defineTerms({
             `学习型<b>有损</b>编码器（如 Ballé 等人的${term("hyperprior")}）多了两步：网络先把图像变换成${term("latent")}并${term("quantization", "量化")}，再用学到的概率模型编码这些潜变量。超先验额外传一点${term("side-information")}告诉解码器各处潜变量的尺度，用少量比特换来更准的概率。`,
             `Learned <b>lossy</b> codecs such as Ballé et al.'s ${term("hyperprior")} add two steps: a network transforms the image into ${term("latent", "latents")} and ${term("quantization", "quantizes")} them, and a learned probability model codes those latents. The hyperprior sends a little ${term("side-information")} about the local scale of the latents, spending a few bits to make the probabilities sharper.`)}</p>
           ${note("warn", "<p>" + L(
-            "别只看 NLL。网络参数、解码时间也是成本：解码器必须运行同一个网络。若像 FNLIC 那样为每张图单独微调模型，改动的参数也要写进码流。公平的比较是“总比特（含模型）+ 运行时间”。",
-            "Don't look at NLL alone. Parameters and decoding time are costs too: the decoder must run the same network. If the model is fine-tuned per image, as in FNLIC, the changed parameters must go into the bitstream. A fair comparison counts total bits (including the model) and runtime.") + "</p>")}
+            "别只看 NLL。网络参数、解码时间也是成本：解码器必须运行同一个网络。若像 FNLIC 那样为每张图单独训练一个小网络，它的参数也要写进码流。公平的比较是“总比特（含模型）+ 运行时间”。",
+            "Don't look at NLL alone. Parameters and decoding time are costs too: the decoder must run the same network. If a small network is trained for each image, as in FNLIC, its parameters must go into the bitstream. A fair comparison counts total bits (including the model) and runtime.") + "</p>")}
           <h3>${L("隐藏代码：VAE 与 ELBO", "Hidden codes: the VAE and the ELBO")}</h3>
           <p>${L(
             `另一类模型不直接预测像素，而是先想象一个简短的<b>隐藏代码</b> z（“这是一张什么样的图”），再根据 z 预测像素。${term("vae")}就是这样：编码网络给出 q(z|x)，解码网络给出 p(x|z)，再加一个先验 p(z)。它的训练目标${term("elbo")}换成比特以后正好分成两项：`,
@@ -381,7 +381,7 @@ defineTerms({
                 "A minimal “VAE” acting on one 8-bit pixel (0–255; here every value is equally common, so the data's entropy is H = 8 bits). The encoder keeps only the top r bits of the pixel as the hidden code z, which splits the 256 values into 2ʳ bins and records the bin. The decoder, given z, spreads probability p(x|z) over the values. Left: R (blue, bits to send z) stacked with D (orange, bits still needed to pin down x) is the −ELBO. Right: each r is a point on the plane; the gray region R + D < H is where no model can ever be."),
               tries: [
                 { do: L("让 z 保留全部 8 位", "Let z keep all 8 bits"), set: { target: "[data-elbo-r]", value: "8" },
-                  see: L("R = 8、D = 0：z 就是像素本身，有损和无损一样，没有误差。点在右图斜线的左上端。", "R = 8, D = 0: z is the pixel itself, so lossy equals lossless and there is no error. The point sits at the top-left end of the diagonal.") },
+                  see: L("R = 8、D = 0：z 就是像素本身，有损和无损一样，没有误差。点在右图斜线的右下端。", "R = 8, D = 0: z is the pixel itself, so lossy equals lossless and there is no error. The point sits at the bottom-right end of the diagonal.") },
                 { do: L("只保留 4 位", "Keep only 4 bits"), set: { target: "[data-elbo-r]", value: "4" },
                   see: L("R = 4、D = 4，总和还是 8：<b>无损文件大小完全没变</b>，只是比特从 z 挪到了“修正”里。但如果只发 R（有损），每像素只要 4 bit，代价是均方误差 21.25，下面的像素条明显变成一格格的台阶。",
                     "R = 4, D = 4, still 8 in total: <b>the lossless file size has not changed at all</b>; the bits have only moved from z into the “correction”. But if you send only R (lossy), each pixel costs 4 bits, at the price of a mean squared error of 21.25, and the pixel strip below turns visibly steppy.") },
@@ -465,12 +465,12 @@ defineTerms({
           <div class="math"><span class="lbl">${L("③ H 是数据本身的熵", "③ H is the entropy of the data itself")}</span>
             H − <span class="d">D</span> ≤ I(X;Z) ≤ <span class="r">R</span>   ⇒   <span class="r">R</span> + <span class="d">D</span> ≥ H</div>
           <p>${L(
-            `这就是玩具 2 右图里的灰色区域：任何 VAE 的点都在斜线 R + D = H 之上。三种常见做法只是在这张图上选不同的点、用不同的方式付账：`,
-            `This is the gray region in Toy 2's right-hand chart: every VAE's point lies on or above the diagonal R + D = H. Three common practices just pick different points on that chart and pay differently:`)}</p>
+            `这就是玩具 2 右图里的灰色区域：任何 VAE 的点都在斜线 R + D = H 之上。下表的几种做法只是在这张图上选不同的点、用不同的方式付账：`,
+            `This is the gray region in Toy 2's right-hand chart: every VAE's point lies on or above the diagonal R + D = H. The practices in the table just pick different points on that chart and pay differently:`)}</p>
           ${table([L("做法", "Practice"), L("训练目标", "Objective"), L("发什么", "What is sent"), L("结果", "Result")], [
             [L("VAE 训练", "VAE training"), "D + R", "—", L("β = 1：目标就是无损文件大小", "β = 1: the objective is the lossless file size")],
             [L("β-VAE", "β-VAE"), "D + β·R", "—", L("β 越大，z 越“省”，点沿曲线往左上滑", "a larger β makes z thriftier and slides the point up and to the left")],
-            [L("学习型有损编码（Ballé 等）", "Learned lossy coding (Ballé et al.)"), "R + λ·MSE", L("只发 R", "R only"), L("λ = 1/(2σ²)，选定一个率失真点；D 变成误差", "λ = 1/(2σ²) picks one rate–distortion point; D becomes error")],
+            [L("学习型有损编码（Ballé 等）", "Learned lossy coding (Ballé et al.)"), "R + λ·MSE", L("只发 R", "R only"), L("λ = 1/(2σ²)（码率按自然对数计；按比特计要再除以 ln 2），选定一个率失真点；D 变成误差", "λ = 1/(2σ²) (rate in natural-log units; divide by ln 2 for bits) picks one rate–distortion point; D becomes error")],
             [L("bits-back 无损（BB-ANS）", "Bits-back lossless (BB-ANS)"), "D + R", L("R 和 D 都发", "R and D"), L("文件 = −ELBO，精确还原 x", "file = −ELBO, x restored exactly")],
           ])}
           ${pseudo([
@@ -522,7 +522,7 @@ defineTerms({
               L("熵编码器的精度", "The precision of the entropy coder"),
             ],
             answer: 0,
-            why: L("−log p(x|z) 对高斯解码器等于 MSE/(2σ²) + 常数，所以 R + λ·MSE 就是 σ² = 1/(2λ) 时的 −ELBO（差一个常数）。", "For a Gaussian decoder, −log p(x|z) equals MSE/(2σ²) + const, so R + λ·MSE is the −ELBO with σ² = 1/(2λ), up to a constant."),
+            why: L("按自然对数算，−log p(x|z) 对高斯解码器等于 MSE/(2σ²) + 常数，所以 R + λ·MSE 就是 σ² = 1/(2λ) 时的 −ELBO（差一个常数）。", "In natural logarithms, for a Gaussian decoder, −log p(x|z) equals MSE/(2σ²) + const, so R + λ·MSE is the −ELBO with σ² = 1/(2λ), up to a constant."),
           },
           {
             q: L("一个模型在测试图像上的 NLL 是 2.9 比特/像素。用它配合算术编码压缩一张 1000×1000 的灰度图，大约多大？", "A model's NLL on test images is 2.9 bits per pixel. With arithmetic coding, roughly how large is a 1000×1000 grayscale image?"),

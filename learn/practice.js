@@ -147,8 +147,8 @@
       q: ["卫星为什么要在星上压缩图像？", "Why do satellites compress images on board?"],
       options: [["为了让图像更好看", "To make the images look better"], ["下行链路速度固定，而且只有经过地面站时才能传，传不完就得丢", "The downlink speed is fixed and only works while a ground station is in view, so anything that does not fit is lost"], ["因为地面没有存储", "Because there is no storage on the ground"], ["为了加密", "For encryption"]],
       answer: 1,
-      why: ["拍摄的数据量远超每天能传下来的量，所以 Landsat、Sentinel-2 等任务在星上做无损或近无损压缩（如 CCSDS 标准）。",
-        "A satellite collects far more data than it can send down each day, so missions such as Landsat and Sentinel-2 compress on board, losslessly or near-losslessly (with CCSDS standards, for example)."],
+      why: ["拍摄的数据量远超每天能传下来的量，所以要在星上压缩：Landsat 8/9 用无损压缩（CCSDS 121 标准），Sentinel-2 用有损的小波压缩。",
+        "A satellite collects far more data than it can send down each day, so it compresses on board: Landsat 8 and 9 losslessly (the CCSDS 121 standard), Sentinel-2 with lossy wavelet compression."],
     },
   ];
 
@@ -370,10 +370,10 @@
     {
       kind: "prize", status: "soon", level: "advanced",
       name: "CLIC · Challenge on Learned Image Compression",
-      what: ["最接近本站内容的比赛：图像和视频压缩，按画质和码率排名。第 8 届 CLIC 2027 已公布，具体赛题和奖项待发布。",
-        "The contest closest to this site: image and video compression, ranked by quality at a given rate. The 8th edition, CLIC 2027, is announced; tasks and awards are still to come."],
-      prize: ["2025 年共 7,000 美元：每个赛道第一名 1,000、第二名 500、第三名 250；企业团队不领奖金。往届数据集可以直接用来练习。",
-        "In 2025, $7,000 in total: $1,000, $500 and $250 for the top three in each track; company teams take no cash. Past datasets are free to practise on."],
+      what: ["最接近本站内容的比赛：图像和视频压缩，按画质和码率排名。第 8 届 CLIC 2027 设四个赛道：图像和视频，各分 CPU 和 GPU 解码。",
+        "The contest closest to this site: image and video compression, ranked by quality at a given rate. The 8th edition, CLIC 2027, has four tracks: image and video, each with CPU or GPU decoding."],
+      prize: ["2027 年共 7,000 美元：每个赛道第一名 1,000、第二名 500、第三名 250；企业团队可以获奖，但不领奖金；每个赛道解码最慢的 25% 不能获奖。往届数据集可以直接用来练习。",
+        "In 2027, $7,000 in total: $1,000, $500 and $250 for the top three in each track. Company teams can win but take no cash, and the slowest 25% of decoders in each track are not eligible. Past datasets are free to practise on."],
       lessons: ["learned", "quantization", "dct"],
       links: [["CLIC 2027", "CLIC 2027", "https://clic2027.compression.cc/"], ["数据集存档", "Dataset archive", "https://archive.compression.cc/datasets/"]],
     },
